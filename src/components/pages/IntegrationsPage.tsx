@@ -591,8 +591,8 @@ export default function IntegrationsPage() {
                   <div style={{ marginTop: "6px", fontSize: "14px" }}>domain tools</div>
                 </div>{" "}
                 <div>
-                  <div style={{ font: "700 34px/1 'JetBrains Mono',monospace", color: "#fff" }}>2</div>
-                  <div style={{ marginTop: "6px", fontSize: "14px" }}>transports: stdio &amp; SSE</div>
+                  <div style={{ font: "700 34px/1 'JetBrains Mono',monospace", color: "#fff" }}>3</div>
+                  <div style={{ marginTop: "6px", fontSize: "14px" }}>transports: stdio, HTTP (/mcp) &amp; SSE</div>
                 </div>{" "}
               </div>{" "}
             </div>{" "}
@@ -646,6 +646,20 @@ export default function IntegrationsPage() {
                   }}
                 >
                   stdio
+                </button>{" "}
+                <button
+                  data-tab="http"
+                  style={{
+                    border: "0",
+                    cursor: "pointer",
+                    padding: "8px 12px",
+                    borderRadius: "7px",
+                    font: "500 12px/1 'JetBrains Mono',monospace",
+                    background: "var(--tb,transparent)",
+                    color: "var(--tc,#a8a6c9)",
+                  }}
+                >
+                  HTTP (/mcp)
                 </button>{" "}
                 <button
                   data-tab="sse"
@@ -704,6 +718,26 @@ export default function IntegrationsPage() {
                 <span style={{ color: "#7fe0aa" }}>&quot;run_mcp_server&quot;</span>,{" "}
                 <span style={{ color: "#7fe0aa" }}>&quot;--transport&quot;</span>,{" "}
                 <span style={{ color: "#7fe0aa" }}>&quot;stdio&quot;</span>] &#125; &#125; &#125;
+              </div>{" "}
+              <div
+                data-panel="http"
+                style={{
+                  padding: "18px",
+                  font: "400 12.5px/1.7 'JetBrains Mono',monospace",
+                  color: "#a8a6c9",
+                  minHeight: "220px",
+                }}
+              >
+                {" "}
+                <div style={{ color: "#8e8cb3" }}># Streamable HTTP (/mcp) and legacy SSE (/sse)</div>{" "}
+                <div style={{ marginTop: "8px", color: "#eeedfb" }}>
+                  python manage.py run_mcp_server --transport http --port 8001
+                </div>{" "}
+                <div style={{ marginTop: "10px", color: "#eeedfb" }}>POST http://127.0.0.1:8001/mcp</div>{" "}
+                <div style={{ color: "#eeedfb" }}>Authorization: Bearer &lt;your API token&gt;</div>{" "}
+                <div style={{ marginTop: "12px", color: "#7fe0aa" }}>
+                  Use --transport streamable-http for /mcp only, or --transport http for both /mcp and /sse.
+                </div>{" "}
               </div>{" "}
               <div
                 data-panel="sse"
