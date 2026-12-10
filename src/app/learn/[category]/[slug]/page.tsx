@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import PatternDiagram, { TONES } from "@/components/learn/PatternDiagram";
+import PatternSidebar, { type SidebarGroup } from "@/components/learn/PatternSidebar";
 import s from "@/components/learn/learn.module.css";
 import { Badges, Crumbs, Disclaimer, LearnShell, PatternCard } from "@/components/learn/parts";
-import { PATTERNS, getCategory, getPattern } from "@/content/learn";
+import { CATEGORIES, PATTERNS, getCategory, getPattern, patternPath } from "@/content/learn";
 import type { Diagram } from "@/content/learn/types";
 import { learnTrail, patternJsonLd, patternMetadata } from "@/lib/learnSeo";
 
@@ -28,6 +29,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = await load(params);
   return found ? patternMetadata(found.p, found.c) : {};
 }
+
+/** Every pattern, grouped by category and sorted by name, for the sidebar. */
+const SIDEBAR: SidebarGroup[] = CATEGORIES.map((c) => ({
+  slug: c.slug,
+  name: c.name,
+  items: PATTERNS.filter((p) => p.category === c.slug)
+    .map((p) => ({
+      name: p.name,
+      href: patternPath(p),
+      bias: p.bias,
+      text: [p.name, ...(p.aka ?? [])].join(" ").toLowerCase(),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name)),
+}));
 
 function Figure({ diagram, title }: { diagram: Diagram; title: string }) {
   return (
@@ -79,82 +94,87 @@ export default async function Page({ params }: Props) {
   return (
     <LearnShell>
       <JsonLd data={patternJsonLd(p, c)} />
-      <article>
-        <header className={`${s.wrap} ${s.hero}`}>
-          <Crumbs trail={learnTrail(c, p)} />
-          <h1 className={s.h1}>{p.name}</h1>
-          {p.aka?.length ? <p className={s.aka}>Also called: {p.aka.join(", ")}</p> : null}
-          <Badges p={p} />
-          <p className={s.lead}>{p.summary}</p>
-        </header>
+      <div className={s.docLayout}>
+        <PatternSidebar groups={SIDEBAR} current={patternPath(p)} />
+        <div className={s.docMain}>
+          <article>
+            <header className={`${s.wrap} ${s.hero}`}>
+              <Crumbs trail={learnTrail(c, p)} />
+              <h1 className={s.h1}>{p.name}</h1>
+              {p.aka?.length ? <p className={s.aka}>Also called: {p.aka.join(", ")}</p> : null}
+              <Badges p={p} />
+              <p className={s.lead}>{p.summary}</p>
+            </header>
 
-        <section className={s.wrap}>
-          <div className={s.figureRow}>
-            {p.altDiagram ? (
-              <>
-                <Figure diagram={p.diagram} title="Bullish" />
-                <Figure diagram={p.altDiagram} title="Bearish" />
-              </>
-            ) : (
-              <Figure diagram={p.diagram} title="Marked chart" />
+            <section className={s.wrap}>
+              <div className={s.figureRow}>
+                {p.altDiagram ? (
+                  <>
+                    <Figure diagram={p.diagram} title="Bullish" />
+                    <Figure diagram={p.altDiagram} title="Bearish" />
+                  </>
+                ) : (
+                  <Figure diagram={p.diagram} title="Marked chart" />
+                )}
+              </div>
+            </section>
+
+            <section className={`${s.wrap} ${s.section}`}>
+              <div className={s.points}>
+                <Points title="How to spot it" items={p.identify} />
+                <Points title="What it means" items={p.psychology} />
+                <Points title="What confirms it" items={p.confirmation} />
+                <Points title="When it fails" items={p.invalidation} warn />
+              </div>
+            </section>
+
+            <section className={`${s.wrap} ${s.section}`}>
+              <h2 className={s.h2}>How traders use it</h2>
+              <div className={s.trade}>
+                {(
+                  [
+                    ["Entry", p.trade.entry, TONES.acc],
+                    ["Stop-loss", p.trade.stopLoss, TONES.bear],
+                    ["Target", p.trade.target, TONES.bull],
+                  ] as const
+                ).map(([label, text, color]) => (
+                  <div key={label} className={`${s.glass} ${s.tradeCard}`} style={{ ["--c" as string]: color }}>
+                    <span className={s.tradeLabel}>{label}</span>
+                    <p>{text}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {p.inEdge && (
+              <section className={`${s.wrap} ${s.section}`}>
+                <div className={s.callout}>
+                  <div>
+                    <span className={s.eyebrow}>In Niveshmarg Edge</span>
+                    <p>{p.inEdge.text}</p>
+                  </div>
+                  <Link href={p.inEdge.href} className={s.cta}>
+                    {p.inEdge.label} →
+                  </Link>
+                </div>
+              </section>
             )}
+
+            {related.length > 0 && (
+              <section className={`${s.wrap} ${s.section}`}>
+                <h2 className={s.h2}>Related patterns</h2>
+                <div className={s.grid}>
+                  {related.map((r) => (
+                    <PatternCard key={r.slug} p={r} showCategory={r.category !== p.category} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </article>
+          <div className={s.wrap}>
+            <Disclaimer />
           </div>
-        </section>
-
-        <section className={`${s.wrap} ${s.section}`}>
-          <div className={s.points}>
-            <Points title="How to spot it" items={p.identify} />
-            <Points title="What it means" items={p.psychology} />
-            <Points title="What confirms it" items={p.confirmation} />
-            <Points title="When it fails" items={p.invalidation} warn />
-          </div>
-        </section>
-
-        <section className={`${s.wrap} ${s.section}`}>
-          <h2 className={s.h2}>How traders use it</h2>
-          <div className={s.trade}>
-            {(
-              [
-                ["Entry", p.trade.entry, TONES.acc],
-                ["Stop-loss", p.trade.stopLoss, TONES.bear],
-                ["Target", p.trade.target, TONES.bull],
-              ] as const
-            ).map(([label, text, color]) => (
-              <div key={label} className={`${s.glass} ${s.tradeCard}`} style={{ ["--c" as string]: color }}>
-                <span className={s.tradeLabel}>{label}</span>
-                <p>{text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {p.inEdge && (
-          <section className={`${s.wrap} ${s.section}`}>
-            <div className={s.callout}>
-              <div>
-                <span className={s.eyebrow}>In Niveshmarg Edge</span>
-                <p>{p.inEdge.text}</p>
-              </div>
-              <Link href={p.inEdge.href} className={s.cta}>
-                {p.inEdge.label} →
-              </Link>
-            </div>
-          </section>
-        )}
-
-        {related.length > 0 && (
-          <section className={`${s.wrap} ${s.section}`}>
-            <h2 className={s.h2}>Related patterns</h2>
-            <div className={s.grid}>
-              {related.map((r) => (
-                <PatternCard key={r.slug} p={r} showCategory={r.category !== p.category} />
-              ))}
-            </div>
-          </section>
-        )}
-      </article>
-      <div className={s.wrap}>
-        <Disclaimer />
+        </div>
       </div>
     </LearnShell>
   );

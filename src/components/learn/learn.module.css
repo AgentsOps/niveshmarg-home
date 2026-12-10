@@ -479,3 +479,194 @@
   background: var(--acc, #4f46e5);
   color: #fff;
 }
+
+/* ---------- Pattern pages: sidebar listing every pattern ---------- */
+
+.docLayout {
+  position: relative;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+/* Sections inside the main column already sit in a padded container. */
+.docMain .wrap {
+  max-width: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.sidebar {
+  position: sticky;
+  top: 96px;
+  margin-top: 64px;
+  max-height: calc(100vh - 112px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(22, 21, 59, 0.08);
+  box-shadow: 0 20px 44px -34px rgba(22, 21, 59, 0.45);
+  font-size: 14px;
+}
+.sideToggle {
+  display: none;
+}
+.sideBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sideSearch {
+  padding: 12px;
+  border-bottom: 1px solid rgba(22, 21, 59, 0.07);
+}
+.sideSearch input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 21, 59, 0.12);
+  background: #fff;
+  font-size: 14px;
+  color: #16153b;
+  outline: 0;
+}
+.sideSearch input:focus {
+  border-color: var(--acc, #4f46e5);
+  box-shadow: 0 0 0 3px rgba(var(--acc-rgb, 99, 102, 241), 0.15);
+}
+.sideList {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 8px 12px;
+  min-height: 0;
+}
+.sideGroup + .sideGroup {
+  margin-top: 2px;
+}
+.sideHead {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font:
+    600 11px/1.2 "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #16153b;
+  text-align: left;
+}
+.sideHead:hover:not(:disabled) {
+  background: rgba(22, 21, 59, 0.05);
+}
+.sideHead:disabled {
+  cursor: default;
+}
+.sideHead::after {
+  content: "›";
+  font-size: 14px;
+  color: #8a89a6;
+  transition: transform 0.15s;
+}
+.sideHead[aria-expanded="true"]::after {
+  transform: rotate(90deg);
+}
+.sideCount {
+  margin-left: auto;
+  font-weight: 500;
+  color: #8a89a6;
+}
+.sideGroup ul {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.sideLink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 8px;
+  color: #3d3c5c;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.sideLink:hover {
+  background: rgba(22, 21, 59, 0.05);
+  color: #16153b;
+}
+.sideLink[aria-current="page"] {
+  background: rgba(var(--acc-rgb, 99, 102, 241), 0.12);
+  color: var(--acc, #4f46e5);
+  font-weight: 600;
+}
+.sideDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a5a4bd;
+}
+.sideDot[data-bias="bullish"] {
+  background: #12a150;
+}
+.sideDot[data-bias="bearish"] {
+  background: #e5484d;
+}
+.sideDot[data-bias="both"] {
+  background: linear-gradient(90deg, #12a150 50%, #e5484d 50%);
+}
+.sideEmpty {
+  margin: 12px 8px;
+  color: #8a89a6;
+}
+
+/* Narrow screens: one column, the list folds into a toggle above the article. */
+@media (max-width: 980px) {
+  .docLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .sidebar {
+    position: relative;
+    top: auto;
+    margin-top: 24px;
+    max-height: none;
+  }
+  .sideToggle {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 13px 16px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 15px;
+    color: #16153b;
+  }
+  .sideBody {
+    display: none;
+    border-top: 1px solid rgba(22, 21, 59, 0.07);
+  }
+  .sidebar[data-open] .sideBody {
+    display: flex;
+  }
+  .sidebar[data-open] .sideList {
+    max-height: 60vh;
+  }
+  .docMain .hero {
+    padding-top: 32px;
+  }
+}
