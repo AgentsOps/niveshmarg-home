@@ -107,3 +107,32 @@ export function mirror(d: Diagram, axis: number, rename: Record<string, string> 
   });
   return { candles, marks, alt: alt ?? d.alt };
 }
+
+type PathOpts = { seed?: number; vol?: number };
+
+/** A chart-pattern diagram whose candles are generated from a key-point path. */
+export function pathChart(path: Pt[], marks: Mark[], alt: string, opts: PathOpts = {}): Diagram {
+  return { candles: candlesFromPath(path, opts), marks, alt };
+}
+
+/**
+ * The opposite-direction twin of a path chart. Marks are mirrored like `mirror()`, but the
+ * candles are regenerated from the mirrored path with a new seed, so the twin is not just
+ * the same chart upside down.
+ */
+export function mirrorPath(
+  d: Diagram,
+  path: Pt[],
+  axis: number,
+  rename: Record<string, string>,
+  alt: string,
+  opts: PathOpts = {},
+): Diagram {
+  return {
+    ...mirror(d, axis, rename, alt),
+    candles: candlesFromPath(
+      path.map(([i, p]): Pt => [i, axis - p]),
+      opts,
+    ),
+  };
+}

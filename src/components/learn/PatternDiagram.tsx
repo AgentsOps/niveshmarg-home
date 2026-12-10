@@ -87,6 +87,9 @@ export default function PatternDiagram({ diagram, compact = false }: { diagram: 
 
   const layers: Record<"under" | "over" | "text", ReactNode[]> = { under: [], over: [], text: [] };
 
+  // Margin pills for trade levels; laid out after the loop so close levels don't overlap.
+  const pills: { key: string; y: number; color: string; text: string }[] = [];
+
   marks.forEach((m, k) => {
     const key = `m${k}`;
     const color = TONES[("tone" in m && m.tone) || "acc"];
@@ -184,21 +187,7 @@ export default function PatternDiagram({ diagram, compact = false }: { diagram: 
             strokeDasharray="5 5"
           />,
         );
-        if (!compact)
-          layers.text.push(
-            <g key={key + "t"}>
-              <rect x={W - padR + 6} y={ly - 11} width={padR - 10} height={22} rx={11} fill={lv.color} />
-              <text
-                x={W - padR + 6 + (padR - 10) / 2}
-                y={ly + 4.5}
-                textAnchor="middle"
-                fill="#fff"
-                style={{ font: `600 12px ${MONO}` }}
-              >
-                {m.label ?? lv.text}
-              </text>
-            </g>,
-          );
+        if (!compact) pills.push({ key: key + "t", y: ly, color: lv.color, text: m.label ?? lv.text });
         break;
       }
       case "label":
@@ -209,6 +198,27 @@ export default function PatternDiagram({ diagram, compact = false }: { diagram: 
         break;
     }
   });
+
+  // Push overlapping pills apart (24px apart at least), then back inside the chart if needed.
+  pills.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < pills.length; i++) pills[i].y = Math.max(pills[i].y, pills[i - 1].y + 24);
+  const overflow = pills.length ? pills[pills.length - 1].y - (H - 12) : 0;
+  if (overflow > 0) pills.forEach((p) => (p.y -= overflow));
+  for (const p of pills)
+    layers.text.push(
+      <g key={p.key}>
+        <rect x={W - padR + 6} y={p.y - 11} width={padR - 10} height={22} rx={11} fill={p.color} />
+        <text
+          x={W - padR + 6 + (padR - 10) / 2}
+          y={p.y + 4.5}
+          textAnchor="middle"
+          fill="#fff"
+          style={{ font: `600 12px ${MONO}` }}
+        >
+          {p.text}
+        </text>
+      </g>,
+    );
 
   return (
     <svg
