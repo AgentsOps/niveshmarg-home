@@ -11,8 +11,11 @@ const logo = `data:image/svg+xml;base64,${Buffer.from(
   ),
 ).toString("base64")}`;
 
-export function renderShareImage(key: PageKey) {
-  const page = PAGES[key];
+type ShareText = { ogEyebrow: string; ogHeadline: string };
+
+/** Share image for a fixed page (by key) or for any eyebrow + headline, e.g. a /learn pattern. */
+export function renderShareImage(source: PageKey | ShareText) {
+  const page = typeof source === "string" ? PAGES[source] : source;
   return new ImageResponse(
     <div
       style={{

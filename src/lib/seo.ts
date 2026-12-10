@@ -16,6 +16,7 @@ export type PageKey =
   | "integrations"
   | "strategies"
   | "docs"
+  | "learn"
   | "contact";
 
 type PageSeo = {
@@ -241,6 +242,27 @@ export const PAGES: Record<PageKey, PageSeo> = {
     changeFrequency: "weekly",
     priority: 0.7,
   },
+  learn: {
+    path: "/learn",
+    name: "Pattern Library",
+    title: "Chart, Candlestick & Smart Money Pattern Library",
+    description:
+      "Learn chart patterns, candlestick patterns and Smart Money Concepts with marked charts and simple points: how to spot each one, confirm it and manage risk.",
+    keywords: [
+      "chart patterns",
+      "candlestick patterns",
+      "smart money concepts",
+      "head and shoulders pattern",
+      "double bottom pattern",
+      "order block",
+      "fair value gap",
+      "technical analysis India",
+    ],
+    ogEyebrow: "PATTERN LIBRARY",
+    ogHeadline: "Every pattern, marked on the chart.",
+    changeFrequency: "weekly",
+    priority: 0.8,
+  },
   contact: {
     path: "/contact",
     name: "Request a demo",
@@ -257,12 +279,17 @@ export const PAGES: Record<PageKey, PageSeo> = {
 
 export const absoluteUrl = (path: string) => (path === "/" ? SITE_URL : `${SITE_URL}${path}`);
 
-/** Full Next.js metadata for a page. Open Graph and Twitter are set in full because Next replaces, not merges, them. */
-export function pageMetadata(key: PageKey): Metadata {
-  const p = PAGES[key];
-  const fullTitle = key === "home" ? p.title : `${p.title} | ${SITE_NAME}`;
+type MetaSource = Pick<PageSeo, "path" | "title" | "description" | "keywords">;
+
+/** Full Next.js metadata. Open Graph and Twitter are set in full because Next replaces, not merges, them. */
+export function metadataFor(
+  p: MetaSource,
+  opts: { absoluteTitle?: boolean; type?: "website" | "article" } = {},
+): Metadata {
+  const { absoluteTitle = false, type = "website" } = opts;
+  const fullTitle = absoluteTitle ? p.title : `${p.title} | ${SITE_NAME}`;
   return {
-    title: key === "home" ? { absolute: p.title } : p.title,
+    title: absoluteTitle ? { absolute: p.title } : p.title,
     description: p.description,
     keywords: p.keywords,
     alternates: { canonical: p.path },
@@ -272,7 +299,7 @@ export function pageMetadata(key: PageKey): Metadata {
       url: absoluteUrl(p.path),
       siteName: SITE_NAME,
       locale: "en_IN",
-      type: "website",
+      type,
     },
     twitter: {
       card: "summary_large_image",
@@ -280,6 +307,11 @@ export function pageMetadata(key: PageKey): Metadata {
       description: p.description,
     },
   };
+}
+
+/** Metadata for one of the fixed pages in PAGES. */
+export function pageMetadata(key: PageKey): Metadata {
+  return metadataFor(PAGES[key], { absoluteTitle: key === "home" });
 }
 
 /* ---------- structured data (JSON-LD) ---------- */
@@ -329,8 +361,9 @@ export function webPageJsonLd(key: PageKey) {
   };
 }
 
-export function breadcrumbJsonLd(key: PageKey) {
-  const items = [PAGES.home, PAGES[key]];
+/** Breadcrumbs from the home page down; pass every level after Home. */
+export function breadcrumbListJsonLd(trail: { name: string; path: string }[]) {
+  const items = [PAGES.home, ...trail];
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -341,6 +374,10 @@ export function breadcrumbJsonLd(key: PageKey) {
       item: absoluteUrl(item.path),
     })),
   };
+}
+
+export function breadcrumbJsonLd(key: PageKey) {
+  return breadcrumbListJsonLd([PAGES[key]]);
 }
 
 export function faqJsonLd(faqs: readonly (readonly [string, string])[]) {

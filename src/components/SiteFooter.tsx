@@ -17,6 +17,7 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
     links: [
       ["/research", "AI Research Desk"],
       ["/strategies", "Validated Strategies"],
+      ["/learn", "Pattern Library"],
       ["/integrations", "Brokers & MCP"],
     ],
   },
