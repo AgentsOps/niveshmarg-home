@@ -43,3 +43,9 @@ export const upLine: Mark = {
 /** The bearish twin of a bullish candlestick diagram (and vice versa). */
 export const twin = (d: Diagram, rename: Record<string, string>, alt: string) =>
   mirror(d, 270, { Downtrend: "Uptrend", Uptrend: "Downtrend", ...rename }, alt);
+
+/** A bullish candlestick diagram plus its bearish twin, for entries that show both directions. */
+export const twins = (d: Diagram, rename: Record<string, string>, alt: string) => ({
+  diagram: d,
+  altDiagram: twin(d, rename, alt),
+});
