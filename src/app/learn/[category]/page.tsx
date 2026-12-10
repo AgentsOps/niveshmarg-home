@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 import s from "@/components/learn/learn.module.css";
 import { Crumbs, Disclaimer, LearnShell, PatternCard } from "@/components/learn/parts";
-import { BIAS_GROUPS, CATEGORIES, getCategory, patternsIn } from "@/content/learn";
+import { CATEGORIES, getCategory, groupsFor, patternsIn } from "@/content/learn";
 import { categoryJsonLd, categoryMetadata, learnTrail } from "@/lib/learnSeo";
 
 type Props = { params: Promise<{ category: string }> };
@@ -32,12 +32,13 @@ export default async function Page({ params }: Props) {
         <h1 className={s.h1}>{c.name}</h1>
         <p className={s.lead}>{c.intro}</p>
       </section>
-      {BIAS_GROUPS.map((g) => {
-        const list = patterns.filter((p) => g.bias.includes(p.bias));
+      {groupsFor(c.slug).map((g) => {
+        const list = patterns.filter(g.match);
         if (!list.length) return null;
         return (
           <section key={g.title} className={`${s.wrap} ${s.section}`}>
             <h2 className={s.h2}>{g.title}</h2>
+            {g.intro && <p className={s.groupIntro}>{g.intro}</p>}
             <div className={s.grid}>
               {list.map((p) => (
                 <PatternCard key={p.slug} p={p} />

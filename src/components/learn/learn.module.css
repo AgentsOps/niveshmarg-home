@@ -458,3 +458,24 @@
     min-width: 600px;
   }
 }
+
+.groupIntro {
+  margin: -8px 0 18px;
+  max-width: 640px;
+  color: #5d5c7a;
+}
+
+.startLink {
+  display: inline-block;
+  margin-top: 26px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: #16153b;
+  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+}
+.startLink:hover {
+  background: var(--acc, #4f46e5);
+  color: #fff;
+}

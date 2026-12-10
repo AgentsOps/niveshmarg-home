@@ -89,10 +89,32 @@ export const patternsIn = (category: CategorySlug) => PATTERNS.filter((p) => p.c
 
 export const patternPath = (p: Pick<Pattern, "category" | "slug">) => `/learn/${p.category}/${p.slug}`;
 
-/** Sections a category page is grouped into, in display order. */
-export const BIAS_GROUPS: { bias: Bias[]; title: string }[] = [
-  { bias: ["bullish"], title: "Bullish" },
-  { bias: ["bearish"], title: "Bearish" },
-  { bias: ["both"], title: "Bullish & bearish" },
-  { bias: ["neutral"], title: "Neutral" },
-];
+type Group = { title: string; intro?: string; match: (p: Pattern) => boolean };
+
+/** Sections a category page is grouped into, in display order. SMC is grouped by what a concept is; the rest by bias. */
+export function groupsFor(category: CategorySlug): Group[] {
+  if (category === "smart-money-concepts")
+    return [
+      {
+        title: "Market structure",
+        intro: "How to read the trend from swing highs and lows, and spot when it continues or turns.",
+        match: (p) => p.kind === "structure",
+      },
+      {
+        title: "Zones",
+        intro: "Areas where price is likely to react when it returns.",
+        match: (p) => p.kind === "zone",
+      },
+      {
+        title: "Liquidity",
+        intro: "Where stop-loss orders cluster, and how price hunts them.",
+        match: (p) => p.kind === "liquidity",
+      },
+    ];
+  return [
+    { title: "Bullish", match: (p) => p.bias === "bullish" },
+    { title: "Bearish", match: (p) => p.bias === "bearish" },
+    { title: "Bullish & bearish", match: (p) => p.bias === "both" },
+    { title: "Neutral", match: (p) => p.bias === "neutral" },
+  ];
+}

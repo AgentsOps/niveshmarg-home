@@ -31,6 +31,9 @@ export default function Page() {
           Chart patterns, candlestick patterns and Smart Money Concepts, each explained in short points with a marked
           chart: how to spot it, what confirms it, and where the entry, stop-loss and target usually go.
         </p>
+        <Link href={PAGES.learnBasics.path} className={s.startLink} data-reveal="" data-delay="200">
+          New to charts? Start with the basics →
+        </Link>
         <div className={s.tiles}>
           {CATEGORIES.map((c) => (
             <Link key={c.slug} href={`/learn/${c.slug}`} className={`${s.glass} ${s.tile}`}>

@@ -17,6 +17,7 @@ export type PageKey =
   | "strategies"
   | "docs"
   | "learn"
+  | "learnBasics"
   | "contact";
 
 type PageSeo = {
@@ -262,6 +263,26 @@ export const PAGES: Record<PageKey, PageSeo> = {
     ogHeadline: "Every pattern, marked on the chart.",
     changeFrequency: "weekly",
     priority: 0.8,
+  },
+  learnBasics: {
+    path: "/learn/basics",
+    name: "Chart Basics",
+    title: "Chart Reading Basics: Candles, Trend, Support & Risk",
+    description:
+      "Start here: how to read a candlestick, spot a trend, mark support and resistance, confirm a signal and size a trade so one loss never hurts too much.",
+    keywords: [
+      "how to read candlestick chart",
+      "candlestick basics",
+      "support and resistance",
+      "trend higher highs higher lows",
+      "stop loss position sizing",
+      "risk reward ratio",
+      "technical analysis for beginners",
+    ],
+    ogEyebrow: "PATTERN LIBRARY · BASICS",
+    ogHeadline: "Read a chart before you read a pattern.",
+    changeFrequency: "monthly",
+    priority: 0.7,
   },
   contact: {
     path: "/contact",
