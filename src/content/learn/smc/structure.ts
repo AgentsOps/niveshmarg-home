@@ -163,7 +163,7 @@ export const STRUCTURE: Pattern[] = [
   {
     slug: "market-structure",
     name: "Market Structure",
-    aka: ["HH HL LH LL", "Swing structure"],
+    aka: ["HH HL LH LL", "Swing structure", "Higher high and higher low", "Lower high and lower low"],
     category: "smart-money-concepts",
     bias: "both",
     kind: "structure",
@@ -242,7 +242,7 @@ export const STRUCTURE: Pattern[] = [
   {
     slug: "change-of-character",
     name: "Change of Character",
-    aka: ["CHoCH", "CHOCH"],
+    aka: ["CHoCH", "CHOCH", "Market structure shift", "MSS"],
     category: "smart-money-concepts",
     bias: "both",
     kind: "structure",

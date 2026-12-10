@@ -9,6 +9,11 @@ const categoryPath = (c: Category) => `/learn/${c.slug}`;
 export function patternTitle(p: Pattern) {
   if (p.category === "candlestick-patterns") return `${p.name} Candlestick Pattern Explained`;
   if (p.category === "smart-money-concepts") return `${p.name} in Smart Money Concepts (SMC)`;
+  if (p.category === "harmonic-patterns") return `${p.name} Harmonic Pattern: Ratios and How to Trade It`;
+  if (p.category === "wyckoff") return `${p.name} in the Wyckoff Method`;
+  if (p.category === "elliott-wave") return `${p.name} in Elliott Wave Theory`;
+  if (p.category === "gap-patterns") return `${p.name}: Gap Pattern Explained`;
+  if (p.category === "price-action") return `${p.name} Setup: How to Spot and Trade It`;
   return `${p.name} Pattern: How to Spot and Trade It`;
 }
 

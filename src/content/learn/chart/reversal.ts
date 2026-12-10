@@ -490,7 +490,7 @@ export const REVERSAL: Pattern[] = [
   {
     slug: "rounding-bottom",
     name: "Rounding Bottom",
-    aka: ["Saucer bottom"],
+    aka: ["Saucer bottom", "Saucer"],
     category: "chart-patterns",
     bias: "bullish",
     kind: "reversal",
@@ -527,7 +527,7 @@ export const REVERSAL: Pattern[] = [
   {
     slug: "rising-wedge",
     name: "Rising Wedge",
-    aka: ["Ascending wedge"],
+    aka: ["Ascending wedge", "Bearish rising wedge"],
     category: "chart-patterns",
     bias: "bearish",
     kind: "reversal",
@@ -564,7 +564,7 @@ export const REVERSAL: Pattern[] = [
   {
     slug: "falling-wedge",
     name: "Falling Wedge",
-    aka: ["Descending wedge"],
+    aka: ["Descending wedge", "Bullish falling wedge"],
     category: "chart-patterns",
     bias: "bullish",
     kind: "reversal",

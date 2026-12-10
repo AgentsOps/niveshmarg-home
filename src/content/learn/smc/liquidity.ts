@@ -213,7 +213,7 @@ export const LIQUIDITY: Pattern[] = [
   {
     slug: "liquidity-sweep",
     name: "Liquidity Sweep",
-    aka: ["Stop hunt", "Liquidity grab", "Raid"],
+    aka: ["Stop hunt", "Liquidity grab", "Raid", "Liquidity sweep and reclaim"],
     category: "smart-money-concepts",
     bias: "both",
     kind: "liquidity",

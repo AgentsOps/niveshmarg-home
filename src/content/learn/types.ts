@@ -1,11 +1,32 @@
 /** Data model for the /learn pattern library. */
 
-export type CategorySlug = "chart-patterns" | "candlestick-patterns" | "smart-money-concepts";
+export type CategorySlug =
+  | "chart-patterns"
+  | "candlestick-patterns"
+  | "smart-money-concepts"
+  | "harmonic-patterns"
+  | "wyckoff"
+  | "elliott-wave"
+  | "gap-patterns"
+  | "price-action";
 
-/** "both" is for SMC concepts that come in a bullish and a bearish form on the same page. */
+/** "both" is for concepts that come in a bullish and a bearish form on the same page. */
 export type Bias = "bullish" | "bearish" | "neutral" | "both";
 
-export type Kind = "reversal" | "continuation" | "indecision" | "structure" | "zone" | "liquidity";
+export type Kind =
+  | "reversal"
+  | "continuation"
+  | "indecision"
+  | "structure"
+  | "zone"
+  | "liquidity"
+  | "setup"
+  | "harmonic"
+  | "schematic"
+  | "event"
+  | "impulse"
+  | "correction"
+  | "gap";
 
 /** One candle: open, high, low, close. Prices are arbitrary units; the renderer scales them. */
 export type Candle = [o: number, h: number, l: number, c: number];

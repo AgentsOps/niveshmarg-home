@@ -409,7 +409,7 @@ export const DOUBLES: Pattern[] = [
   {
     slug: "bullish-kicker",
     name: "Bullish Kicker",
-    aka: ["Bullish kicking pattern"],
+    aka: ["Bullish kicking pattern", "Bullish kicking"],
     category: "candlestick-patterns",
     bias: "bullish",
     kind: "reversal",
@@ -442,7 +442,7 @@ export const DOUBLES: Pattern[] = [
   {
     slug: "bearish-kicker",
     name: "Bearish Kicker",
-    aka: ["Bearish kicking pattern"],
+    aka: ["Bearish kicking pattern", "Bearish kicking"],
     category: "candlestick-patterns",
     bias: "bearish",
     kind: "reversal",

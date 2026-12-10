@@ -116,6 +116,7 @@ export const SINGLES: Pattern[] = [
   {
     slug: "hammer",
     name: "Hammer",
+    aka: ["Paper umbrella"],
     category: "candlestick-patterns",
     bias: "bullish",
     kind: "reversal",
@@ -228,6 +229,7 @@ export const SINGLES: Pattern[] = [
   {
     slug: "hanging-man",
     name: "Hanging Man",
+    aka: ["Paper umbrella"],
     category: "candlestick-patterns",
     bias: "bearish",
     kind: "reversal",
@@ -401,6 +403,7 @@ export const SINGLES: Pattern[] = [
   {
     slug: "doji",
     name: "Doji",
+    aka: ["Standard doji"],
     category: "candlestick-patterns",
     bias: "neutral",
     kind: "indecision",
@@ -435,6 +438,7 @@ export const SINGLES: Pattern[] = [
   {
     slug: "spinning-top",
     name: "Spinning Top",
+    aka: ["Bullish spinning top", "Bearish spinning top"],
     category: "candlestick-patterns",
     bias: "neutral",
     kind: "indecision",

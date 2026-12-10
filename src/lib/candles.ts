@@ -136,3 +136,29 @@ export function mirrorPath(
     ),
   };
 }
+
+type Twin = { axis: number; rename?: Record<string, string>; alt: string; seed?: number };
+
+/**
+ * A bullish path chart and its bearish twin, for entries that show both directions. The twin's
+ * candles are regenerated from the mirrored path (seed defaults to the bullish seed + 1).
+ */
+export function pathPair(
+  path: Pt[],
+  marks: Mark[],
+  alt: string,
+  twin: Twin,
+  opts: PathOpts = {},
+): { diagram: Diagram; altDiagram: Diagram } {
+  const diagram = pathChart(path, marks, alt, opts);
+  const altDiagram = mirrorPath(diagram, path, twin.axis, twin.rename ?? {}, twin.alt, {
+    ...opts,
+    seed: twin.seed ?? (opts.seed ?? 7) + 1,
+  });
+  return { diagram, altDiagram };
+}
+
+/** A hand-drawn diagram and its mirror image, for entries that show both directions. */
+export function pair(d: Diagram, twin: Twin): { diagram: Diagram; altDiagram: Diagram } {
+  return { diagram: d, altDiagram: mirror(d, twin.axis, twin.rename ?? {}, twin.alt) };
+}

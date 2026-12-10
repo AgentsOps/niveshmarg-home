@@ -92,7 +92,7 @@ export const NEUTRAL: Pattern[] = [
   {
     slug: "symmetrical-triangle",
     name: "Symmetrical Triangle",
-    aka: ["Coil"],
+    aka: ["Coil", "Contracting triangle", "Bullish symmetrical triangle", "Bearish symmetrical triangle"],
     category: "chart-patterns",
     bias: "neutral",
     kind: "continuation",
@@ -131,7 +131,7 @@ export const NEUTRAL: Pattern[] = [
   {
     slug: "rectangle",
     name: "Rectangle",
-    aka: ["Trading range", "Consolidation box"],
+    aka: ["Trading range", "Consolidation box", "Horizontal channel", "Bullish rectangle", "Bearish rectangle"],
     category: "chart-patterns",
     bias: "neutral",
     kind: "continuation",
@@ -167,7 +167,7 @@ export const NEUTRAL: Pattern[] = [
   {
     slug: "broadening-formation",
     name: "Broadening Formation",
-    aka: ["Megaphone pattern", "Expanding triangle"],
+    aka: ["Megaphone pattern", "Expanding triangle", "Broadening top", "Broadening bottom"],
     category: "chart-patterns",
     bias: "neutral",
     kind: "indecision",

@@ -449,7 +449,7 @@ export const CONTINUATION: Pattern[] = [
   {
     slug: "ascending-channel",
     name: "Ascending Channel",
-    aka: ["Rising channel", "Up channel"],
+    aka: ["Rising channel", "Up channel", "Ascending channel continuation"],
     category: "chart-patterns",
     bias: "bullish",
     kind: "continuation",
@@ -484,7 +484,7 @@ export const CONTINUATION: Pattern[] = [
   {
     slug: "descending-channel",
     name: "Descending Channel",
-    aka: ["Falling channel", "Down channel"],
+    aka: ["Falling channel", "Down channel", "Descending channel continuation"],
     category: "chart-patterns",
     bias: "bearish",
     kind: "continuation",

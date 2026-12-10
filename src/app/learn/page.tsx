@@ -28,8 +28,9 @@ export default function Page() {
           Every pattern, marked on the chart.
         </h1>
         <p className={s.lead} data-reveal="" data-delay="140">
-          Chart patterns, candlestick patterns and Smart Money Concepts, each explained in short points with a marked
-          chart: how to spot it, what confirms it, and where the entry, stop-loss and target usually go.
+          Chart, candlestick, SMC, harmonic, Wyckoff, Elliott Wave, gap and price action patterns, each explained in
+          short points with a marked chart: how to spot it, what confirms it, and where the entry, stop-loss and target
+          usually go.
         </p>
         <Link href={PAGES.learnBasics.path} className={s.startLink} data-reveal="" data-delay="200">
           New to charts? Start with the basics →

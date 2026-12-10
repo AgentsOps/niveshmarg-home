@@ -17,6 +17,11 @@ const TYPES: [value: string, label: string][] = [
   ["chart-patterns", "Chart"],
   ["candlestick-patterns", "Candlestick"],
   ["smart-money-concepts", "SMC"],
+  ["harmonic-patterns", "Harmonic"],
+  ["wyckoff", "Wyckoff"],
+  ["elliott-wave", "Elliott"],
+  ["gap-patterns", "Gaps"],
+  ["price-action", "Price action"],
 ];
 
 const BIASES: [value: string, label: string][] = [
