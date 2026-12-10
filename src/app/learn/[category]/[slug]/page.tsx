@@ -37,17 +37,19 @@ function Figure({ diagram, title }: { diagram: Diagram; title: string }) {
       </div>
       <figcaption>
         <span className={s.figTitle}>{title}</span>
-        <span className={s.legend} aria-hidden>
-          <span style={{ color: TONES.acc }}>
-            <i /> Entry
+        {diagram.marks.some((m) => m.t === "level") && (
+          <span className={s.legend} aria-hidden>
+            <span style={{ color: TONES.acc }}>
+              <i /> Entry
+            </span>
+            <span style={{ color: TONES.bear }}>
+              <i /> Stop-loss
+            </span>
+            <span style={{ color: TONES.bull }}>
+              <i /> Target
+            </span>
           </span>
-          <span style={{ color: TONES.bear }}>
-            <i /> Stop-loss
-          </span>
-          <span style={{ color: TONES.bull }}>
-            <i /> Target
-          </span>
-        </span>
+        )}
       </figcaption>
     </figure>
   );
