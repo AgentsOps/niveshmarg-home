@@ -83,17 +83,56 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
 
 Environment (all optional):
 
-| Variable                                        | Default           | What it does                                                   |
-| ----------------------------------------------- | ----------------- | -------------------------------------------------------------- |
-| `OANDA_API_TOKEN`                               | none              | Needed for gold and silver. A free OANDA practice token works. |
-| `OANDA_ENV`                                     | `practice`        | `live` for a live OANDA account's token.                       |
-| `OANDA_ACCOUNT_ID`                              | the token's first | Account the price stream runs under.                           |
-| `GOCHARTING_SDK_URL` / `GOCHARTING_LICENSE_KEY` | GoCharting's demo | A licensed GoCharting build and key.                           |
-| `GOCHARTING_ENABLED`                            | `true`            | `false` turns the page off (404).                              |
-| `ECONOMIC_CALENDAR_URL`                         | ForexFactory's    | Another weekly calendar JSON in the same shape; empty: off.    |
+| Variable                                        | Default            | What it does                                                   |
+| ----------------------------------------------- | ------------------ | -------------------------------------------------------------- |
+| `OANDA_API_TOKEN`                               | none               | Needed for gold and silver. A free OANDA practice token works. |
+| `OANDA_ENV`                                     | `practice`         | `live` for a live OANDA account's token.                       |
+| `OANDA_ACCOUNT_ID`                              | the token's first  | Account the price stream runs under.                           |
+| `GOCHARTING_SDK_URL` / `GOCHARTING_LICENSE_KEY` | GoCharting's demo  | A licensed GoCharting build and key.                           |
+| `GOCHARTING_ENABLED`                            | `true`             | `false` turns the page off (404).                              |
+| `ECONOMIC_CALENDAR_URL`                         | ForexFactory's     | Another weekly calendar JSON in the same shape; empty: off.    |
+| `DATABASE_URL`                                  | none               | Postgres to record signals in (see "Signal recording").        |
+| `DATABASE_POOL_MAX`                             | `5`                | Most connections the server opens.                             |
+| `SIGNAL_RECORDER`                               | on with a database | `off`: record only the signals viewers request.                |
+| `SIGNAL_RECORD_TIMEFRAMES`                      | `5m,15m,1h,4h,1d`  | Timeframes the recorder computes for every instrument.         |
 
-The metals stream needs a long-running Node process (the standalone server or Docker), not serverless functions.
-Tests: `npm test` (vitest, `tests/gochart/`).
+The metals stream and the signal recorder need a long-running Node process (the standalone server or Docker), not
+serverless functions.
+Tests: `npm test` (vitest, `tests/gochart/`). The Postgres tests run only with `TEST_DATABASE_URL` set to a throwaway
+database (they drop and recreate its tables), e.g. `createdb niveshmarg_test` then
+`TEST_DATABASE_URL=postgres://user:pass@localhost:5432/niveshmarg_test npm test`.
+
+## Signal recording (Postgres)
+
+With `DATABASE_URL` set, every trade signal /go/chart gives is kept in Postgres: Smart Money Concepts, ICT, chart
+patterns and price action, for all five instruments.
+
+- A recorder in the server process (`src/server/signals/recorder.ts`, started by `src/instrumentation.ts`) computes
+  each instrument on each of `SIGNAL_RECORD_TIMEFRAMES` once per bar, 20 seconds after the bar closes, whether or not
+  anyone has a chart open. The `smc`, `patterns` and `priceaction` routes also record what they serve, so other
+  timeframes a viewer opens (1m, 30m) are kept too.
+- One row per signal in `gochart_signals`, keyed by instrument, timeframe, source, setup, direction and signal time.
+  Seeing it again updates its status (`DETECTED`, `ACTIVE`, `TARGET_HIT`, `STOPPED`, `EXPIRED`), prices and
+  `last_seen_at`; reaching a final status sets `closed_at`. Each status it has had is a row in
+  `gochart_signal_events`. `payload` holds the signal as the study gave it.
+- `win_rate` is the setup's backtested rate when the signal was first seen; `closed_at` is when the recorder saw the
+  outcome (the first start also picks up the recent signals already closed, with `closed_at` at that start).
+- The tables are created when the server starts (`src/server/db/migrate.ts`, recorded in `schema_migrations`).
+- Gold and silver need `OANDA_API_TOKEN`; without it they are skipped, said once in the log.
+
+Some queries:
+
+```sql
+-- the latest signals on a chart
+SELECT signal_time, source, setup_label, direction, entry_price, stop_loss, tp1, status
+FROM gochart_signals WHERE canonical_id = 'BINANCE:BTCUSDT' AND timeframe = '15m'
+ORDER BY signal_time DESC LIMIT 20;
+
+-- how each setup has done since recording began
+SELECT source, setup_label, count(*) FILTER (WHERE status = 'TARGET_HIT') AS won,
+       count(*) FILTER (WHERE status = 'STOPPED') AS lost, count(*) FILTER (WHERE closed_at IS NULL) AS open
+FROM gochart_signals GROUP BY 1, 2 ORDER BY won + lost DESC;
+```
 
 ## SEO
 
@@ -132,6 +171,16 @@ npm run dev
 
 Open http://localhost:3000.
 
+To record signals while developing, start only the Compose database and point the dev server at it:
+
+```bash
+cp .env.example .env    # then set POSTGRES_PASSWORD
+docker compose up -d db
+```
+
+and in `.env.local`: `DATABASE_URL=postgres://niveshmarg:<POSTGRES_PASSWORD>@localhost:5432/niveshmarg` (the port is
+`POSTGRES_PORT` if you changed it). The database listens on 127.0.0.1 only.
+
 ## Deploy
 
 The build uses `output: "standalone"`, which produces a self-contained Node server in `.next/standalone`.
@@ -149,12 +198,84 @@ PORT=3000 HOSTNAME=0.0.0.0 node .next/standalone/server.js
 Copy the whole `.next/standalone` folder to the server if you build elsewhere; it needs Node 20+ and nothing else.
 Put nginx (or similar) in front for TLS.
 
-### Docker
+### Docker Compose (site and database)
+
+`compose.yaml` runs the site and Postgres 18 together; the site waits for the database, creates its tables on start
+and records signals from then on.
+
+```bash
+cp .env.example .env      # set POSTGRES_PASSWORD; add OANDA_API_TOKEN for gold and silver
+docker compose up -d --build
+docker compose logs -f app   # "[db] applied migrations", then "[signals] … new"
+```
+
+The data lives in the `niveshmarg_pgdata` volume, so `docker compose down` and rebuilds keep it (`down -v` deletes
+it). `.env` is read by Compose and passed to the site; it is not copied into the image. To update:
+`git pull && docker compose up -d --build`.
+
+### Docker, site only
 
 ```bash
 docker build -t niveshmarg-site .
-docker run -p 3000:3000 niveshmarg-site
+docker run -p 3000:3000 -e DATABASE_URL=postgres://… niveshmarg-site   # DATABASE_URL optional
 ```
+
+### The database in production
+
+Either run Postgres with Compose on the same server, or use a managed Postgres (AWS RDS, Google Cloud SQL, Azure,
+DigitalOcean, Neon, Supabase …). Postgres 14 or newer.
+
+**Compose on the server**
+
+1. Copy the repository to the server and create `.env` from `.env.example` with a long random password
+   (`openssl rand -hex 24`); keep it readable only by you (`chmod 600 .env`).
+2. Keep the site behind nginx (or similar) for TLS: set `APP_PORT=127.0.0.1:3000` in `.env` so only the proxy reaches
+   it. The database is already bound to 127.0.0.1; don't open 5432 in the firewall.
+3. `docker compose up -d --build`, then check: `docker compose ps` (db healthy, app up) and
+   `docker compose exec db psql -U niveshmarg -d niveshmarg -c "SELECT count(*) FROM gochart_signals"`.
+4. Back up daily (cron) and keep copies off the server:
+
+   ```bash
+   docker compose exec -T db pg_dump -U niveshmarg -Fc niveshmarg > niveshmarg-$(date +%F).dump
+   ```
+
+   Restore into an empty database with
+   `docker compose exec -T db pg_restore -U niveshmarg -d niveshmarg --clean --if-exists < niveshmarg-<date>.dump`.
+
+**A managed Postgres**
+
+1. Create a database and a user that owns it (the site creates and changes its own tables), e.g. in psql as the
+   admin user:
+
+   ```sql
+   CREATE ROLE niveshmarg LOGIN PASSWORD '<long random password>';
+   CREATE DATABASE niveshmarg OWNER niveshmarg;
+   ```
+
+2. Allow connections from the site's server only (the provider's firewall or allowed IPs).
+3. Give the site the URL with TLS verified, in its environment (`.env` for Compose, the service's environment for
+   systemd or pm2), never in the repository:
+
+   ```
+   DATABASE_URL=postgres://niveshmarg:<password>@<host>:5432/niveshmarg?sslmode=verify-full
+   ```
+
+   For a provider with its own certificate authority (RDS, Cloud SQL), download its CA bundle and add
+   `&sslrootcert=/path/to/ca.pem`. Percent-encode special characters in the password.
+
+4. Run the site without the bundled database: the plain Node server, or its image with the settings in an env file
+   (`.env` holding `DATABASE_URL`, `OANDA_API_TOKEN` …):
+
+   ```bash
+   docker build -t niveshmarg-site .
+   docker run -d --name niveshmarg --restart unless-stopped --env-file .env -p 127.0.0.1:3000:3000 niveshmarg-site
+   ```
+
+5. Start the site and look for `[db] applied migrations: 001_gochart_signals` in its log; later starts apply only new
+   migrations. Use the provider's automated backups.
+
+One site instance records; more instances are safe (migrations take a lock, and rows are upserted by key) but each
+computes the same studies, so set `SIGNAL_RECORDER=off` on all but one.
 
 ## Not wired up yet
 

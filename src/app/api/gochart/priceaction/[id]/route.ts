@@ -7,6 +7,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { errorResponse } from "@/server/market/routeErrors";
+import { recordPayloadSignals } from "@/server/signals/store";
 import { priceActionPayload } from "@/server/market/studies";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/priceaction/[id]">) {
@@ -16,7 +17,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/
   const tf = (request.nextUrl.searchParams.get("tf") || "15m").toLowerCase();
   if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
   try {
-    return NextResponse.json(await priceActionPayload(inst, tf), { headers: { "Cache-Control": "no-store" } });
+    const payload = await priceActionPayload(inst, tf);
+    recordPayloadSignals(payload, inst.id, tf); // in the background; no-op without a database
+    return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return errorResponse(err, "Price action");
   }

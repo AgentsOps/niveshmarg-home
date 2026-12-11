@@ -1,0 +1,109 @@
+/**
+ * The database schema, as numbered migrations applied once each and in order (recorded in
+ * schema_migrations). Applied when the server starts (src/instrumentation.ts), under an advisory
+ * lock so two app instances starting together don't race. Add a migration to change the
+ * schema; never edit one that has shipped.
+ */
+import type { Pool, PoolClient } from "pg";
+import { getPool } from "./pool";
+
+export interface Migration {
+  id: string;
+  sql: string;
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    id: "001_gochart_signals",
+    sql: `
+      -- Every trade signal the /go/chart studies have given: one row per signal, kept up to date
+      CREATE TABLE gochart_signals (
+        id                bigserial PRIMARY KEY,
+        signal_key        text NOT NULL UNIQUE,     -- instrument|timeframe|source|setup|direction|signal time
+        canonical_id      text NOT NULL,            -- BINANCE:BTCUSDT, OANDA:XAUUSD …
+        timeframe         text NOT NULL,            -- 5m, 15m, 1h, 4h, 1d …
+        source            text NOT NULL,            -- SMC, ICT, PATTERN, PRICE_ACTION
+        setup_key         text NOT NULL,            -- head_shoulders, ross_hook, ote, ob_retest …
+        setup_label       text NOT NULL,
+        direction         text NOT NULL CHECK (direction IN ('LONG', 'SHORT')),
+        signal_time       timestamptz NOT NULL,     -- open of the bar whose close gave the signal
+        entry_price       double precision,
+        stop_loss         double precision,
+        tp1               double precision,
+        tp2               double precision,
+        reward_risk       double precision,
+        quality           double precision,
+        win_rate          double precision,         -- the setup's backtested win rate %, when first seen
+        reason            text,
+        status            text NOT NULL,            -- DETECTED, ACTIVE, TARGET_HIT, STOPPED, EXPIRED
+        first_seen_at     timestamptz NOT NULL DEFAULT now(),
+        last_seen_at      timestamptz NOT NULL DEFAULT now(),
+        status_changed_at timestamptz NOT NULL DEFAULT now(),
+        closed_at         timestamptz,              -- when it reached TARGET_HIT, STOPPED or EXPIRED
+        payload           jsonb NOT NULL            -- the signal as the study gave it, last seen
+      );
+      CREATE INDEX gochart_signals_chart ON gochart_signals (canonical_id, timeframe, signal_time DESC);
+      CREATE INDEX gochart_signals_setup ON gochart_signals (source, setup_key);
+      CREATE INDEX gochart_signals_open ON gochart_signals (status) WHERE closed_at IS NULL;
+
+      -- Each status a signal has had, in order (its first is the status it was recorded with)
+      CREATE TABLE gochart_signal_events (
+        id        bigserial PRIMARY KEY,
+        signal_id bigint NOT NULL REFERENCES gochart_signals (id) ON DELETE CASCADE,
+        status    text NOT NULL,
+        at        timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX gochart_signal_events_signal ON gochart_signal_events (signal_id, at);
+    `,
+  },
+];
+
+const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances
+
+/** Apply the migrations not yet applied; returns their ids. */
+export async function migrate(pool: Pool, migrations: Migration[] = MIGRATIONS): Promise<string[]> {
+  const client: PoolClient = await pool.connect();
+  const applied: string[] = [];
+  try {
+    await client.query("SELECT pg_advisory_lock($1)", [LOCK_ID]);
+    await client.query("CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
+    const done = new Set((await client.query<{ id: string }>("SELECT id FROM schema_migrations")).rows.map((r) => r.id));
+    for (const m of migrations) {
+      if (done.has(m.id)) continue;
+      await client.query("BEGIN");
+      try {
+        await client.query(m.sql);
+        await client.query("INSERT INTO schema_migrations (id) VALUES ($1)", [m.id]);
+        await client.query("COMMIT");
+        applied.push(m.id);
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw new Error(`Migration ${m.id} failed: ${(err as Error).message}`);
+      }
+    }
+  } finally {
+    await client.query("SELECT pg_advisory_unlock($1)", [LOCK_ID]).catch(() => undefined);
+    client.release();
+  }
+  return applied;
+}
+
+const g = globalThis as unknown as { __nmSchema?: Promise<boolean> };
+
+/** Migrate once per process: true when the schema is ready, false without a database. */
+export function ensureSchema(): Promise<boolean> {
+  if (g.__nmSchema) return g.__nmSchema;
+  const pool = getPool();
+  if (!pool) return Promise.resolve(false);
+  g.__nmSchema = migrate(pool).then(
+    (ids) => {
+      if (ids.length) console.log(`[db] applied migrations: ${ids.join(", ")}`);
+      return true;
+    },
+    (err) => {
+      g.__nmSchema = undefined; // try again next time
+      throw err;
+    },
+  );
+  return g.__nmSchema;
+}

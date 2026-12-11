@@ -1,0 +1,40 @@
+# The site and its Postgres database: `docker compose up -d --build` (see README, "Docker Compose").
+# Settings and secrets come from .env next to this file (copy .env.example); none are in the repo.
+name: niveshmarg
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-niveshmarg}
+      POSTGRES_USER: ${POSTGRES_USER:-niveshmarg}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    # Only this machine can reach it (for psql and `npm run dev`); the app uses the private network
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: niveshmarg-site
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-niveshmarg}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-niveshmarg}
+
+volumes:
+  pgdata:

@@ -1,0 +1,110 @@
+/**
+ * The signal recorder: runs in the server process (started by src/instrumentation.ts) and
+ * records every instrument's trade signals in Postgres, whether or not anyone has a chart open.
+ *
+ * Signals only change when a bar closes (the studies read closed bars), so each instrument and
+ * timeframe is computed once per bar, SETTLE_SEC after its close: the SMC and ICT, chart pattern
+ * and price action studies, the same payloads the chart's routes serve (and share a cache with).
+ *
+ * Settings: DATABASE_URL (unset: off), SIGNAL_RECORDER=off to record only what viewers request,
+ * SIGNAL_RECORD_TIMEFRAMES (default 5m,15m,1h,4h,1d).
+ */
+import { INSTRUMENTS, isTimeframe, type Instrument } from "@/lib/gochart/instruments";
+import { timeframeSeconds } from "@/lib/quant/core";
+import { ensureSchema } from "../db/migrate";
+import { getPool } from "../db/pool";
+import { patternsPayload, priceActionPayload, smcPayload } from "../market/studies";
+import { rowsFromPayload, saveSignals, type SaveResult } from "./store";
+
+export const DEFAULT_TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d"];
+const TICK_MS = 30_000;
+const SETTLE_SEC = 20; // after a bar's close, so the venue has published it
+
+export interface RecorderConfig {
+  enabled: boolean;
+  timeframes: string[];
+}
+
+export function recorderConfig(env: Record<string, string | undefined> = process.env): RecorderConfig {
+  const off = ["off", "false", "0", "no"].includes(String(env.SIGNAL_RECORDER || "").trim().toLowerCase());
+  const listed = String(env.SIGNAL_RECORD_TIMEFRAMES || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const timeframes = listed.length ? [...new Set(listed.filter(isTimeframe))] : DEFAULT_TIMEFRAMES;
+  return { enabled: !off && Boolean(env.DATABASE_URL?.trim()), timeframes };
+}
+
+/** The bar period a timeframe is in, counted SETTLE_SEC late: changes once per closed bar. */
+export function periodOf(tf: string, nowSec: number): number {
+  return Math.floor((nowSec - SETTLE_SEC) / timeframeSeconds(tf));
+}
+
+/** Compute one chart's studies and record their signals. */
+export async function recordChart(inst: Instrument, tf: string, now = Date.now()): Promise<SaveResult & { errors: string[] }> {
+  const studies = await Promise.allSettled([smcPayload(inst, tf, now), patternsPayload(inst, tf, null, now), priceActionPayload(inst, tf, now)]);
+  const errors = studies.flatMap((s) => (s.status === "rejected" ? [String((s.reason as Error)?.message || s.reason)] : []));
+  const rows = studies.flatMap((s) => (s.status === "fulfilled" ? rowsFromPayload(s.value, inst.id, tf) : []));
+  const saved = await saveSignals(rows);
+  return { ...saved, errors: [...new Set(errors)] };
+}
+
+interface State {
+  timer: ReturnType<typeof setInterval> | null;
+  running: boolean;
+  done: Map<string, number>;
+  logged: Map<string, string>;
+}
+const g = globalThis as unknown as { __nmRecorder?: State };
+
+/** One pass: every chart whose bar has closed since it was last recorded. */
+export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" | "logged">, now = Date.now()): Promise<number> {
+  const nowSec = Math.floor(now / 1000);
+  let recorded = 0;
+  for (const inst of INSTRUMENTS) {
+    for (const tf of cfg.timeframes) {
+      const key = `${inst.id}|${tf}`;
+      const period = periodOf(tf, nowSec);
+      if (state.done.get(key) === period) continue;
+      try {
+        const r = await recordChart(inst, tf, now);
+        state.done.set(key, period);
+        recorded += r.inserted + r.updated;
+        if (r.inserted) console.log(`[signals] ${inst.short} ${tf}: ${r.inserted} new`);
+        // a study that can't run (metals without an OANDA token) is said once, not every bar
+        const msg = r.errors.join("; ");
+        if (msg && state.logged.get(key) !== msg) console.warn(`[signals] ${inst.short} ${tf}: ${msg}`);
+        state.logged.set(key, msg);
+      } catch (err) {
+        console.error(`[signals] ${inst.short} ${tf} not recorded:`, (err as Error).message); // tried again next pass
+      }
+    }
+  }
+  return recorded;
+}
+
+/** Start recording (once per process); a no-op without a database or with SIGNAL_RECORDER=off. */
+export function startSignalRecorder(cfg = recorderConfig()): boolean {
+  if (!cfg.enabled || !getPool() || g.__nmRecorder) return false;
+  const state: State = (g.__nmRecorder = { timer: null, running: false, done: new Map(), logged: new Map() });
+  const tick = async () => {
+    if (state.running) return;
+    state.running = true;
+    try {
+      await ensureSchema();
+      await recordDue(cfg, state);
+    } catch (err) {
+      console.error("[signals] recorder pass failed:", (err as Error).message);
+    } finally {
+      state.running = false;
+    }
+  };
+  state.timer = setInterval(tick, TICK_MS);
+  state.timer.unref?.();
+  void tick();
+  console.log(`[signals] recording ${INSTRUMENTS.length} instruments on ${cfg.timeframes.join(", ")}`);
+  return true;
+}
+
+export function stopSignalRecorder(): void {
+  const state = g.__nmRecorder;
+  if (state?.timer) clearInterval(state.timer);
+  g.__nmRecorder = undefined;
+}

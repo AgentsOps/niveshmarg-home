@@ -9,6 +9,7 @@ import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
 import { MORE_PATTERN_KEYS } from "@/lib/quant/morePatterns";
 import { errorResponse } from "@/server/market/routeErrors";
+import { recordPayloadSignals } from "@/server/signals/store";
 import { patternsPayload } from "@/server/market/studies";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/patterns/[id]">) {
@@ -25,7 +26,9 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/
     return NextResponse.json({ error: `Unknown pattern(s): ${unknown.join(", ")}. Choose from ${known.join(", ")}.` }, { status: 400 });
   }
   try {
-    return NextResponse.json(await patternsPayload(inst, tf, kinds.length ? kinds : null), { headers: { "Cache-Control": "no-store" } });
+    const payload = await patternsPayload(inst, tf, kinds.length ? kinds : null);
+    recordPayloadSignals(payload, inst.id, tf); // in the background; no-op without a database
+    return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return errorResponse(err, "Chart patterns");
   }
