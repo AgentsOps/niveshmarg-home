@@ -139,7 +139,41 @@ Still to know about C4:
   reaccumulation schematics use.
 - Volume on gold and silver is OANDA's tick count, a proxy for traded size.
 
-C5 (Elliott Wave) is next.
+Phase C5 built on 2026-12-11:
+- All 18 Elliott catalogue entries now have a detector, in `src/lib/quant/elliott.ts` (18 keys).
+  It is a rule-checked counter on the confirmed 5-bar swings (patternScan.ts), written for an
+  uptrend and run on both orientations.
+  - Motive waves: impulse, extended impulse and truncated fifth, plus leading and ending diagonals.
+    The usual rules hold: wave 2 never passes the start, wave 3 is never the shortest, and wave 4
+    stays clear of wave 1 except in diagonals.
+  - Corrections: zigzag, regular, expanded and running flats, and other ABCs. Combinations of two
+    or three corrections are double or triple zigzags when all are zigzags, else double or triple
+    threes.
+  - Triangles: contracting, barrier, running and expanding.
+  - Expanding Triangle now maps to its own Elliott detector, not the C2 broadening pattern.
+- Each count's quality comes from how close its ratios sit to the usual Fibonacci ones. Each is
+  labelled "possible", and several can fit the same swings.
+- Context only, as section 4 says: no signals.
+- The Market cycles drawer has three Elliott groups (motive waves, corrections, triangles) beside
+  Wyckoff's. A count is drawn through its swings with their wave numbers or letters, the name at
+  the end. Its arrow gives the trend it belongs to.
+  - The payload is `src/lib/quant/cycles.ts`, which merges Wyckoff and Elliott for
+    `/api/gochart/cycles/<id>`.
+  - The plain ABC and the commoner flats start off.
+- Tests: `tests/gochart/elliott.test.ts` has a hand-built impulse, zigzag, flats, double zigzag
+  and triangle, plus near-misses: wave 4 entering wave 1, wave 3 the shortest, a correction
+  without an uptrend before it. It also checks the mirror, causality on four recorded sets, the
+  drawn paths, and the time (about 10–25 ms on 1500 bars).
+- The registry counts all 201 entries detected. Phase C is complete.
+
+Still to know about C5:
+- Elliott counting is subjective. These are rule-checked shapes on one degree of swing (5 bars),
+  not a full multi-degree count, and the drawer says that several readings can fit.
+- On the recorded candles there are about 25 to 50 counts per 1500 bars (14 on 500 daily bars),
+  mostly zigzags and ABCs.
+- A count is known only when its last swing is confirmed, 5 bars after it.
+
+Phase D (nice-to-haves) is next.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our

@@ -64,8 +64,9 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
     win rate.
   - The Market cycles drawer reads Wyckoff structures (`src/lib/quant/wyckoff.ts`): the climax, automatic
     rally or reaction, secondary tests, springs and upthrusts, LPS / LPSY, the break (JAC), SOS / SOW and the
-    back-up, naming each range a possible accumulation, distribution, reaccumulation or redistribution. Context
-    only, with no signals.
+    back-up, naming each range a possible accumulation, distribution, reaccumulation or redistribution. It also
+    counts Elliott waves (`src/lib/quant/elliott.ts`): impulses, diagonals, zigzags, flats, combinations and
+    triangles, each drawn through its numbered or lettered swings. Context only, with no signals.
   - The Price action & gaps drawer (`src/lib/quant/priceAction.ts`) has 30 setups in five groups: gaps,
     breakouts (opening range, Darvas, compression, VCP), traps and retests (edge's failed-breakout rule),
     trend setups (Ross hook, first pullback, second entry, three pushes, Wolfe) and bar context (NR4/NR7,

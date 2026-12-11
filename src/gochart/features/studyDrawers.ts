@@ -15,7 +15,7 @@ import { OverlayLayer } from '../overlay';
 import { fill, fmt, h, num } from '../ui/dom';
 import type { Panel, PanelHead } from '../ui/shell';
 import type { MarketData } from './data';
-import { learnForIct, learnForPatternFamily, learnForPriceAction, learnForSmcPart, learnForWyckoff } from '@/lib/quant/registry';
+import { learnForIct, learnForPatternFamily, learnForElliott, learnForPriceAction, learnForSmcPart, learnForWyckoff } from '@/lib/quant/registry';
 import {
     EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MAX_SESSION_STEP, MIN_SESSION_DAYS, ownSession, sessionBoxes, sessionClock,
 } from './sessions';
@@ -23,7 +23,7 @@ import {
     PATTERN_KINDS, TONE_TAG, clampDays, drawCycles, drawIct, drawLevels, drawPatterns, drawPriceAction, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
     type StudyChoices, type StudyStore,
 } from './studies';
-import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, PA_GROUPS, PA_PARTS, SMC_PARTS, WY_GROUPS, WY_PARTS } from './studyParts';
+import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, EW_GROUPS, EW_PARTS, PA_GROUPS, PA_PARTS, SMC_PARTS, WY_GROUPS, WY_PARTS } from './studyParts';
 
 const REFRESH_MS = 60_000;
 
@@ -440,8 +440,8 @@ export class PriceActionDrawer extends StudyDrawer {
 // ---------------------------------------------------------------- Market cycles
 
 /**
- * Market cycles (Phase C4, /api/gochart/cycles/): Wyckoff structures and events, a switch for
- * each with its count on the chart. Context only: no signals. Elliott waves join in Phase C5.
+ * Market cycles (/api/gochart/cycles/): Wyckoff structures and events (Phase C4) and Elliott wave
+ * counts (C5), a switch for each with its count on the chart. Context only: no signals.
  */
 export class CyclesDrawer extends StudyDrawer {
     id = 'cycles';
@@ -478,20 +478,20 @@ export class CyclesDrawer extends StudyDrawer {
         const c = this.choices;
         this.initialStatus();
         fill(this.body,
-            toggleRow('Wyckoff', c.cycles, (on) => this.setOn(on), { strong: true, sub: this.status, learn: '/learn/wyckoff' }),
-            WY_GROUPS.map((group) => [
+            toggleRow('Wyckoff & Elliott', c.cycles, (on) => this.setOn(on), { strong: true, sub: this.status }),
+            [...WY_GROUPS, ...EW_GROUPS].map((group) => [
                 h('div', { class: 'gcx-muted', style: { fontSize: '11px', margin: '8px 0 2px 8px', textTransform: 'uppercase', letterSpacing: '.04em' } }, group),
                 h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
-                    WY_PARTS.filter((p) => p.group === group).map((p) => {
+                    [...WY_PARTS, ...EW_PARTS].filter((p) => p.group === group).map((p) => {
                         const sub = h('span', null, this.sub(p.key));
                         this.subs.set(p.key, sub);
                         return toggleRow(p.label, c.cycleParts[p.key] === true, (on) => {
                             c.cycleParts[p.key] = on;
                             this.changed();
-                        }, { swatch: p.color, sub, learn: learnForWyckoff(p.key) });
+                        }, { swatch: p.color, sub, learn: learnForWyckoff(p.key) ?? learnForElliott(p.key) });
                     })),
             ]),
-            note('Computed on this app’s server from the chart’s closed candles at its interval. Wyckoff readings are rule-of-thumb, so each range is marked “possible”; context only, with no signals. A range starts with a climax (a new 50-bar extreme on a wide bar and twice the average volume after a run of 5 ATR) and the automatic rally or reaction after it; it is named when it breaks, with the tests, springs and upthrusts seen inside it. Volume on gold and silver is OANDA’s tick count, a proxy for traded size.'));
+            note('Computed on this app’s server from the chart’s closed candles at its interval. Wyckoff readings are rule-of-thumb, so each range is marked “possible”; context only, with no signals. A range starts with a climax (a new 50-bar extreme on a wide bar and twice the average volume after a run of 5 ATR) and the automatic rally or reaction after it; it is named when it breaks, with the tests, springs and upthrusts seen inside it. Volume on gold and silver is OANDA’s tick count, a proxy for traded size. Elliott counts are rule-checked on the chart’s 5-bar swings (wave 2 never beyond the start, wave 3 never the shortest, wave 4 clear of wave 1 except in diagonals) and drawn through their swings when the last one is confirmed; ↑ / ↓ is the trend the count belongs to. Several counts can fit the same swings: each is one possible reading.'));
         this.head?.setSub(this.hub.timeframe);
     }
 

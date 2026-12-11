@@ -22,7 +22,7 @@ import { OverlayLayer, type Dash } from '../overlay';
 import { h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
-import { ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS, WY_PARTS } from './studyParts';
+import { EW_PARTS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS, WY_PARTS } from './studyParts';
 
 const STORE_KEY = 'gcx.studies';
 
@@ -52,7 +52,7 @@ export interface StudyChoices {
     /** The Price action & gaps drawer, and which of its setups are drawn (studyParts PA_PARTS) */
     priceAction: boolean;
     paParts: Record<string, boolean>;
-    /** The Market cycles drawer, and which Wyckoff structures and events are drawn (studyParts WY_PARTS) */
+    /** The Market cycles drawer, and which Wyckoff structures and events and Elliott counts are drawn (studyParts WY_PARTS, EW_PARTS) */
     cycles: boolean;
     cycleParts: Record<string, boolean>;
     /** Opacity of the pattern lines, 0.1–1 (their names stay opaque) */
@@ -109,7 +109,7 @@ export function defaultChoices(): StudyChoices {
         priceAction: true,
         paParts: Object.fromEntries(PA_PARTS.map((p) => [p.key, p.on])),
         cycles: true,
-        cycleParts: Object.fromEntries(WY_PARTS.map((p) => [p.key, p.on])),
+        cycleParts: Object.fromEntries([...WY_PARTS, ...EW_PARTS].map((p) => [p.key, p.on])),
         arrows: true,
         levels: true,
         levelParts: Object.fromEntries(LEVEL_PARTS.map((p) => [p.key, true])),
@@ -243,10 +243,11 @@ export function drawPriceAction(layer: OverlayLayer, pa: any, parts: Record<stri
 
 /**
  * Draw the chosen Wyckoff structures (a box over the range, "Distribution?" and so on) and events
- * (a short line at the swing, labelled SC, AR, ST, Spring, UT, SOS, LPS, JAC and so on).
+ * (a short line at the swing, labelled SC, AR, ST, Spring, UT, SOS, LPS, JAC and so on), and the
+ * chosen Elliott counts (a line through their swings, each numbered or lettered, the name at the end).
  */
 export function drawCycles(layer: OverlayLayer, cycles: any, parts: Record<string, boolean>, lastTime: number | null, stepSec: number): number {
-    return drawEvents(layer, cycles, parts, Object.fromEntries(WY_PARTS.map((p) => [p.key, p.color])), lastTime, stepSec);
+    return drawEvents(layer, cycles, parts, Object.fromEntries([...WY_PARTS, ...EW_PARTS].map((p) => [p.key, p.color])), lastTime, stepSec);
 }
 
 /** A study payload's events (studyEvents.ts) of the chosen keys: zones as boxes, levels as lines. */
@@ -259,7 +260,10 @@ function drawEvents(layer: OverlayLayer, payload: any, parts: Record<string, boo
         const to = num(e.to_time) ?? (lastTime !== null ? lastTime + stepSec * 8 : null);
         if (from === null || to === null) continue;
         const label = e.neutral ? e.label : `${e.label} ${e.side === 'bull' ? '↑' : '↓'}`;
-        if (Array.isArray(e.path) && e.path.length >= 2) layer.polyline(e.path, { color: fade(color, 0.6), width: 1 });
+        if (Array.isArray(e.path) && e.path.length >= 2) {
+            layer.polyline(e.path.map((p: any) => ({ time: p.time, price: p.price })), { color: fade(color, 0.6), width: 1 });
+            for (const p of e.path) if (p.text) layer.label({ time: p.time, price: p.price }, p.text, color);
+        }
         if (e.shape === 'zone') {
             if (layer.box({ time: from, price: e.top }, { time: Math.max(to, from + stepSec), price: e.bottom }, fade(color, e.live ? 0.16 : 0.1), color, label)) drawn += 1;
         } else if (layer.level(e.top, from, Math.max(to, from + stepSec), { color, dash: 'Dashed', text: label })) {

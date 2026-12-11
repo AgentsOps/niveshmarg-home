@@ -1,6 +1,6 @@
 /**
  * Wyckoff structures (Phase C4 of docs/plans/gochart-trader-tools.md): the catalogue's 20 Wyckoff
- * entries, for the Market cycles drawer. Context only: they are drawn, labelled "possible" with
+ * entries, for the Market cycles drawer (payload in cycles.ts). Context only: they are drawn, labelled "possible" with
  * the events seen, and give no trades (the plan's rule for subjective patterns).
  *
  * One trading range at a time is followed, on patternScan.ts's causal engine. Written for the
@@ -30,7 +30,7 @@
  */
 import { relativeVolume, type Bar } from "./core";
 import { atrAt, fireNow, runDetectors, type Ctx, type Detector, type Hit, type Pending, type Pivot } from "./patternScan";
-import { buildStudyPayload, type StudyConfig, type StudyEvent } from "./studyEvents";
+import type { StudyEvent } from "./studyEvents";
 
 export const WY_KEYS = [
   "accumulation", "distribution", "reaccumulation", "redistribution",
@@ -275,24 +275,4 @@ export function detectWyckoff(bars: Bar[]): { events: WyEvent[] } {
     }
   }
   return { events };
-}
-
-// ---------------------------------------------------------------- payload
-
-export const WY_DISPLAY_BARS = 300;
-
-const WY_STUDY: StudyConfig<WyKey> = {
-  keys: WY_KEYS, trades: new Set<WyKey>(), labels: WY_LABELS, prefix: "WY",
-  signal: (tr) => ({ setup: tr.key.toUpperCase(), wy_key: tr.key, source: "WYCKOFF" }),
-};
-
-/**
- * The Market cycles drawer's Wyckoff payload from closed bars (studyEvents.ts buildStudyPayload):
- * events to draw and counts over the last `displayBars`; no signals (context only).
- */
-export function buildWyckoffPayload(bars: Bar[], timeframe: string, canonicalId: string, opts: { lastBarClosed?: boolean; displayBars?: number } = {}): Record<string, any> {
-  const closed = opts.lastBarClosed === false ? bars.slice(0, -1) : bars;
-  const payload = buildStudyPayload(closed, timeframe, canonicalId, { events: detectWyckoff(closed).events, trades: [] }, opts.displayBars ?? WY_DISPLAY_BARS, WY_STUDY);
-  for (const ev of payload.events) ev.neutral = true;
-  return payload;
 }

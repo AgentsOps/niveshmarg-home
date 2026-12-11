@@ -1,7 +1,8 @@
 /**
  * GET /api/gochart/cycles/<canonical id>?tf=15m
- * Market cycles for the chart: Wyckoff structures and events (src/lib/quant/wyckoff.ts, Phase C4).
- * Context only: what the Market cycles drawer draws and the counts in its window, no signals.
+ * Market cycles for the chart: Wyckoff structures and events (Phase C4) and Elliott wave counts
+ * (Phase C5), from src/lib/quant/cycles.ts. Context only: what the Market cycles drawer draws and
+ * the counts in its window, no signals.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";

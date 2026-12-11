@@ -12,7 +12,7 @@ import { timeframeSeconds, type Bar } from "@/lib/quant/core";
 import { buildPatternOverlayPayload, PATTERN_KEYS, type IntrabarLookup, type PatternOptions } from "@/lib/quant/chartPatterns";
 import { buildMorePatternsPayload, MORE_PATTERN_KEYS, mergePatternPayloads } from "@/lib/quant/morePatterns";
 import { buildPriceActionPayload } from "@/lib/quant/priceAction";
-import { buildWyckoffPayload, WY_DISPLAY_BARS } from "@/lib/quant/wyckoff";
+import { buildCyclesPayload, CYCLES_DISPLAY_BARS } from "@/lib/quant/cycles";
 import { CRYPTO_SESSIONS, levelRows, priorPeriodLevels } from "@/lib/quant/levels";
 import { buildIctPayload } from "@/lib/quant/ict";
 import { buildSmcOverlayPayload, DEFAULT_SETUP_PARAMS, type SetupParams } from "@/lib/quant/smc";
@@ -127,17 +127,17 @@ export async function priceActionPayload(inst: Instrument, tf: string, now = Dat
 }
 
 /**
- * Market cycles (Phase C4: Wyckoff): structures and events from closed bars over the last
- * WY_DISPLAY_BARS bars. Context only, so no signals or win rates.
+ * Market cycles (Wyckoff, Phase C4; Elliott, C5): structures, events and wave counts from closed
+ * bars over the last CYCLES_DISPLAY_BARS bars. Context only, so no signals or win rates.
  */
 export async function cyclesPayload(inst: Instrument, tf: string, now = Date.now()): Promise<Record<string, any>> {
   const nowSec = Math.floor(now / 1000);
   const all = await getHistory(inst, tf, WIN_RATE_BARS, null);
   const base = { canonical_id: inst.id, timeframe: tf };
-  if (all.length < 60) return { ...base, events: [], counts: {}, signals: [], win_rates: {}, bars: all.length, message: `Not enough ${tf} candles for ${inst.id} to read Wyckoff structure.` };
+  if (all.length < 60) return { ...base, events: [], counts: {}, signals: [], win_rates: {}, bars: all.length, message: `Not enough ${tf} candles for ${inst.id} to read market cycles.` };
   const closed = lastBarClosed(all, tf, nowSec);
   return memo(`cycles|${inst.id}|${tf}|${digest(all)}|${closed}`, async () => ({
-    ...base, ...buildWyckoffPayload(all, tf, inst.id, { lastBarClosed: closed, displayBars: WY_DISPLAY_BARS }),
+    ...base, ...buildCyclesPayload(all, tf, inst.id, { lastBarClosed: closed, displayBars: CYCLES_DISPLAY_BARS }),
   }));
 }
 

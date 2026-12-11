@@ -38,7 +38,7 @@ export interface CatalogueEntry {
   side: Side;
   /** Gives entry, stop and target (a signal), or is drawn as context only. */
   trades: boolean;
-  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>`, `ict:<key>`, `pa:<key>` or `wy:<key>`), else null. */
+  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>`, `ict:<key>`, `pa:<key>`, `wy:<key>` or `ew:<key>`), else null. */
   detector: string | null;
   /** When it is not detected yet: the phase that adds it. */
   phase: Phase | null;
@@ -230,24 +230,24 @@ export const CATALOGUE: CatalogueEntry[] = [
     ["Preliminary Supply (PSY)", `${WY}wyckoff-preliminary-support`, "bear", false, "wy:ps"],
   ]),
   ...section("Elliott Wave patterns", "cycles", "C5", [
-    ["Five-Wave Impulse", `${EW}five-wave-impulse`, "both", false],
-    ["ABC Correction", `${EW}abc-correction`, "both", false],
-    ["Zigzag Correction", `${EW}zigzag-correction`, "both", false],
-    ["Double Zigzag", `${EW}double-zigzag`, "both", false],
-    ["Triple Zigzag", `${EW}double-zigzag`, "both", false],
-    ["Regular Flat", `${EW}regular-flat`, "both", false],
-    ["Expanded Flat", `${EW}expanded-flat`, "both", false],
-    ["Running Flat", `${EW}running-flat`, "both", false],
-    ["Contracting Triangle", `${EW}elliott-triangle`, "both", false],
-    ["Expanding Triangle", `${EW}elliott-triangle`, "both", false, "pattern:broadening"],
-    ["Barrier Triangle", `${EW}elliott-triangle`, "both", false],
-    ["Running Triangle", `${EW}elliott-triangle`, "both", false],
-    ["Leading Diagonal", `${EW}leading-diagonal`, "both", false],
-    ["Ending Diagonal", `${EW}ending-diagonal`, "both", false],
-    ["Double Three (WXY)", `${EW}double-three`, "both", false],
-    ["Triple Three (WXYXZ)", `${EW}double-three`, "both", false],
-    ["Extended Impulse", `${EW}extended-impulse`, "both", false],
-    ["Truncated Fifth Wave", `${EW}truncated-fifth`, "both", false],
+    ["Five-Wave Impulse", `${EW}five-wave-impulse`, "both", false, "ew:impulse"],
+    ["ABC Correction", `${EW}abc-correction`, "both", false, "ew:abc"],
+    ["Zigzag Correction", `${EW}zigzag-correction`, "both", false, "ew:zigzag"],
+    ["Double Zigzag", `${EW}double-zigzag`, "both", false, "ew:double_zigzag"],
+    ["Triple Zigzag", `${EW}double-zigzag`, "both", false, "ew:triple_zigzag"],
+    ["Regular Flat", `${EW}regular-flat`, "both", false, "ew:regular_flat"],
+    ["Expanded Flat", `${EW}expanded-flat`, "both", false, "ew:expanded_flat"],
+    ["Running Flat", `${EW}running-flat`, "both", false, "ew:running_flat"],
+    ["Contracting Triangle", `${EW}elliott-triangle`, "both", false, "ew:contracting_triangle"],
+    ["Expanding Triangle", `${EW}elliott-triangle`, "both", false, "ew:expanding_triangle"],
+    ["Barrier Triangle", `${EW}elliott-triangle`, "both", false, "ew:barrier_triangle"],
+    ["Running Triangle", `${EW}elliott-triangle`, "both", false, "ew:running_triangle"],
+    ["Leading Diagonal", `${EW}leading-diagonal`, "both", false, "ew:leading_diagonal"],
+    ["Ending Diagonal", `${EW}ending-diagonal`, "both", false, "ew:ending_diagonal"],
+    ["Double Three (WXY)", `${EW}double-three`, "both", false, "ew:double_three"],
+    ["Triple Three (WXYXZ)", `${EW}double-three`, "both", false, "ew:triple_three"],
+    ["Extended Impulse", `${EW}extended-impulse`, "both", false, "ew:extended_impulse"],
+    ["Truncated Fifth Wave", `${EW}truncated-fifth`, "both", false, "ew:truncated_fifth"],
   ]),
   ...section("Gap patterns", "priceaction", "C3", [
     ["Common Gap", `${GP}common-gap`, "both", false, "pa:common_gap"],
@@ -395,6 +395,11 @@ export function learnForPriceAction(key: string): string | null {
 /** The /learn page of a Wyckoff detector (wyckoff.ts WY_KEYS): its catalogue entry's. */
 export function learnForWyckoff(key: string): string | null {
   return CATALOGUE.find((e) => e.detector === `wy:${key}`)?.learn ?? null;
+}
+
+/** The /learn page of an Elliott count (elliott.ts EW_KEYS): its catalogue entry's. */
+export function learnForElliott(key: string): string | null {
+  return CATALOGUE.find((e) => e.detector === `ew:${key}`)?.learn ?? null;
 }
 
 /** Every /learn path this file links to (the registry test checks each exists). */

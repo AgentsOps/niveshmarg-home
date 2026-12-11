@@ -123,7 +123,7 @@ export const PA_PARTS = [
 
 /**
  * The Market cycles drawer's Wyckoff structures and events (src/lib/quant/wyckoff.ts, Phase C4),
- * by group. Context only. Elliott waves join in Phase C5.
+ * by group. Context only.
  */
 export const WY_GROUPS = ['Wyckoff structures', 'Wyckoff events'] as const;
 export const WY_PARTS = [
@@ -142,6 +142,32 @@ export const WY_PARTS = [
     { key: 'lps', label: 'Last point of support / supply (LPS / LPSY)', color: '#db2777', group: 'Wyckoff events', on: true },
     { key: 'jac', label: 'Jump across the creek / break of the ice', color: '#4f46e5', group: 'Wyckoff events', on: true },
     { key: 'buc', label: 'Back up to the creek / ice (BUC)', color: '#0284c7', group: 'Wyckoff events', on: true },
+] as const;
+
+/**
+ * The Market cycles drawer's Elliott counts (src/lib/quant/elliott.ts, Phase C5), by group.
+ * Context only. The plain ABC and the commoner flats start off.
+ */
+export const EW_GROUPS = ['Elliott motive waves', 'Elliott corrections', 'Elliott triangles'] as const;
+export const EW_PARTS = [
+    { key: 'impulse', label: 'Five-wave impulse', color: '#2563eb', group: 'Elliott motive waves', on: true },
+    { key: 'extended_impulse', label: 'Extended impulse', color: '#1d4ed8', group: 'Elliott motive waves', on: true },
+    { key: 'truncated_fifth', label: 'Truncated fifth', color: '#9333ea', group: 'Elliott motive waves', on: true },
+    { key: 'leading_diagonal', label: 'Leading diagonal', color: '#0891b2', group: 'Elliott motive waves', on: true },
+    { key: 'ending_diagonal', label: 'Ending diagonal', color: '#c026d3', group: 'Elliott motive waves', on: true },
+    { key: 'zigzag', label: 'Zigzag', color: '#ea580c', group: 'Elliott corrections', on: true },
+    { key: 'double_zigzag', label: 'Double zigzag', color: '#c2410c', group: 'Elliott corrections', on: true },
+    { key: 'triple_zigzag', label: 'Triple zigzag', color: '#9a3412', group: 'Elliott corrections', on: true },
+    { key: 'regular_flat', label: 'Regular flat', color: '#ca8a04', group: 'Elliott corrections', on: true },
+    { key: 'expanded_flat', label: 'Expanded flat', color: '#a16207', group: 'Elliott corrections', on: false },
+    { key: 'running_flat', label: 'Running flat', color: '#854d0e', group: 'Elliott corrections', on: false },
+    { key: 'double_three', label: 'Double three (WXY)', color: '#be185d', group: 'Elliott corrections', on: true },
+    { key: 'triple_three', label: 'Triple three (WXYXZ)', color: '#9d174d', group: 'Elliott corrections', on: true },
+    { key: 'abc', label: 'Other ABC corrections', color: '#a8a29e', group: 'Elliott corrections', on: false },
+    { key: 'contracting_triangle', label: 'Contracting triangle', color: '#059669', group: 'Elliott triangles', on: true },
+    { key: 'expanding_triangle', label: 'Expanding triangle', color: '#dc2626', group: 'Elliott triangles', on: true },
+    { key: 'barrier_triangle', label: 'Barrier triangle', color: '#0d9488', group: 'Elliott triangles', on: true },
+    { key: 'running_triangle', label: 'Running triangle', color: '#16a34a', group: 'Elliott triangles', on: true },
 ] as const;
 
 export const LEVEL_PARTS = [

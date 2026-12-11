@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Bar } from "@/lib/quant/core";
-import { buildWyckoffPayload, detectWyckoff, WY_KEYS, type WyEvent } from "@/lib/quant/wyckoff";
+import { buildCyclesPayload, CYCLE_KEYS } from "@/lib/quant/cycles";
+import { detectWyckoff, WY_KEYS, type WyEvent } from "@/lib/quant/wyckoff";
 
 const candles = (key: string): Bar[] => JSON.parse(readFileSync(join(__dirname, "fixtures", `candles_${key}.json`), "utf8"));
 
@@ -75,20 +76,21 @@ describe("Wyckoff on recorded candles", () => {
     });
   }
 
-  it("builds the payload in time, context only", () => {
+  it("builds the Market cycles payload in time, context only", () => {
     const bars = candles("BTCUSDT_15m");
     const t0 = performance.now();
-    const p = buildWyckoffPayload(bars, "15m", "BINANCE:BTCUSDT", { displayBars: 1500 });
+    const p = buildCyclesPayload(bars, "15m", "BINANCE:BTCUSDT", { displayBars: 1500 });
     expect(performance.now() - t0).toBeLessThan(500);
-    expect(Object.keys(p.counts).sort()).toEqual([...WY_KEYS].sort());
+    expect(Object.keys(p.counts).sort()).toEqual([...CYCLE_KEYS].sort());
     expect(p.signals).toEqual([]);
     expect(p.win_rates).toEqual({});
-    expect(p.events.some((e: any) => e.shape === "zone")).toBe(true);
-    expect(p.events.every((e: any) => e.neutral && e.from_time && e.to_time)).toBe(true);
+    const wy = p.events.filter((e: any) => (WY_KEYS as readonly string[]).includes(e.key));
+    expect(wy.some((e: any) => e.shape === "zone")).toBe(true);
+    expect(wy.every((e: any) => e.neutral && e.from_time && e.to_time)).toBe(true);
   });
 
   it("copes with too few bars", () => {
     expect(detectWyckoff([])).toEqual({ events: [] });
-    expect(buildWyckoffPayload(build([[101, 5]]), "15m", "X").events).toEqual([]);
+    expect(buildCyclesPayload(build([[101, 5]]), "15m", "X").events).toEqual([]);
   });
 });

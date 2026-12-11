@@ -10,11 +10,12 @@ import { CATEGORIES, patternPath, PATTERNS } from "@/content/learn/index";
 import { GLOSSARY } from "@/gochart/features/glossary";
 import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
 import { MORE_PATTERN_KEYS } from "@/lib/quant/morePatterns";
-import { allLearnLinks, CATALOGUE, learnForIct, learnForPattern, learnForPatternFamily, learnForPriceAction, learnForSignal, learnForWyckoff } from "@/lib/quant/registry";
-import { ICT_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS, WY_PARTS } from "@/gochart/features/studyParts";
+import { allLearnLinks, CATALOGUE, learnForElliott, learnForIct, learnForPattern, learnForPatternFamily, learnForPriceAction, learnForSignal, learnForWyckoff } from "@/lib/quant/registry";
+import { EW_PARTS, ICT_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS, WY_PARTS } from "@/gochart/features/studyParts";
 import { ICT_KEYS } from "@/lib/quant/ict";
 import { PA_KEYS } from "@/lib/quant/priceAction";
 import { WY_KEYS } from "@/lib/quant/wyckoff";
+import { EW_KEYS } from "@/lib/quant/elliott";
 
 /** The catalogue's numbered entries by section, candlestick sections left out. */
 function catalogue(): Map<string, string[]> {
@@ -58,7 +59,7 @@ describe("the pattern registry", () => {
   });
 
   it("names only detectors the engines have, and a phase for everything else", () => {
-    const known = new Set([...PATTERN_KEYS.map((k) => `pattern:${k}`), ...MORE_PATTERN_KEYS.map((k) => `pattern:${k}`), ...SMC_PARTS.map((p) => `smc:${p.key}`), ...ICT_KEYS.map((k) => `ict:${k}`), ...PA_KEYS.map((k) => `pa:${k}`), ...WY_KEYS.map((k) => `wy:${k}`)]);
+    const known = new Set([...PATTERN_KEYS.map((k) => `pattern:${k}`), ...MORE_PATTERN_KEYS.map((k) => `pattern:${k}`), ...SMC_PARTS.map((p) => `smc:${p.key}`), ...ICT_KEYS.map((k) => `ict:${k}`), ...PA_KEYS.map((k) => `pa:${k}`), ...WY_KEYS.map((k) => `wy:${k}`), ...EW_KEYS.map((k) => `ew:${k}`)]);
     for (const e of CATALOGUE) {
       if (e.detector) {
         expect(known.has(e.detector), `${e.name}: ${e.detector}`).toBe(true);
@@ -73,9 +74,9 @@ describe("the pattern registry", () => {
 
   it("counts what the chart detects today", () => {
     const detected = CATALOGUE.filter((e) => e.detector).length;
-    expect(detected).toBe(184);
-    // Phases C1–C4: every entry but Elliott's (C5) has a detector
-    expect(CATALOGUE.filter((e) => e.detector === null).map((e) => e.phase)).toEqual(CATALOGUE.filter((e) => e.phase === "C5").map(() => "C5"));
+    // Phases C1–C5: every entry has a detector
+    expect(detected).toBe(CATALOGUE.length);
+    expect(CATALOGUE.filter((e) => e.detector === null).map((e) => e.name)).toEqual([]);
   });
 
   it("gives every ICT detector a switch and a catalogue entry", () => {
@@ -103,6 +104,11 @@ describe("the pattern registry", () => {
   it("gives every Wyckoff detector a switch, a catalogue entry and a /learn page", () => {
     expect(WY_PARTS.map((p) => p.key).sort()).toEqual([...WY_KEYS].sort());
     for (const key of WY_KEYS) expect(learnForWyckoff(key), key).toMatch(/^\/learn\/wyckoff\//);
+  });
+
+  it("gives every Elliott count a switch, a catalogue entry and a /learn page", () => {
+    expect(EW_PARTS.map((p) => p.key).sort()).toEqual([...EW_KEYS].sort());
+    for (const key of EW_KEYS) expect(learnForElliott(key), key).toMatch(/^\/learn\/elliott-wave\//);
   });
 
   it("finds the page for what the engines draw", () => {
