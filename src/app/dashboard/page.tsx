@@ -4,9 +4,8 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
-import AuthCard from "@/components/auth/AuthCard";
-import SignOutButton from "@/components/auth/SignOutButton";
-import styles from "@/components/auth/auth.module.css";
+import AppFrame, { Card, PageHead } from "@/components/app/AppFrame";
+import styles from "@/components/app/app.module.css";
 import { requireUser } from "@/server/auth/dal";
 
 export const metadata: Metadata = {
@@ -17,21 +16,28 @@ export const metadata: Metadata = {
 export default async function DashboardPage() {
   const user = await requireUser();
   return (
-    <AuthCard title={`Welcome back, ${user.name.split(" ")[0]}`}>
-      <div className={styles.who}>
-        <strong>{user.name}</strong>
-        <span>{user.email}</span>
-        <span className={styles.role}>{user.role}</span>
+    <AppFrame user={user} active="dashboard">
+      <PageHead title={`Welcome back, ${user.name.split(" ")[0]}`} lead="The crypto dashboard is on its way. Meanwhile, the chart is ready." />
+      <div className={styles.grid2}>
+        <Card title="Chart">
+          <div style={{ display: "grid", gap: 14, justifyItems: "start" }}>
+            <p className={styles.dialogText}>Live BTC, ETH and SOL with Smart Money Concepts, patterns, price action and signals.</p>
+            <Link href="/go/chart" className={styles.btn}>
+              Open chart
+            </Link>
+          </div>
+        </Card>
+        {user.role === "admin" ? (
+          <Card title="Users">
+            <div style={{ display: "grid", gap: 14, justifyItems: "start" }}>
+              <p className={styles.dialogText}>Create accounts for traders and admins, and manage who can sign in.</p>
+              <Link href="/admin/users" className={styles.btnSecondary}>
+                Manage users
+              </Link>
+            </div>
+          </Card>
+        ) : null}
       </div>
-      <div className={styles.actions}>
-        <Link href="/go/chart" className={styles.button}>
-          Open chart
-        </Link>
-        <Link href="/account/password" className={styles.secondary}>
-          Change password
-        </Link>
-        <SignOutButton />
-      </div>
-    </AuthCard>
+    </AppFrame>
   );
 }

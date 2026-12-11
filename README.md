@@ -18,7 +18,8 @@ Marketing site for Niveshmarg Edge, built with Next.js 16 (App Router) from the 
 | `/docs`         | `UI_PROTO/Docs.dc.html`         |
 | `/contact`      | `UI_PROTO/Contact.dc.html`      |
 
-Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/account/password` and the chart, `/go/chart`.
+Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/account`, `/account/password`, `/admin/users`
+(admins) and the chart, `/go/chart`.
 
 Old `/features/*` URLs from the previous site redirect permanently to the closest new page (`next.config.ts`).
 
@@ -127,6 +128,14 @@ an admin creates each account and gives it a role, `admin` or `trader` (plan: `d
   protected page and Route Handler calls. A test fails if a `/api/gochart` route doesn't.
 - **Behind a proxy**, set `X-Forwarded-For` to the client's address, so the per-address limit counts visitors
   rather than the proxy. In nginx: `proxy_set_header X-Forwarded-For $remote_addr;`.
+
+- **Managing accounts** (admins, `/admin/users`): create a user with a role and a temporary password (typed, or
+  generated and shown once), make admin or trader, reset a password (new temporary one, signed out everywhere), sign a
+  user out everywhere, and disable or enable an account. An admin can't change their own role or disable themselves,
+  and the last active admin can't be demoted or disabled. "Recent activity" lists the audit log. Traders get the 403
+  page there.
+- **Every user's `/account`** shows their details, links to Change password, and lists the browsers signed in to the
+  account, with "Sign out other browsers".
 
 Lost the only admin password? Clear the accounts (with their sessions and the audit log) and start again with the
 bootstrap settings. The recorded signals stay:

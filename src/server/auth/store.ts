@@ -238,3 +238,171 @@ export async function loginAllowed(db: Db, email: string, ip: string | null, las
   );
   return Number(rows[0].by_email) < LOGIN_LIMITS.perEmail && Number(rows[0].by_ip) < LOGIN_LIMITS.perIp;
 }
+
+// ---- user management (admins) -------------------------------------------------------------
+
+export async function listUsers(db: Db): Promise<User[]> {
+  const { rows } = await db.query<UserRow>(`SELECT ${USER_COLUMNS} FROM users u ORDER BY u.disabled_at IS NOT NULL, u.role, lower(u.name), u.id`);
+  return rows.map(toUser);
+}
+
+/** Run `fn` in a transaction on one client. */
+export async function withTransaction<T>(pool: Pool, fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Refused account changes, with a message for the admin. */
+export class AccountRuleError extends Error {}
+
+/**
+ * Inside a transaction: lock the active admins, so two admins demoting or disabling each other at
+ * the same moment can't leave nobody able to manage accounts.
+ */
+async function lockActiveAdmins(client: PoolClient): Promise<number[]> {
+  const { rows } = await client.query<{ id: string }>("SELECT id FROM users WHERE role = 'admin' AND disabled_at IS NULL ORDER BY id FOR UPDATE");
+  return rows.map((r) => Number(r.id));
+}
+
+async function lockUser(client: PoolClient, userId: number): Promise<UserWithHash> {
+  const { rows } = await client.query<UserRow>(`SELECT ${USER_COLUMNS}, u.password_hash FROM users u WHERE u.id = $1 FOR UPDATE`, [userId]);
+  if (!rows[0]) throw new AccountRuleError("That account no longer exists.");
+  return { ...toUser(rows[0]), passwordHash: rows[0].password_hash as string };
+}
+
+/** Whether taking `target` out of the active admins would leave none. */
+function wouldLeaveNoAdmin(activeAdmins: number[], target: User): boolean {
+  return target.role === "admin" && !target.disabled && activeAdmins.filter((id) => id !== target.id).length === 0;
+}
+
+/** Change a user's role. An admin can't change their own, and the last active admin stays an admin. */
+export async function changeRole(pool: Pool, actorId: number, userId: number, role: Role, ip: string | null): Promise<User> {
+  if (!ROLES.includes(role)) throw new AccountRuleError("Unknown role.");
+  if (actorId === userId) throw new AccountRuleError("You can't change your own role. Ask another admin.");
+  return withTransaction(pool, async (client) => {
+    const admins = await lockActiveAdmins(client);
+    const target = await lockUser(client, userId);
+    if (target.role === role) return target;
+    if (role !== "admin" && wouldLeaveNoAdmin(admins, target)) throw new AccountRuleError("This is the last active admin. Make someone else an admin first.");
+    await client.query("UPDATE users SET role = $2, updated_at = now() WHERE id = $1", [userId, role]);
+    await audit(client, { action: "role_changed", actorId, targetId: userId, ip, detail: { from: target.role, to: role } });
+    return { ...target, role };
+  });
+}
+
+/**
+ * Disable or enable an account. Disabling signs it out everywhere at once; its data stays. An admin
+ * can't disable themselves, nor the last active admin.
+ */
+export async function setDisabled(pool: Pool, actorId: number, userId: number, disabled: boolean, ip: string | null): Promise<User> {
+  if (actorId === userId && disabled) throw new AccountRuleError("You can't disable your own account.");
+  return withTransaction(pool, async (client) => {
+    const admins = await lockActiveAdmins(client);
+    const target = await lockUser(client, userId);
+    if (target.disabled === disabled) return target;
+    if (disabled && wouldLeaveNoAdmin(admins, target)) throw new AccountRuleError("This is the last active admin, so it can't be disabled.");
+    await client.query(`UPDATE users SET disabled_at = ${disabled ? "now()" : "NULL"}, updated_at = now() WHERE id = $1`, [userId]);
+    const revoked = disabled ? await revokeUserSessions(client, userId) : 0;
+    await audit(client, { action: disabled ? "user_disabled" : "user_enabled", actorId, targetId: userId, ip, detail: disabled ? { sessions: revoked } : {} });
+    return { ...target, disabled };
+  });
+}
+
+/**
+ * Give a user a new temporary password: they must choose their own at next sign-in, and their
+ * sessions end. For one's own password, use the change-password page instead.
+ */
+export async function resetPassword(pool: Pool, actorId: number, userId: number, passwordHash: string, ip: string | null): Promise<User> {
+  if (actorId === userId) throw new AccountRuleError("Use Change password for your own account.");
+  return withTransaction(pool, async (client) => {
+    const target = await lockUser(client, userId);
+    await setPassword(client, userId, passwordHash, true);
+    const revoked = await revokeUserSessions(client, userId);
+    await audit(client, { action: "password_reset", actorId, targetId: userId, ip, detail: { sessions: revoked } });
+    return { ...target, mustChangePassword: true };
+  });
+}
+
+export interface SessionInfo {
+  id: number;
+  createdAt: Date;
+  lastSeenAt: Date;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+/** A user's sessions that are still valid, most recent first. */
+export async function listSessions(db: Db, userId: number, now = new Date()): Promise<SessionInfo[]> {
+  const { rows } = await db.query<{ id: string; created_at: Date; last_seen_at: Date; ip: string | null; user_agent: string | null }>(
+    `SELECT id, created_at, last_seen_at, ip, user_agent FROM sessions
+      WHERE user_id = $1 AND expires_at > $2 AND last_seen_at > $3 ORDER BY last_seen_at DESC`,
+    [userId, now, new Date(now.getTime() - SESSION_IDLE_MS)],
+  );
+  return rows.map((r) => ({ id: Number(r.id), createdAt: r.created_at, lastSeenAt: r.last_seen_at, ip: r.ip, userAgent: r.user_agent }));
+}
+
+/** Count of valid sessions per user, for the users list. */
+export async function sessionCounts(db: Db, now = new Date()): Promise<Map<number, number>> {
+  const { rows } = await db.query<{ user_id: string; n: string }>(
+    "SELECT user_id, count(*) AS n FROM sessions WHERE expires_at > $1 AND last_seen_at > $2 GROUP BY user_id",
+    [now, new Date(now.getTime() - SESSION_IDLE_MS)],
+  );
+  return new Map(rows.map((r) => [Number(r.user_id), Number(r.n)]));
+}
+
+export interface AuditEntry {
+  id: number;
+  at: Date;
+  action: AuditAction;
+  actor: { id: number; name: string; email: string } | null;
+  target: { id: number; name: string; email: string } | null;
+  ip: string | null;
+  detail: Record<string, unknown>;
+}
+
+/** The newest audit entries, with the names of who did what to whom. */
+export async function recentAudit(db: Db, limit = 50): Promise<AuditEntry[]> {
+  const { rows } = await db.query<{
+    id: string;
+    at: Date;
+    action: AuditAction;
+    ip: string | null;
+    detail: Record<string, unknown>;
+    actor_id: string | null;
+    actor_name: string | null;
+    actor_email: string | null;
+    target_id: string | null;
+    target_name: string | null;
+    target_email: string | null;
+  }>(
+    `SELECT a.id, a.at, a.action, a.ip, a.detail,
+            a.actor_id, ua.name AS actor_name, ua.email AS actor_email,
+            a.target_id, ut.name AS target_name, ut.email AS target_email
+       FROM audit_log a
+       LEFT JOIN users ua ON ua.id = a.actor_id
+       LEFT JOIN users ut ON ut.id = a.target_id
+      ORDER BY a.at DESC, a.id DESC
+      LIMIT $1`,
+    [Math.min(Math.max(1, limit), 500)],
+  );
+  const who = (id: string | null, name: string | null, email: string | null) => (id && email ? { id: Number(id), name: name ?? "", email } : null);
+  return rows.map((r) => ({
+    id: Number(r.id),
+    at: r.at,
+    action: r.action,
+    actor: who(r.actor_id, r.actor_name, r.actor_email),
+    target: who(r.target_id, r.target_name, r.target_email),
+    ip: r.ip,
+    detail: r.detail ?? {},
+  }));
+}
