@@ -41,9 +41,9 @@ export class MarketData {
         hub.on('symbol', () => this.cache.clear());
     }
 
-    private cached(key: string, url: string, force = false): Promise<any> {
+    private cached(key: string, url: string, force = false, ttlMs = STUDY_TTL_MS): Promise<any> {
         const hit = this.cache.get(key);
-        if (!force && hit && Date.now() - hit.at < STUDY_TTL_MS) return hit.promise;
+        if (!force && hit && Date.now() - hit.at < ttlMs) return hit.promise;
         const promise = getJson(url);
         this.cache.set(key, { at: Date.now(), promise });
         promise.catch(() => this.cache.delete(key));
@@ -66,6 +66,17 @@ export class MarketData {
     priceAction(force = false): Promise<any> {
         const { canonicalId, timeframe } = this.hub;
         return this.cached(`pa|${canonicalId}|${timeframe}`, `/api/gochart/priceaction/${enc(canonicalId)}?tf=${enc(timeframe)}`, force);
+    }
+
+    /** /api/gochart/calendar: this week's economic calendar (the server keeps it an hour). */
+    calendar(force = false): Promise<any> {
+        return this.cached('calendar', '/api/gochart/calendar', force, 10 * 60_000);
+    }
+
+    /** /api/gochart/correlation/: the chart's instrument against the other four. */
+    correlation(force = false): Promise<any> {
+        const { canonicalId, timeframe } = this.hub;
+        return this.cached(`corr|${canonicalId}|${timeframe}`, `/api/gochart/correlation/${enc(canonicalId)}?tf=${enc(timeframe)}`, force, 5 * 60_000);
     }
 
     /** /api/gochart/cycles/: Wyckoff structures and events (context only). */

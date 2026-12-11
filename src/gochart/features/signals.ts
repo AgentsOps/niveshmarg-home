@@ -17,6 +17,7 @@ import type { Panel, PanelHead } from '../ui/shell';
 import type { MarketData } from './data';
 import { learnLink, toggleRow, type StudyStore } from './studies';
 import { learnForSignal } from '@/lib/quant/registry';
+import { highImpactNear, WARN_WINDOW_SEC, type CalendarEvent } from '@/lib/gochart/calendar';
 import { LEVEL } from '../ui/palette';
 
 const REFRESH_MS = 60_000;
@@ -87,6 +88,8 @@ export class SignalsPanel implements Panel {
     private filter: 'all' | 'active' = 'all';
     private signals: any[] = [];
     private skipped: any[] = [];
+    /** This week's economic calendar, for the high-impact event warning (none when it can't load) */
+    private calendar: CalendarEvent[] = [];
     private selected: string | null = null;
     private layer: OverlayLayer;
     private arrowLayer: OverlayLayer;
@@ -157,8 +160,9 @@ export class SignalsPanel implements Panel {
     async load(force = false, quiet = false): Promise<void> {
         const seq = ++this.seq;
         if (!quiet) this.status.textContent = 'Loading…';
-        const [pat, smc, pa] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force), this.data.priceAction(force)]);
+        const [pat, smc, pa, cal] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force), this.data.priceAction(force), this.data.calendar()]);
         if (seq !== this.seq) return;
+        this.calendar = cal.status === 'fulfilled' && Array.isArray(cal.value?.events) ? cal.value.events : [];
         const patterns = pat.status === 'fulfilled' ? pat.value : null;
         const smcData = smc.status === 'fulfilled' ? smc.value : null;
         this.signals = mergeSignals(patterns, smcData, pa.status === 'fulfilled' ? pa.value : null);
@@ -261,8 +265,30 @@ export class SignalsPanel implements Panel {
                 h('span', { class: `gcx-tag ${TONE_TAG[wr.tone] || ''}` }, `${fmt.pct(wr.win_rate, 0)} win`),
                 h('span', { class: 'gcx-muted' }, `${wr.label}: ${wr.wins} of ${wr.decided} decided reached target 1`)) : null,
             sig.primary_reason ? h('div', { style: { marginTop: '8px', fontSize: '12px', color: 'var(--gcx-text-2)' } }, sig.primary_reason) : null,
+            this.newsWarning(sig, t),
             this.tools(sig));
         return card;
+    }
+
+    /**
+     * A warning when a high-impact USD event falls within 30 minutes of the signal, or, while it is
+     * still active, within the next 30 minutes (Economic calendar).
+     */
+    private newsWarning(sig: any, t: number | null): HTMLElement | null {
+        if (!this.calendar.length) return null;
+        const now = Math.floor(Date.now() / 1000);
+        const near = t !== null ? highImpactNear(this.calendar, t) : [];
+        const soon = ACTIVE.has(String(sig.status || 'ACTIVE'))
+            ? this.calendar.filter((e) => e.impact === 'high' && e.currency === 'USD' && e.time >= now && e.time - now <= WARN_WINDOW_SEC)
+            : [];
+        const events = [...new Map([...near, ...soon].map((e) => [e.id, e])).values()];
+        if (!events.length) return null;
+        const byTime = new Map<number, CalendarEvent[]>();
+        for (const e of events) byTime.set(e.time, [...(byTime.get(e.time) || []), e]);
+        const names = [...byTime].map(([time, group]) => `${group[0].title}${group.length > 1 ? ` +${group.length - 1} more` : ''} (${new Date(time * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })})`).join(', ');
+        return h('div', { class: 'gcx-row', style: { marginTop: '8px', fontSize: '12px', gap: '6px', color: 'var(--gcx-down)' } },
+            h('span', { class: 'gcx-tag is-down' }, 'News'),
+            h('span', null, `Within 30 minutes of high-impact USD news: ${names}`));
     }
 
     /** The trend badge and the Size it / Alert buttons under a card. */

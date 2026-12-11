@@ -173,7 +173,44 @@ Still to know about C5:
   mostly zigzags and ABCs.
 - A count is known only when its last swing is confirmed, 5 bars after it.
 
-Phase D (nice-to-haves) is next.
+Phase D built on 2026-12-11, calendar and correlation only (owner's call). VWAP, the watchlist and
+signal history on the chart are left out.
+- **Economic calendar.**
+  - Route `/api/gochart/calendar` (`src/server/market/calendar.ts`) reads ForexFactory's weekly
+    JSON and keeps it an hour. After a failed refresh it serves the last copy marked stale and
+    retries 5 minutes later.
+  - `ECONOMIC_CALENDAR_URL` points it at another feed, or turns it off when empty. The feed is
+    unofficial with no stated terms, as noted in section 6. The drawer says so and asks to check
+    important releases at their source.
+  - An "Economic calendar" rail drawer filters by currency (USD, majors or all) and impact (high,
+    high and medium, or all), and lists the week by day with forecast, previous and a countdown.
+    The next event is outlined.
+  - With "Mark on the chart" (on by default: USD, high impact) each release time is a dashed
+    vertical line in its impact's colour. Events published together share one line ("USD Core
+    CPI m/m +3").
+  - The rail's dot lights when high-impact USD news is under an hour away.
+  - Live signals cards get a "News" warning when high-impact USD news falls within 30 minutes of
+    the signal, or within the next 30 minutes while the signal is active.
+- **Correlation.**
+  - Route `/api/gochart/correlation/<id>` (`src/server/market/correlation.ts`, maths in
+    `src/lib/quant/correlation.ts`) compares the chart's instrument with the other four. It gives
+    the 30- and 90-day correlation of daily log returns, the 30-day correlation over the last 90
+    days, and the last 500 returns at the chart's interval, from closed candles, kept 5 minutes.
+  - Bars are matched by the period their middle falls in, so the venues' different bar opens
+    line up. Gold and silver's weekend gap makes crypto's Friday-to-Monday move one return.
+  - The "Correlation" drawer shows a table with a small rolling line per instrument. Clicking a
+    row switches the chart to it, as the symbol search does.
+  - An instrument whose candles can't be had (metals without an OANDA token) shows the reason.
+  - GoCharting's compare overlay was not looked at.
+- The suite now also tears down the Market cycles and Price action drawers on unmount; C3 and C4
+  had left them out.
+- Tests: `tests/gochart/calendarCorrelation.test.ts` covers parsing, filters, the 30-minute
+  window, countdowns, the hour cache with stale fallback, turning the calendar off, Pearson edge
+  cases, period matching with offset opens and weekend gaps, the rolling window, and the
+  correlation route's rows (with the metals' reason).
+
+The plan's phases are done. Still kept for later: liquidation heatmaps, paper trading, alerts
+that fire with every chart tab closed; and from D, VWAP, the watchlist and signal history.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our

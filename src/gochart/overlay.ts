@@ -388,6 +388,12 @@ export class OverlayLayer {
         return this.create({ name: 'Horizontal Ray', shape: { x: from * 1000, y: price }, appearance: this.appearance(style) });
     }
 
+    /** A full-height vertical line at a time (seconds), its text along it. */
+    vline(time: number, style: LineStyle): string | null {
+        if (!ok(time)) return null;
+        return this.create({ name: 'Vertical Line', shape: { x: time * 1000 }, appearance: this.appearance(style) });
+    }
+
     /** A full-width horizontal line. */
     hline(price: number, style: LineStyle): string | null {
         if (!ok(price)) return null;

@@ -42,7 +42,7 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
 - `src/server/market/`: history from Binance klines and OANDA candles (cached briefly), and the OANDA price
   stream behind the metals live feed.
 - `src/app/api/gochart/`: `history/<id>`, `symbols`, `repair/<id>` (Fix candles), `live/<id>` (metals,
-  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>`, `cycles/<id>`, `priceaction/<id>` and `levels/<id>`, and the trader bar's
+  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>`, `cycles/<id>`, `priceaction/<id>` and `levels/<id>`, `calendar`, `correlation/<id>`, and the trader bar's
   `mtf/<id>` (trend on 5m–1D) and `context/<id>` (day range against the ATR; Binance futures funding, open
   interest and long/short ratio for crypto; market hours for metals).
 - `src/lib/quant/`: the study engines (Smart Money Concepts, chart patterns, key levels), ported line for line
@@ -71,6 +71,11 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
     breakouts (opening range, Darvas, compression, VCP), traps and retests (edge's failed-breakout rule),
     trend setups (Ross hook, first pullback, second entry, three pushes, Wolfe) and bar context (NR4/NR7,
     inside and outside bars, HH/HL labels).
+  - An Economic calendar drawer lists this week's events (ForexFactory's weekly JSON, kept an hour on the
+    server) by currency and impact, with countdowns, and marks them on the chart; Live signals warns on a signal
+    within 30 minutes of high-impact USD news.
+  - A Correlation drawer shows the chart's instrument against the other four: 30- and 90-day correlation of
+    daily returns with the rolling 30-day line, and the last 500 returns at the chart's interval.
   - The rail also has Alerts, which are checked in the browser while a chart tab is open (price, signal and
     pattern), plus Position size and a Glossary.
   - Plan: `docs/plans/gochart-trader-tools.md`.
@@ -84,6 +89,7 @@ Environment (all optional):
 | `OANDA_ACCOUNT_ID`                              | the token's first | Account the price stream runs under.                           |
 | `GOCHARTING_SDK_URL` / `GOCHARTING_LICENSE_KEY` | GoCharting's demo | A licensed GoCharting build and key.                           |
 | `GOCHARTING_ENABLED`                            | `true`            | `false` turns the page off (404).                              |
+| `ECONOMIC_CALENDAR_URL`                         | ForexFactory's    | Another weekly calendar JSON in the same shape; empty: off.    |
 
 The metals stream needs a long-running Node process (the standalone server or Docker), not serverless functions.
 Tests: `npm test` (vitest, `tests/gochart/`).

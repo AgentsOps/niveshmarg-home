@@ -14,6 +14,10 @@ export const ICONS: Record<string, string[]> = {
     cycles: ['M2 16c3 0 3-8 6-8s3 8 6 8 3-8 6-8h2', 'M2 20h20'],
     // Price action & gaps: two candles with a gap between them
     priceaction: ['M6 4v3', 'M4 7h4v8H4z', 'M6 15v3', 'M18 9v2', 'M16 11h4v7h-4z', 'M18 18v2', 'M10 9h4'],
+    // Economic calendar: a calendar page
+    calendar: ['M4 6h16v15H4z', 'M4 10h16', 'M8 3v5', 'M16 3v5', 'M8 14h2', 'M14 14h2', 'M8 17.5h2'],
+    // Correlation: two lines moving together
+    correlation: ['M3 17l5-6 4 3 8-9', 'M3 21l5-6 4 3 8-9'],
     // Key levels: price lines, the middle one dashed
     levels: ['M3 6h18', 'M3 12h3.5', 'M10.25 12h3.5', 'M17.5 12h3.5', 'M3 18h18'],
     // Exchange sessions: a clock

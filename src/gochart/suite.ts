@@ -2,8 +2,8 @@
  * The GoCharting page's own tools, mounted beside the chart once GoCharting is ready (ported from
  * niveshmarg-edge's suite.ts): the trader bar above the chart (trend strip and market context),
  * the right rail with its panels (Live signals; one drawer each for Smart Money Concepts, Chart
- * patterns, Market cycles, Price action & gaps, Key levels and Exchange sessions; Alerts; Position
- * size; the Glossary), Fix candles in
+ * patterns, Market cycles, Price action & gaps, Key levels and Exchange sessions; Economic
+ * calendar; Correlation; Alerts; Position size; the Glossary), Fix candles in
  * GoCharting's header, and the symbol search popup that GoCharting's own search box opens. They share the chart state through ChartHub and draw only
  * through GoCharting's public API.
  *
@@ -12,6 +12,8 @@
  */
 import type { NiveshmargDatafeed } from './datafeed';
 import { AlertEngine, AlertsPanel } from './features/alerts';
+import { CalendarPanel } from './features/calendar';
+import { CorrelationPanel } from './features/correlation';
 import { MarketData } from './features/data';
 import { GlossaryPanel } from './features/glossary';
 import { PositionSizePanel } from './features/positionSize';
@@ -37,7 +39,7 @@ export interface Suite {
     search: SymbolSearch;
     panels: {
         signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; cycles: CyclesDrawer; priceAction: PriceActionDrawer; levels: LevelsDrawer; sessions: SessionsDrawer;
-        alerts: AlertsPanel; sizing: PositionSizePanel; glossary: GlossaryPanel;
+        calendar: CalendarPanel; correlation: CorrelationPanel; alerts: AlertsPanel; sizing: PositionSizePanel; glossary: GlossaryPanel;
     };
     destroy(): void;
 }
@@ -69,12 +71,14 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         priceAction: new PriceActionDrawer(hub, data, store, dot('priceaction')),
         levels: new LevelsDrawer(hub, data, store, dot('levels')),
         sessions: new SessionsDrawer(hub, data, store, dot('sessions')),
+        calendar: new CalendarPanel(hub, data, dot('calendar')),
+        correlation: new CorrelationPanel(hub, data),
         alerts: new AlertsPanel(hub, data, alerts, dot('alerts')),
         sizing: new PositionSizePanel(hub),
         glossary: new GlossaryPanel(),
     };
     shell = new Shell(hub, [
-        panels.signals, panels.smc, panels.patterns, panels.cycles, panels.priceAction, panels.levels, panels.sessions, panels.alerts, panels.sizing, panels.glossary,
+        panels.signals, panels.smc, panels.patterns, panels.cycles, panels.priceAction, panels.levels, panels.sessions, panels.calendar, panels.correlation, panels.alerts, panels.sizing, panels.glossary,
     ]);
     shell.attach();
     const traderBar = new TraderBar(hub);
@@ -152,7 +156,10 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
             panels.signals.destroy();
             panels.smc.destroy();
             panels.patterns.destroy();
+            panels.cycles.destroy();
+            panels.priceAction.destroy();
             panels.levels.destroy();
+            panels.calendar.destroy();
             panels.sessions.destroy();
             panels.sizing.destroy();
             alerts.destroy();
