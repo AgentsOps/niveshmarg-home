@@ -15,15 +15,15 @@ import { OverlayLayer } from '../overlay';
 import { fill, fmt, h, num } from '../ui/dom';
 import type { Panel, PanelHead } from '../ui/shell';
 import type { MarketData } from './data';
-import { learnForPatternFamily, learnForSmcPart } from '@/lib/quant/registry';
+import { learnForIct, learnForPatternFamily, learnForSmcPart } from '@/lib/quant/registry';
 import {
     EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MAX_SESSION_STEP, MIN_SESSION_DAYS, ownSession, sessionBoxes, sessionClock,
 } from './sessions';
 import {
-    PATTERN_KINDS, TONE_TAG, clampDays, drawLevels, drawPatterns, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
+    PATTERN_KINDS, TONE_TAG, clampDays, drawIct, drawLevels, drawPatterns, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
     type StudyChoices, type StudyStore,
 } from './studies';
-import { LEVEL_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, SMC_PARTS } from './studyParts';
 
 const REFRESH_MS = 60_000;
 
@@ -152,9 +152,26 @@ export class SmcDrawer extends StudyDrawer {
     title = 'Smart Money Concepts';
     icon = 'smc';
     private trackBox = h('div');
+    /** Each ICT concept's line under its switch: its count on the chart and win rate. */
+    private ictSubs = new Map<string, HTMLElement>();
+    private ict: any = null;
 
     constructor(hub: ChartHub, data: MarketData, store: StudyStore, onActive: (on: boolean) => void = () => {}) {
         super(hub, data, store, 'smc', onActive);
+    }
+
+    /** "4 on the chart · wins 39% of 61 (backtest)" for one ICT concept. */
+    private ictSub(key: string): string {
+        if (!this.ict) return '';
+        const n = Number(this.ict.counts?.[key] ?? 0);
+        const parts = [n ? `${n} in the last ${Math.min(150, this.ict.bars || 150)} bars` : 'none in the last 150 bars'];
+        const wr = this.ict.win_rates?.[`ICT:${key}`];
+        if (wr && wr.decided) parts.push(`target first ${Math.round(wr.win_rate)}% of ${wr.decided}`);
+        return parts.join(' · ');
+    }
+
+    private renderIctSubs(): void {
+        for (const [key, el] of this.ictSubs) el.textContent = this.ictSub(key);
     }
 
     isOn(): boolean {
@@ -177,7 +194,20 @@ export class SmcDrawer extends StudyDrawer {
                     this.changed();
                 }, { swatch: p.color, learn: learnForSmcPart(p.key) }))),
             this.trackBox,
-            note('Computed on this app’s server from the chart’s candles at its interval. The track record replays the SMC setups on the chart’s history.'));
+            h('div', { class: 'gcx-label', style: { marginTop: '14px' } }, 'ICT concepts'),
+            ICT_GROUPS.map((group) => [
+                h('div', { class: 'gcx-muted', style: { fontSize: '11px', margin: '8px 0 2px 8px', textTransform: 'uppercase', letterSpacing: '.04em' } }, group),
+                h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
+                    ICT_PARTS.filter((p) => p.group === group).map((p) => {
+                        const sub = h('span', null, this.ictSub(p.key));
+                        this.ictSubs.set(p.key, sub);
+                        return toggleRow(p.label, c.ictParts[p.key] === true, (on) => {
+                            c.ictParts[p.key] = on;
+                            this.changed();
+                        }, { swatch: p.color, sub, learn: learnForIct(p.key) });
+                    })),
+            ]),
+            note('Computed on this app’s server from the chart’s candles at its interval. The track record replays the SMC setups on the chart’s history. ICT win rates: target (2R, or the setup’s own) before stop, backtested on the chart’s history before costs. Market maker models, Power of Three and inducement are rule-of-thumb readings, marked “possible”. Session concepts use New York time and need intraday bars (Judas up to 30m, Silver Bullet up to 15m, Power of Three up to 1h).'));
         this.head?.setSub(this.hub.timeframe);
     }
 
@@ -212,10 +242,12 @@ export class SmcDrawer extends StudyDrawer {
             const smc = await this.data.smc(force);
             if (stale()) return;
             this.layer.begin();
-            const n = drawSmc(this.layer, smc, this.choices.smcParts, lastTime, step);
+            const n = drawSmc(this.layer, smc, this.choices.smcParts, lastTime, step) + drawIct(this.layer, smc?.ict, this.choices.ictParts, lastTime, step);
             if (!(await this.layer.commit(stale))) return;
             this.status.textContent = `${n} item${n === 1 ? '' : 's'} on the chart${smc?.message ? ` · ${smc.message}` : ''}`;
             this.renderTrack(smc?.track_record);
+            this.ict = smc?.ict ?? null;
+            this.renderIctSubs();
         } catch (err: any) {
             if (stale()) return;
             this.layer.clear();

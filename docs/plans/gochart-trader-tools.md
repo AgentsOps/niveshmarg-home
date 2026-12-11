@@ -22,7 +22,28 @@ Departures from §5:
 - Funding, OI and L/S are hidden where fapi.binance.com is unreachable, as from the dev machine.
 - OANDA's order step is assumed to be whole units; to verify on the account.
 
-Phase C (detectors) is next.
+Phase C1 built on 2026-12-11:
+- All 26 SMC / ICT catalogue entries smc.ts lacked are detected, by 23 causal detectors in
+  `src/lib/quant/ict.ts`. They sit beside smc.ts, which is unchanged, so parity holds.
+- The SMC route carries them as `ict`.
+- The SMC drawer has an "ICT concepts" section in four groups: Structure, Zones, Liquidity, and
+  Setups and models.
+  - Each concept has its own switch, with its count over the last 150 bars and a /learn link.
+  - Five are on by default: MSS, breakers, EQH, EQL and OTE.
+- The 11 trading concepts have backtested win rates. Their latest trades (from the last 50
+  bars, up to 6) are listed in Live signals.
+- Tests: `tests/gochart/ict.test.ts` has hand-built cases with near-misses, causality on four
+  recorded sets, and the time budget (about 50 ms on 1500 bars).
+- The registry counts 65 of 201 entries detected.
+
+Still to know about C1:
+- Volume imbalances need a market that gaps, so they show on gold and silver, not on 24/7
+  crypto.
+- Market maker models, Power of Three and inducement are rule-of-thumb readings, labelled
+  "possible".
+- Session concepts use New York time.
+
+C2 (classical and harmonics) is next.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our

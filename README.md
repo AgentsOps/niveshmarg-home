@@ -57,6 +57,8 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
   - A trader bar above the chart holds the trend strip and the market context.
   - The right rail has Live signals and one drawer each for Smart Money Concepts, Chart patterns, Key levels
     and Exchange sessions.
+  - The Smart Money Concepts drawer includes 23 ICT concepts (`src/lib/quant/ict.ts`): MSS, breakers, OTE,
+    Judas swing, Silver Bullet and others.
   - The rail also has Alerts, which are checked in the browser while a chart tab is open (price, signal and
     pattern), plus Position size and a Glossary.
   - Plan: `docs/plans/gochart-trader-tools.md`.

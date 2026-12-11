@@ -41,7 +41,7 @@ export function mergeSignals(patterns: any, smc: any): any[] {
 }
 
 export function signalName(sig: any): string {
-    if (sig.source === 'SMC') return `SMC · ${sig.setup || 'setup'}`;
+    if (sig.source === 'SMC') return `SMC · ${sig.setup_label || sig.setup || 'setup'}`;
     return String(sig.pattern || sig.strategy || sig.source || 'Signal');
 }
 

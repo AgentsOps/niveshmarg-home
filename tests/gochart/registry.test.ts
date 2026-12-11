@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 import { CATEGORIES, patternPath, PATTERNS } from "@/content/learn/index";
 import { GLOSSARY } from "@/gochart/features/glossary";
 import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
-import { allLearnLinks, CATALOGUE, learnForPattern, learnForSignal } from "@/lib/quant/registry";
-import { SMC_PARTS } from "@/gochart/features/studyParts";
+import { allLearnLinks, CATALOGUE, learnForIct, learnForPattern, learnForSignal } from "@/lib/quant/registry";
+import { ICT_PARTS, SMC_PARTS } from "@/gochart/features/studyParts";
+import { ICT_KEYS } from "@/lib/quant/ict";
 
 /** The catalogue's numbered entries by section, candlestick sections left out. */
 function catalogue(): Map<string, string[]> {
@@ -54,7 +55,7 @@ describe("the pattern registry", () => {
   });
 
   it("names only detectors the engines have, and a phase for everything else", () => {
-    const known = new Set([...PATTERN_KEYS.map((k) => `pattern:${k}`), ...SMC_PARTS.map((p) => `smc:${p.key}`)]);
+    const known = new Set([...PATTERN_KEYS.map((k) => `pattern:${k}`), ...SMC_PARTS.map((p) => `smc:${p.key}`), ...ICT_KEYS.map((k) => `ict:${k}`)]);
     for (const e of CATALOGUE) {
       if (e.detector) {
         expect(known.has(e.detector), `${e.name}: ${e.detector}`).toBe(true);
@@ -69,7 +70,15 @@ describe("the pattern registry", () => {
 
   it("counts what the chart detects today", () => {
     const detected = CATALOGUE.filter((e) => e.detector).length;
-    expect(detected).toBe(39);
+    expect(detected).toBe(65);
+    // Phase C1: every SMC / ICT entry has a detector
+    expect(CATALOGUE.filter((e) => e.phase === "C1").map((e) => e.name)).toEqual([]);
+  });
+
+  it("gives every ICT detector a switch and a catalogue entry", () => {
+    expect(ICT_PARTS.map((p) => p.key).sort()).toEqual([...ICT_KEYS].sort());
+    for (const key of ICT_KEYS) expect(learnForIct(key), key).toMatch(/^\/learn\/smart-money-concepts\//);
+    expect(learnForSignal({ source: "SMC", ict_key: "ote", setup: "OTE" })).toBe("/learn/smart-money-concepts/optimal-trade-entry");
   });
 
   it("finds the page for what the engines draw", () => {

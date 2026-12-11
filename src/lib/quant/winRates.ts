@@ -80,6 +80,7 @@ export function backtestWinRates(bars: Bar[], timeframe: string, smcParams: Setu
 /** The key a chart signal's win rate is looked up under (edge's signal_setup_key). */
 export function signalSetupKey(signal: Record<string, any>): string | null {
   const source = String(signal.source || "").toUpperCase();
+  if (signal.ict_key) return `ICT:${signal.ict_key}`;
   if (signal.pattern_key || source === "PATTERN") {
     const part = String(signal.pattern_key || signal.setup || "").split(" + ").filter(Boolean)[0];
     return part ? `PATTERN:${part}` : null;

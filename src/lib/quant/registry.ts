@@ -6,7 +6,7 @@
  * planned for. tests/gochart/registry.test.ts keeps this list and the catalogue in step.
  *
  * Also the /learn links for what the engines draw today (learnForPattern, learnForSmcPart,
- * learnForSignal). Plain data: imported by the chart's client code and the server alike.
+ * learnForIct, learnForSignal). Plain data: imported by the chart's client code and the server alike.
  */
 
 export type CatalogueSection =
@@ -38,7 +38,7 @@ export interface CatalogueEntry {
   side: Side;
   /** Gives entry, stop and target (a signal), or is drawn as context only. */
   trades: boolean;
-  /** The engine output that detects it today (`pattern:<key>` or `smc:<part>`), else null. */
+  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>` or `ict:<key>`), else null. */
   detector: string | null;
   /** When it is not detected yet: the phase that adds it. */
   phase: Phase | null;
@@ -171,41 +171,41 @@ export const CATALOGUE: CatalogueEntry[] = [
   ...section("SMC and ICT concepts", "smc", "C1", [
     ["Break of Structure (BOS)", `${SM}break-of-structure`, "both", false, "smc:structure"],
     ["Change of Character (CHoCH)", `${SM}change-of-character`, "both", false, "smc:structure"],
-    ["Market Structure Shift (MSS)", `${SM}change-of-character`, "both", false],
+    ["Market Structure Shift (MSS)", `${SM}change-of-character`, "both", false, "ict:mss"],
     ["Bullish Order Block", `${SM}order-block`, "bull", true, "smc:ob"],
     ["Bearish Order Block", `${SM}order-block`, "bear", true, "smc:ob"],
     ["Bullish Fair Value Gap (FVG)", `${SM}fair-value-gap`, "bull", true, "smc:fvg"],
     ["Bearish Fair Value Gap", `${SM}fair-value-gap`, "bear", true, "smc:fvg"],
-    ["Inverse Fair Value Gap (IFVG)", `${SM}inverse-fvg`, "both", true],
-    ["Balanced Price Range (BPR)", `${SM}balanced-price-range`, "both", true],
-    ["Bullish Breaker Block", `${SM}breaker-block`, "bull", true],
-    ["Bearish Breaker Block", `${SM}breaker-block`, "bear", true],
-    ["Bullish Mitigation Block", `${SM}mitigation-block`, "bull", true],
-    ["Bearish Mitigation Block", `${SM}mitigation-block`, "bear", true],
-    ["Rejection Block", `${SM}rejection-block`, "both", true],
-    ["Propulsion Block", `${SM}propulsion-block`, "both", true],
+    ["Inverse Fair Value Gap (IFVG)", `${SM}inverse-fvg`, "both", true, "ict:ifvg"],
+    ["Balanced Price Range (BPR)", `${SM}balanced-price-range`, "both", true, "ict:bpr"],
+    ["Bullish Breaker Block", `${SM}breaker-block`, "bull", true, "ict:breaker"],
+    ["Bearish Breaker Block", `${SM}breaker-block`, "bear", true, "ict:breaker"],
+    ["Bullish Mitigation Block", `${SM}mitigation-block`, "bull", true, "ict:mitigation"],
+    ["Bearish Mitigation Block", `${SM}mitigation-block`, "bear", true, "ict:mitigation"],
+    ["Rejection Block", `${SM}rejection-block`, "both", true, "ict:rejection"],
+    ["Propulsion Block", `${SM}propulsion-block`, "both", true, "ict:propulsion"],
     ["Liquidity Sweep", `${SM}liquidity-sweep`, "both", false, "smc:liquidity"],
     ["Liquidity Grab", `${SM}liquidity-sweep`, "both", false, "smc:liquidity", "Liquidity Sweep"],
     ["Buy-Side Liquidity", `${SM}liquidity`, "bear", false, "smc:liquidity"],
     ["Sell-Side Liquidity", `${SM}liquidity`, "bull", false, "smc:liquidity"],
-    ["Equal Highs (EQH)", `${SM}equal-highs-lows`, "bear", false],
-    ["Equal Lows (EQL)", `${SM}equal-highs-lows`, "bull", false],
-    ["Inducement", `${SM}inducement`, "both", false],
-    ["Displacement", `${SM}displacement`, "both", false],
-    ["Optimal Trade Entry (OTE)", `${SM}optimal-trade-entry`, "both", true],
+    ["Equal Highs (EQH)", `${SM}equal-highs-lows`, "bear", false, "ict:eqh"],
+    ["Equal Lows (EQL)", `${SM}equal-highs-lows`, "bull", false, "ict:eql"],
+    ["Inducement", `${SM}inducement`, "both", false, "ict:inducement"],
+    ["Displacement", `${SM}displacement`, "both", false, "ict:displacement"],
+    ["Optimal Trade Entry (OTE)", `${SM}optimal-trade-entry`, "both", true, "ict:ote"],
     ["Premium and Discount Zones", `${SM}premium-and-discount`, "both", false, "smc:range"],
-    ["Internal Range Liquidity", `${SM}range-liquidity`, "both", false],
-    ["External Range Liquidity", `${SM}range-liquidity`, "both", false],
-    ["Liquidity Void", `${SM}liquidity-void`, "both", false],
-    ["Volume Imbalance", `${SM}volume-imbalance`, "both", false],
-    ["Power of Three (AMD)", `${SM}power-of-three`, "both", false],
-    ["Judas Swing", `${SM}judas-swing`, "both", true],
-    ["Turtle Soup", `${SM}turtle-soup`, "both", true],
-    ["ICT Silver Bullet Setup", `${SM}silver-bullet`, "both", true],
-    ["Market Maker Buy Model", `${SM}market-maker-model`, "bull", false],
-    ["Market Maker Sell Model", `${SM}market-maker-model`, "bear", false],
-    ["Unicorn Model", `${SM}unicorn-model`, "both", true],
-    ["Change in State of Delivery (CISD)", `${SM}change-in-state-of-delivery`, "both", false],
+    ["Internal Range Liquidity", `${SM}range-liquidity`, "both", false, "ict:irl"],
+    ["External Range Liquidity", `${SM}range-liquidity`, "both", false, "ict:erl"],
+    ["Liquidity Void", `${SM}liquidity-void`, "both", false, "ict:void"],
+    ["Volume Imbalance", `${SM}volume-imbalance`, "both", false, "ict:vi"],
+    ["Power of Three (AMD)", `${SM}power-of-three`, "both", false, "ict:po3"],
+    ["Judas Swing", `${SM}judas-swing`, "both", true, "ict:judas"],
+    ["Turtle Soup", `${SM}turtle-soup`, "both", true, "ict:turtle"],
+    ["ICT Silver Bullet Setup", `${SM}silver-bullet`, "both", true, "ict:silver_bullet"],
+    ["Market Maker Buy Model", `${SM}market-maker-model`, "bull", false, "ict:mmm"],
+    ["Market Maker Sell Model", `${SM}market-maker-model`, "bear", false, "ict:mmm"],
+    ["Unicorn Model", `${SM}unicorn-model`, "both", true, "ict:unicorn"],
+    ["Change in State of Delivery (CISD)", `${SM}change-in-state-of-delivery`, "both", false, "ict:cisd"],
   ]),
   ...section("Wyckoff structures", "cycles", "C4", [
     ["Accumulation", `${WY}wyckoff-accumulation`, "bull", false],
@@ -341,9 +341,15 @@ export function learnForSmcPart(key: string): string | null {
   return SMC_PART_LEARN[key] ?? null;
 }
 
+/** The /learn page of an ICT concept the SMC drawer draws (src/lib/quant/ict.ts keys). */
+export function learnForIct(key: string): string | null {
+  return CATALOGUE.find((e) => e.detector === `ict:${key}`)?.learn ?? null;
+}
+
 /** A signal's /learn page: its pattern's for a pattern signal, its setup's for an SMC one. */
-export function learnForSignal(sig: { source?: string; pattern_key?: string; setup?: string; action?: string; direction?: string; pattern?: string }): string | null {
+export function learnForSignal(sig: { source?: string; ict_key?: string; pattern_key?: string; setup?: string; action?: string; direction?: string; pattern?: string }): string | null {
   const bull = sig.action === "BUY" || sig.direction === "LONG";
+  if (sig.ict_key) return learnForIct(sig.ict_key);
   if (sig.source === "SMC") return sig.setup === "FVG" ? `${SM}fair-value-gap` : `${SM}order-block`;
   if (sig.pattern_key) return learnForPattern(sig.pattern_key, bull ? "bull" : "bear", sig.pattern || "");
   return null;

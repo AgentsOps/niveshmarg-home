@@ -11,6 +11,7 @@ import type { Instrument } from "@/lib/gochart/instruments";
 import { timeframeSeconds, type Bar } from "@/lib/quant/core";
 import { buildPatternOverlayPayload, type IntrabarLookup } from "@/lib/quant/chartPatterns";
 import { CRYPTO_SESSIONS, levelRows, priorPeriodLevels } from "@/lib/quant/levels";
+import { buildIctPayload } from "@/lib/quant/ict";
 import { buildSmcOverlayPayload, DEFAULT_SETUP_PARAMS, type SetupParams } from "@/lib/quant/smc";
 import { annotateWinRates, backtestWinRates, type WinRate } from "@/lib/quant/winRates";
 import { getHistory } from "./history";
@@ -97,10 +98,14 @@ export async function smcPayload(inst: Instrument, tf: string, now = Date.now())
     p.timeframe = tf;
     if (p.signal) p.signal.timeframe = tf;
     else if (!p.message) p.message = `No SMC setup on the latest closed ${tf} bar.`;
+    // ICT concepts (Phase C1): drawn by the SMC drawer, their trades listed with the SMC signals
+    p.ict = buildIctPayload(bars, tf, inst.id, { lastBarClosed: closed, displayBars: SMC_SIGNAL_BARS });
+    p.signals = [...(p.signals || []), ...p.ict.signals];
+    delete p.ict.signals;
     return p;
   });
   const { rates, basis } = await winRates(inst, tf, nowSec);
-  return annotateWinRates(structuredClone(payload), rates, basis);
+  return annotateWinRates(structuredClone(payload), { ...rates, ...(payload.ict?.win_rates || {}) }, basis);
 }
 
 /** 1m bars for the bars that touched both a stop and a target, fetched only for those. */

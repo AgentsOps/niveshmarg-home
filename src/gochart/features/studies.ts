@@ -22,7 +22,7 @@ import { OverlayLayer, type Dash } from '../overlay';
 import { h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
-import { LEVEL_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_PARTS, LEVEL_PARTS, SMC_PARTS } from './studyParts';
 
 const STORE_KEY = 'gcx.studies';
 
@@ -45,6 +45,8 @@ export { LEVEL_PARTS };
 export interface StudyChoices {
     smc: boolean;
     smcParts: Record<string, boolean>;
+    /** The ICT concepts drawn with Smart Money Concepts (studyParts ICT_PARTS) */
+    ictParts: Record<string, boolean>;
     patterns: boolean;
     kinds: Record<string, boolean>;
     /** Opacity of the pattern lines, 0.1–1 (their names stay opaque) */
@@ -94,6 +96,7 @@ export function defaultChoices(): StudyChoices {
     return {
         smc: true,
         smcParts: Object.fromEntries(SMC_PARTS.map((p) => [p.key, p.key !== 'range'])),
+        ictParts: Object.fromEntries(ICT_PARTS.map((p) => [p.key, p.on])),
         patterns: true,
         kinds: Object.fromEntries(PATTERN_KINDS.map((k) => [k.key, true])),
         patternOpacity: DEFAULT_PATTERN_OPACITY,
@@ -115,6 +118,7 @@ export function loadChoices(): StudyChoices {
             return {
                 smc: typeof saved.smc === 'boolean' ? saved.smc : base.smc,
                 smcParts: { ...base.smcParts, ...(saved.smcParts || {}) },
+                ictParts: { ...base.ictParts, ...(saved.ictParts || {}) },
                 patterns: typeof saved.patterns === 'boolean' ? saved.patterns : base.patterns,
                 kinds: { ...base.kinds, ...(saved.kinds || {}) },
                 patternOpacity: num(saved.patternOpacity) === null ? base.patternOpacity : clampOpacity(saved.patternOpacity),
@@ -185,6 +189,30 @@ export function drawSmc(layer: OverlayLayer, data: any, parts: Record<string, bo
             const long = String(m.shape || '').includes('Up') || m.position === 'belowBar';
             const price = num(m.price) ?? num(data?.signal?.entry_price);
             if (price !== null) layer.arrow(m.time, price, long ? 'buy' : 'sell', m.text || '');
+        }
+    }
+    return drawn;
+}
+
+/**
+ * Draw the chosen ICT concepts (the SMC payload's `ict.events`): zones as boxes, levels as lines,
+ * each named with ↑ / ↓ for its side. A zone still in play runs to the chart's edge. Returns how
+ * many were drawn.
+ */
+export function drawIct(layer: OverlayLayer, ict: any, parts: Record<string, boolean>, lastTime: number | null, stepSec: number): number {
+    let drawn = 0;
+    const colors: Record<string, string> = Object.fromEntries(ICT_PARTS.map((p) => [p.key, p.color]));
+    for (const e of Array.isArray(ict?.events) ? ict.events : []) {
+        if (!parts[e.key]) continue;
+        const color = colors[e.key] || '#94a3b8';
+        const from = num(e.from_time);
+        const to = num(e.to_time) ?? (lastTime !== null ? lastTime + stepSec * 8 : null);
+        if (from === null || to === null) continue;
+        const label = `${e.label} ${e.side === 'bull' ? '↑' : '↓'}`;
+        if (e.shape === 'zone') {
+            if (layer.box({ time: from, price: e.top }, { time: Math.max(to, from + stepSec), price: e.bottom }, fade(color, e.live ? 0.16 : 0.08), color, label)) drawn += 1;
+        } else if (layer.level(e.top, from, Math.max(to, from + stepSec), { color, dash: e.live ? 'Dashed' : 'Dotted', text: label })) {
+            drawn += 1;
         }
     }
     return drawn;
