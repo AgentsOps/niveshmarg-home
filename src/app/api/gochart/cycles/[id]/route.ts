@@ -1,0 +1,22 @@
+/**
+ * GET /api/gochart/cycles/<canonical id>?tf=15m
+ * Market cycles for the chart: Wyckoff structures and events (src/lib/quant/wyckoff.ts, Phase C4).
+ * Context only: what the Market cycles drawer draws and the counts in its window, no signals.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
+import { errorResponse } from "@/server/market/routeErrors";
+import { cyclesPayload } from "@/server/market/studies";
+
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/cycles/[id]">) {
+  const { id } = await ctx.params;
+  const inst = findInstrument(id);
+  if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
+  const tf = (request.nextUrl.searchParams.get("tf") || "15m").toLowerCase();
+  if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
+  try {
+    return NextResponse.json(await cyclesPayload(inst, tf), { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    return errorResponse(err, "Market cycles");
+  }
+}

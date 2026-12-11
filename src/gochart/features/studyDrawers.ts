@@ -15,15 +15,15 @@ import { OverlayLayer } from '../overlay';
 import { fill, fmt, h, num } from '../ui/dom';
 import type { Panel, PanelHead } from '../ui/shell';
 import type { MarketData } from './data';
-import { learnForIct, learnForPatternFamily, learnForPriceAction, learnForSmcPart } from '@/lib/quant/registry';
+import { learnForIct, learnForPatternFamily, learnForPriceAction, learnForSmcPart, learnForWyckoff } from '@/lib/quant/registry';
 import {
     EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MAX_SESSION_STEP, MIN_SESSION_DAYS, ownSession, sessionBoxes, sessionClock,
 } from './sessions';
 import {
-    PATTERN_KINDS, TONE_TAG, clampDays, drawIct, drawLevels, drawPatterns, drawPriceAction, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
+    PATTERN_KINDS, TONE_TAG, clampDays, drawCycles, drawIct, drawLevels, drawPatterns, drawPriceAction, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
     type StudyChoices, type StudyStore,
 } from './studies';
-import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, PA_GROUPS, PA_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, PA_GROUPS, PA_PARTS, SMC_PARTS, WY_GROUPS, WY_PARTS } from './studyParts';
 
 const REFRESH_MS = 60_000;
 
@@ -428,6 +428,89 @@ export class PriceActionDrawer extends StudyDrawer {
             if (!(await this.layer.commit(stale))) return;
             this.status.textContent = `${n} item${n === 1 ? '' : 's'} on the chart${pa?.message ? ` · ${pa.message}` : ''}`;
             this.pa = pa;
+            this.renderSubs();
+        } catch (err: any) {
+            if (stale()) return;
+            this.layer.clear();
+            this.status.textContent = `Not loaded: ${err?.message || err}`;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Market cycles
+
+/**
+ * Market cycles (Phase C4, /api/gochart/cycles/): Wyckoff structures and events, a switch for
+ * each with its count on the chart. Context only: no signals. Elliott waves join in Phase C5.
+ */
+export class CyclesDrawer extends StudyDrawer {
+    id = 'cycles';
+    title = 'Market cycles';
+    icon = 'cycles';
+    private subs = new Map<string, HTMLElement>();
+    private payload: any = null;
+
+    constructor(hub: ChartHub, data: MarketData, store: StudyStore, onActive: (on: boolean) => void = () => {}) {
+        super(hub, data, store, 'cycles', onActive);
+    }
+
+    isOn(): boolean {
+        return this.choices.cycles;
+    }
+
+    protected setOnValue(on: boolean): void {
+        this.choices.cycles = on;
+    }
+
+    private sub(key: string): string {
+        if (!this.payload) return '';
+        const n = Number(this.payload.counts?.[key] ?? 0);
+        const window = Math.min(300, this.payload.bars || 300);
+        return n ? `${n} in the last ${window} bars` : `none in the last ${window} bars`;
+    }
+
+    private renderSubs(): void {
+        for (const [key, el] of this.subs) el.textContent = this.sub(key);
+    }
+
+    protected render(): void {
+        if (!this.body) return;
+        const c = this.choices;
+        this.initialStatus();
+        fill(this.body,
+            toggleRow('Wyckoff', c.cycles, (on) => this.setOn(on), { strong: true, sub: this.status, learn: '/learn/wyckoff' }),
+            WY_GROUPS.map((group) => [
+                h('div', { class: 'gcx-muted', style: { fontSize: '11px', margin: '8px 0 2px 8px', textTransform: 'uppercase', letterSpacing: '.04em' } }, group),
+                h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
+                    WY_PARTS.filter((p) => p.group === group).map((p) => {
+                        const sub = h('span', null, this.sub(p.key));
+                        this.subs.set(p.key, sub);
+                        return toggleRow(p.label, c.cycleParts[p.key] === true, (on) => {
+                            c.cycleParts[p.key] = on;
+                            this.changed();
+                        }, { swatch: p.color, sub, learn: learnForWyckoff(p.key) });
+                    })),
+            ]),
+            note('Computed on this app’s server from the chart’s closed candles at its interval. Wyckoff readings are rule-of-thumb, so each range is marked “possible”; context only, with no signals. A range starts with a climax (a new 50-bar extreme on a wide bar and twice the average volume after a run of 5 ATR) and the automatic rally or reaction after it; it is named when it breaks, with the tests, springs and upthrusts seen inside it. Volume on gold and silver is OANDA’s tick count, a proxy for traded size.'));
+        this.head?.setSub(this.hub.timeframe);
+    }
+
+    protected async draw(bars: Bars, force: boolean, stale: () => boolean): Promise<void> {
+        if (!this.choices.cycles) {
+            if (!(await this.clearLayer(stale))) return;
+            this.status.textContent = 'Off';
+            return;
+        }
+        const [lastTime, step] = lastTimeAndStep(bars);
+        this.status.textContent = 'Loading…';
+        try {
+            const payload = await this.data.cycles(force);
+            if (stale()) return;
+            this.layer.begin();
+            const n = drawCycles(this.layer, payload, this.choices.cycleParts, lastTime, step);
+            if (!(await this.layer.commit(stale))) return;
+            this.status.textContent = `${n} item${n === 1 ? '' : 's'} on the chart${payload?.message ? ` · ${payload.message}` : ''}`;
+            this.payload = payload;
             this.renderSubs();
         } catch (err: any) {
             if (stale()) return;

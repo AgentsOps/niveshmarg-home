@@ -22,7 +22,7 @@ import { OverlayLayer, type Dash } from '../overlay';
 import { h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
-import { ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS, WY_PARTS } from './studyParts';
 
 const STORE_KEY = 'gcx.studies';
 
@@ -52,6 +52,9 @@ export interface StudyChoices {
     /** The Price action & gaps drawer, and which of its setups are drawn (studyParts PA_PARTS) */
     priceAction: boolean;
     paParts: Record<string, boolean>;
+    /** The Market cycles drawer, and which Wyckoff structures and events are drawn (studyParts WY_PARTS) */
+    cycles: boolean;
+    cycleParts: Record<string, boolean>;
     /** Opacity of the pattern lines, 0.1–1 (their names stay opaque) */
     patternOpacity: number;
     arrows: boolean;
@@ -105,6 +108,8 @@ export function defaultChoices(): StudyChoices {
         patternOpacity: DEFAULT_PATTERN_OPACITY,
         priceAction: true,
         paParts: Object.fromEntries(PA_PARTS.map((p) => [p.key, p.on])),
+        cycles: true,
+        cycleParts: Object.fromEntries(WY_PARTS.map((p) => [p.key, p.on])),
         arrows: true,
         levels: true,
         levelParts: Object.fromEntries(LEVEL_PARTS.map((p) => [p.key, true])),
@@ -129,6 +134,8 @@ export function loadChoices(): StudyChoices {
                 patternOpacity: num(saved.patternOpacity) === null ? base.patternOpacity : clampOpacity(saved.patternOpacity),
                 priceAction: typeof saved.priceAction === 'boolean' ? saved.priceAction : base.priceAction,
                 paParts: { ...base.paParts, ...(saved.paParts || {}) },
+                cycles: typeof saved.cycles === 'boolean' ? saved.cycles : base.cycles,
+                cycleParts: { ...base.cycleParts, ...(saved.cycleParts || {}) },
                 arrows: typeof saved.arrows === 'boolean' ? saved.arrows : base.arrows,
                 levels: typeof saved.levels === 'boolean' ? saved.levels : base.levels,
                 levelParts: { ...base.levelParts, ...(saved.levelParts || {}) },
@@ -231,9 +238,21 @@ export function drawIct(layer: OverlayLayer, ict: any, parts: Record<string, boo
  * Wolfe waves, VCPs and trendline breaks as a thin path.
  */
 export function drawPriceAction(layer: OverlayLayer, pa: any, parts: Record<string, boolean>, lastTime: number | null, stepSec: number): number {
+    return drawEvents(layer, pa, parts, Object.fromEntries(PA_PARTS.map((p) => [p.key, p.color])), lastTime, stepSec);
+}
+
+/**
+ * Draw the chosen Wyckoff structures (a box over the range, "Distribution?" and so on) and events
+ * (a short line at the swing, labelled SC, AR, ST, Spring, UT, SOS, LPS, JAC and so on).
+ */
+export function drawCycles(layer: OverlayLayer, cycles: any, parts: Record<string, boolean>, lastTime: number | null, stepSec: number): number {
+    return drawEvents(layer, cycles, parts, Object.fromEntries(WY_PARTS.map((p) => [p.key, p.color])), lastTime, stepSec);
+}
+
+/** A study payload's events (studyEvents.ts) of the chosen keys: zones as boxes, levels as lines. */
+function drawEvents(layer: OverlayLayer, payload: any, parts: Record<string, boolean>, colors: Record<string, string>, lastTime: number | null, stepSec: number): number {
     let drawn = 0;
-    const colors: Record<string, string> = Object.fromEntries(PA_PARTS.map((p) => [p.key, p.color]));
-    for (const e of Array.isArray(pa?.events) ? pa.events : []) {
+    for (const e of Array.isArray(payload?.events) ? payload.events : []) {
         if (!parts[e.key]) continue;
         const color = colors[e.key] || '#94a3b8';
         const from = num(e.from_time);

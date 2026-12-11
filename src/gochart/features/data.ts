@@ -68,6 +68,12 @@ export class MarketData {
         return this.cached(`pa|${canonicalId}|${timeframe}`, `/api/gochart/priceaction/${enc(canonicalId)}?tf=${enc(timeframe)}`, force);
     }
 
+    /** /api/gochart/cycles/: Wyckoff structures and events (context only). */
+    cycles(force = false): Promise<any> {
+        const { canonicalId, timeframe } = this.hub;
+        return this.cached(`cycles|${canonicalId}|${timeframe}`, `/api/gochart/cycles/${enc(canonicalId)}?tf=${enc(timeframe)}`, force);
+    }
+
     /** /api/gochart/levels/: prior month, week, day and session highs and lows (any interval). */
     levels(force = false): Promise<any> {
         const { canonicalId } = this.hub;

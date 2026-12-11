@@ -106,7 +106,40 @@ Still to know about C3:
 - These are weak edges on their own. On the recorded crypto candles most setups won about 30–50%
   of their backtested trades, mostly at 2R. The drawer shows each rate.
 
-C4 (Wyckoff) is next.
+Phase C4 built on 2026-12-11:
+- All 20 Wyckoff catalogue entries now have a detector, in `src/lib/quant/wyckoff.ts` (15 keys).
+  It follows one trading range at a time on patternScan.ts, written for the top and mirrored for
+  the bottom:
+  - the climax: a new 50-bar extreme on a bar of 1.5 ATR and twice the 20-bar volume, after a run
+    of 5 ATR in 40 bars;
+  - the automatic rally or reaction of 3 ATR, which fixes the range (3–12 ATR tall), with the
+    preliminary support or supply before the climax;
+  - secondary tests on less volume, springs and upthrusts (back inside within 3 bars; a later,
+    deeper one is the UTAD), and the LPS / LPSY after them;
+  - the break (JAC, or the break of the ice), then SOS / SOW and the back-up.
+- A range is named when it resolves. A break the far side of the climax is a possible
+  accumulation or distribution. Leaving through the climax side (4 closes, or half the range) is
+  a possible reaccumulation or redistribution. A break before any secondary test drops the range.
+- Each range gets a quality from what was seen in it (tests, an upthrust or spring, the LPS),
+  following section 2's rule for subjective patterns.
+- Context only, as section 4 says: no signals and no win rates.
+- Route `/api/gochart/cycles/<id>` and a "Market cycles" rail drawer with a switch and count per
+  structure and event. Elliott waves join both in C5.
+- Tests: `tests/gochart/wyckoff.test.ts` has a hand-built distribution read in order (BC, AR, ST,
+  UT, LPSY, the break, SOW, the back-up), its mirror as an accumulation, near-misses (no climax
+  volume; no secondary test), causality on four recorded sets and the time (about 25 ms on 1500
+  bars).
+- The registry counts 184 of 201 entries detected. Only Elliott's are left.
+
+Still to know about C4:
+- Wyckoff ranges are rare by design: 0 to 5 per 1500 bars on the recorded candles, with more
+  climaxes and reactions than finished ranges.
+- A range's phase A events (climax, reaction) are named by the trend they stop, so a
+  reaccumulation's start reads BC and AR (reaction). That is the same naming Wyckoff's
+  reaccumulation schematics use.
+- Volume on gold and silver is OANDA's tick count, a proxy for traded size.
+
+C5 (Elliott Wave) is next.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our

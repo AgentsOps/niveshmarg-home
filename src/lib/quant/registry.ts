@@ -38,7 +38,7 @@ export interface CatalogueEntry {
   side: Side;
   /** Gives entry, stop and target (a signal), or is drawn as context only. */
   trades: boolean;
-  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>`, `ict:<key>` or `pa:<key>`), else null. */
+  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>`, `ict:<key>`, `pa:<key>` or `wy:<key>`), else null. */
   detector: string | null;
   /** When it is not detected yet: the phase that adds it. */
   phase: Phase | null;
@@ -208,26 +208,26 @@ export const CATALOGUE: CatalogueEntry[] = [
     ["Change in State of Delivery (CISD)", `${SM}change-in-state-of-delivery`, "both", false, "ict:cisd"],
   ]),
   ...section("Wyckoff structures", "cycles", "C4", [
-    ["Accumulation", `${WY}wyckoff-accumulation`, "bull", false],
-    ["Distribution", `${WY}wyckoff-distribution`, "bear", false],
-    ["Reaccumulation", `${WY}wyckoff-reaccumulation`, "bull", false],
-    ["Redistribution", `${WY}wyckoff-redistribution`, "bear", false],
-    ["Spring", `${WY}wyckoff-spring`, "bull", false],
-    ["Upthrust (UT)", `${WY}wyckoff-upthrust`, "bear", false],
-    ["Upthrust After Distribution (UTAD)", `${WY}wyckoff-upthrust`, "bear", false],
-    ["Selling Climax (SC)", `${WY}wyckoff-climax`, "bull", false],
-    ["Buying Climax (BC)", `${WY}wyckoff-climax`, "bear", false],
-    ["Automatic Rally (AR)", `${WY}wyckoff-automatic-rally`, "bull", false],
-    ["Automatic Reaction (AR)", `${WY}wyckoff-automatic-rally`, "bear", false],
-    ["Secondary Test (ST)", `${WY}wyckoff-secondary-test`, "both", false],
-    ["Sign of Strength (SOS)", `${WY}wyckoff-sign-of-strength`, "bull", false],
-    ["Sign of Weakness (SOW)", `${WY}wyckoff-sign-of-strength`, "bear", false],
-    ["Last Point of Support (LPS)", `${WY}wyckoff-last-point-of-support`, "bull", false],
-    ["Last Point of Supply (LPSY)", `${WY}wyckoff-last-point-of-support`, "bear", false],
-    ["Jump Across the Creek (JAC)", `${WY}wyckoff-jump-across-the-creek`, "bull", false],
-    ["Back Up to the Creek (BUC)", `${WY}wyckoff-jump-across-the-creek`, "bull", false],
-    ["Preliminary Support (PS)", `${WY}wyckoff-preliminary-support`, "bull", false],
-    ["Preliminary Supply (PSY)", `${WY}wyckoff-preliminary-support`, "bear", false],
+    ["Accumulation", `${WY}wyckoff-accumulation`, "bull", false, "wy:accumulation"],
+    ["Distribution", `${WY}wyckoff-distribution`, "bear", false, "wy:distribution"],
+    ["Reaccumulation", `${WY}wyckoff-reaccumulation`, "bull", false, "wy:reaccumulation"],
+    ["Redistribution", `${WY}wyckoff-redistribution`, "bear", false, "wy:redistribution"],
+    ["Spring", `${WY}wyckoff-spring`, "bull", false, "wy:spring"],
+    ["Upthrust (UT)", `${WY}wyckoff-upthrust`, "bear", false, "wy:upthrust"],
+    ["Upthrust After Distribution (UTAD)", `${WY}wyckoff-upthrust`, "bear", false, "wy:utad"],
+    ["Selling Climax (SC)", `${WY}wyckoff-climax`, "bull", false, "wy:climax"],
+    ["Buying Climax (BC)", `${WY}wyckoff-climax`, "bear", false, "wy:climax"],
+    ["Automatic Rally (AR)", `${WY}wyckoff-automatic-rally`, "bull", false, "wy:ar"],
+    ["Automatic Reaction (AR)", `${WY}wyckoff-automatic-rally`, "bear", false, "wy:ar"],
+    ["Secondary Test (ST)", `${WY}wyckoff-secondary-test`, "both", false, "wy:st"],
+    ["Sign of Strength (SOS)", `${WY}wyckoff-sign-of-strength`, "bull", false, "wy:sos"],
+    ["Sign of Weakness (SOW)", `${WY}wyckoff-sign-of-strength`, "bear", false, "wy:sos"],
+    ["Last Point of Support (LPS)", `${WY}wyckoff-last-point-of-support`, "bull", false, "wy:lps"],
+    ["Last Point of Supply (LPSY)", `${WY}wyckoff-last-point-of-support`, "bear", false, "wy:lps"],
+    ["Jump Across the Creek (JAC)", `${WY}wyckoff-jump-across-the-creek`, "bull", false, "wy:jac"],
+    ["Back Up to the Creek (BUC)", `${WY}wyckoff-jump-across-the-creek`, "bull", false, "wy:buc"],
+    ["Preliminary Support (PS)", `${WY}wyckoff-preliminary-support`, "bull", false, "wy:ps"],
+    ["Preliminary Supply (PSY)", `${WY}wyckoff-preliminary-support`, "bear", false, "wy:ps"],
   ]),
   ...section("Elliott Wave patterns", "cycles", "C5", [
     ["Five-Wave Impulse", `${EW}five-wave-impulse`, "both", false],
@@ -390,6 +390,11 @@ export function learnForSignal(sig: { source?: string; ict_key?: string; pa_key?
 /** The /learn page of a price action or gap detector (priceAction.ts PA_KEYS): its catalogue entry's. */
 export function learnForPriceAction(key: string): string | null {
   return CATALOGUE.find((e) => e.detector === `pa:${key}`)?.learn ?? null;
+}
+
+/** The /learn page of a Wyckoff detector (wyckoff.ts WY_KEYS): its catalogue entry's. */
+export function learnForWyckoff(key: string): string | null {
+  return CATALOGUE.find((e) => e.detector === `wy:${key}`)?.learn ?? null;
 }
 
 /** Every /learn path this file links to (the registry test checks each exists). */

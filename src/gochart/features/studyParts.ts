@@ -121,6 +121,29 @@ export const PA_PARTS = [
     { key: 'hhhl', label: 'HH / HL and LH / LL labels', color: '#0f766e', group: 'Bars and structure', on: false },
 ] as const;
 
+/**
+ * The Market cycles drawer's Wyckoff structures and events (src/lib/quant/wyckoff.ts, Phase C4),
+ * by group. Context only. Elliott waves join in Phase C5.
+ */
+export const WY_GROUPS = ['Wyckoff structures', 'Wyckoff events'] as const;
+export const WY_PARTS = [
+    { key: 'accumulation', label: 'Accumulation', color: '#16a34a', group: 'Wyckoff structures', on: true },
+    { key: 'distribution', label: 'Distribution', color: '#dc2626', group: 'Wyckoff structures', on: true },
+    { key: 'reaccumulation', label: 'Reaccumulation', color: '#0d9488', group: 'Wyckoff structures', on: true },
+    { key: 'redistribution', label: 'Redistribution', color: '#ea580c', group: 'Wyckoff structures', on: true },
+    { key: 'ps', label: 'Preliminary support / supply (PS / PSY)', color: '#94a3b8', group: 'Wyckoff events', on: true },
+    { key: 'climax', label: 'Selling / buying climax (SC / BC)', color: '#7c3aed', group: 'Wyckoff events', on: true },
+    { key: 'ar', label: 'Automatic rally / reaction (AR)', color: '#2563eb', group: 'Wyckoff events', on: true },
+    { key: 'st', label: 'Secondary test (ST)', color: '#0891b2', group: 'Wyckoff events', on: true },
+    { key: 'spring', label: 'Spring', color: '#22c55e', group: 'Wyckoff events', on: true },
+    { key: 'upthrust', label: 'Upthrust (UT)', color: '#ef4444', group: 'Wyckoff events', on: true },
+    { key: 'utad', label: 'Upthrust after distribution (UTAD)', color: '#b91c1c', group: 'Wyckoff events', on: true },
+    { key: 'sos', label: 'Sign of strength / weakness (SOS / SOW)', color: '#d97706', group: 'Wyckoff events', on: true },
+    { key: 'lps', label: 'Last point of support / supply (LPS / LPSY)', color: '#db2777', group: 'Wyckoff events', on: true },
+    { key: 'jac', label: 'Jump across the creek / break of the ice', color: '#4f46e5', group: 'Wyckoff events', on: true },
+    { key: 'buc', label: 'Back up to the creek / ice (BUC)', color: '#0284c7', group: 'Wyckoff events', on: true },
+] as const;
+
 export const LEVEL_PARTS = [
     { key: 'month', label: 'Prior month high / low', color: '#a855f7' },
     { key: 'week', label: 'Prior week high / low', color: '#3b82f6' },

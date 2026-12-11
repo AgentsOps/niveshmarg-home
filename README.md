@@ -42,7 +42,7 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
 - `src/server/market/`: history from Binance klines and OANDA candles (cached briefly), and the OANDA price
   stream behind the metals live feed.
 - `src/app/api/gochart/`: `history/<id>`, `symbols`, `repair/<id>` (Fix candles), `live/<id>` (metals,
-  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>`, `priceaction/<id>` and `levels/<id>`, and the trader bar's
+  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>`, `cycles/<id>`, `priceaction/<id>` and `levels/<id>`, and the trader bar's
   `mtf/<id>` (trend on 5m–1D) and `context/<id>` (day range against the ATR; Binance futures funding, open
   interest and long/short ratio for crypto; market hours for metals).
 - `src/lib/quant/`: the study engines (Smart Money Concepts, chart patterns, key levels), ported line for line
@@ -55,13 +55,17 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
   the browser to Binance's public market-data WebSocket (`live/binance.ts`, which follows Binance's connection
   rules); metals come from `live/<id>`.
   - A trader bar above the chart holds the trend strip and the market context.
-  - The right rail has Live signals and one drawer each for Smart Money Concepts, Chart patterns, Price action
-    & gaps, Key levels and Exchange sessions.
+  - The right rail has Live signals and one drawer each for Smart Money Concepts, Chart patterns, Market
+    cycles, Price action & gaps, Key levels and Exchange sessions.
   - The Smart Money Concepts drawer includes 23 ICT concepts (`src/lib/quant/ict.ts`): MSS, breakers, OTE,
     Judas swing, Silver Bullet and others.
   - The Chart patterns drawer adds 18 more classical patterns (`src/lib/quant/classical.ts`) and 12 harmonic
     patterns (`src/lib/quant/harmonics.ts`) to the nine classic families, each with its own switch and
     win rate.
+  - The Market cycles drawer reads Wyckoff structures (`src/lib/quant/wyckoff.ts`): the climax, automatic
+    rally or reaction, secondary tests, springs and upthrusts, LPS / LPSY, the break (JAC), SOS / SOW and the
+    back-up, naming each range a possible accumulation, distribution, reaccumulation or redistribution. Context
+    only, with no signals.
   - The Price action & gaps drawer (`src/lib/quant/priceAction.ts`) has 30 setups in five groups: gaps,
     breakouts (opening range, Darvas, compression, VCP), traps and retests (edge's failed-breakout rule),
     trend setups (Ross hook, first pullback, second entry, three pushes, Wolfe) and bar context (NR4/NR7,

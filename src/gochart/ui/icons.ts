@@ -10,6 +10,8 @@ export const ICONS: Record<string, string[]> = {
     smc: ['M3 14h9v6H3z', 'M6 11l5-5 3 3 6-6', 'M16 3h4v4'],
     // Chart patterns: a head and shoulders over its neckline
     patterns: ['M2 18L6 12L9 15L12 6L15 15L18 12L22 18', 'M4 15.5h16'],
+    // Market cycles: a price wave rising and falling around a range
+    cycles: ['M2 16c3 0 3-8 6-8s3 8 6 8 3-8 6-8h2', 'M2 20h20'],
     // Price action & gaps: two candles with a gap between them
     priceaction: ['M6 4v3', 'M4 7h4v8H4z', 'M6 15v3', 'M18 9v2', 'M16 11h4v7h-4z', 'M18 18v2', 'M10 9h4'],
     // Key levels: price lines, the middle one dashed

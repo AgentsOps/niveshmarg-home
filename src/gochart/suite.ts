@@ -2,7 +2,8 @@
  * The GoCharting page's own tools, mounted beside the chart once GoCharting is ready (ported from
  * niveshmarg-edge's suite.ts): the trader bar above the chart (trend strip and market context),
  * the right rail with its panels (Live signals; one drawer each for Smart Money Concepts, Chart
- * patterns, Key levels and Exchange sessions; Alerts; Position size; the Glossary), Fix candles in
+ * patterns, Market cycles, Price action & gaps, Key levels and Exchange sessions; Alerts; Position
+ * size; the Glossary), Fix candles in
  * GoCharting's header, and the symbol search popup that GoCharting's own search box opens. They share the chart state through ChartHub and draw only
  * through GoCharting's public API.
  *
@@ -17,7 +18,7 @@ import { PositionSizePanel } from './features/positionSize';
 import { CandleRepair } from './features/repair';
 import { SignalsPanel } from './features/signals';
 import { StudyStore } from './features/studies';
-import { LevelsDrawer, PatternsDrawer, PriceActionDrawer, SessionsDrawer, SmcDrawer } from './features/studyDrawers';
+import { CyclesDrawer, LevelsDrawer, PatternsDrawer, PriceActionDrawer, SessionsDrawer, SmcDrawer } from './features/studyDrawers';
 import { mountSymbolSearch, type SymbolSearch } from './features/symbolSearch';
 import { TraderBar } from './features/traderBar';
 import { ChartHub } from './hub';
@@ -35,7 +36,7 @@ export interface Suite {
     repair: CandleRepair;
     search: SymbolSearch;
     panels: {
-        signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; priceAction: PriceActionDrawer; levels: LevelsDrawer; sessions: SessionsDrawer;
+        signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; cycles: CyclesDrawer; priceAction: PriceActionDrawer; levels: LevelsDrawer; sessions: SessionsDrawer;
         alerts: AlertsPanel; sizing: PositionSizePanel; glossary: GlossaryPanel;
     };
     destroy(): void;
@@ -64,6 +65,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         signals: new SignalsPanel(hub, data, store, (tone) => shell?.setDot('signals', tone)),
         smc: new SmcDrawer(hub, data, store, dot('smc')),
         patterns: new PatternsDrawer(hub, data, store, dot('patterns')),
+        cycles: new CyclesDrawer(hub, data, store, dot('cycles')),
         priceAction: new PriceActionDrawer(hub, data, store, dot('priceaction')),
         levels: new LevelsDrawer(hub, data, store, dot('levels')),
         sessions: new SessionsDrawer(hub, data, store, dot('sessions')),
@@ -72,7 +74,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         glossary: new GlossaryPanel(),
     };
     shell = new Shell(hub, [
-        panels.signals, panels.smc, panels.patterns, panels.priceAction, panels.levels, panels.sessions, panels.alerts, panels.sizing, panels.glossary,
+        panels.signals, panels.smc, panels.patterns, panels.cycles, panels.priceAction, panels.levels, panels.sessions, panels.alerts, panels.sizing, panels.glossary,
     ]);
     shell.attach();
     const traderBar = new TraderBar(hub);
