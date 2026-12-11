@@ -13,7 +13,7 @@ import DataTable, { type Column, type SortState } from "@/components/ui/DataTabl
 import Dialog, { dialogActionsClass } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import Icon, { ICON_NAMES } from "@/components/ui/Icon";
-import { Grid, KeyValue, List, ListItem, Muted } from "@/components/ui/Layout";
+import { Grid, KeyValue, List, ListItem, Muted, StatGrid } from "@/components/ui/Layout";
 import Menu from "@/components/ui/Menu";
 import Notice from "@/components/ui/Notice";
 import PasswordInput from "@/components/ui/PasswordInput";
@@ -159,12 +159,12 @@ export default function Gallery({ tickers }: { tickers: MarketTicker[] }) {
       </Section>
 
       <Section title="Stat tiles">
-        <Grid min={200} gap={12}>
+        <StatGrid>
           <StatTile label="Total balance" value="$11,500.00" change={4.2} foot="vs last week" icon="portfolio" />
           <StatTile label="Today's gain" value="+$212.40" tone="up" icon="performance" />
           <StatTile label="Day low" value="$91,204.10" />
           <StatTile label="Unrealised loss" value="-$48.10" tone="down" foot="ETH, SOL" />
-        </Grid>
+        </StatGrid>
       </Section>
 
       <Section title="Area chart" note="Hover, touch or focus and use the arrow keys. The last value is tagged on the right.">

@@ -22,7 +22,11 @@ export interface NavSection {
 export const NAV: NavSection[] = [
   {
     title: "Main",
-    links: [{ href: "/dashboard", label: "Dashboard", icon: "dashboard" }],
+    links: [
+      { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+      { href: "/dashboard/portfolio", label: "Portfolio", icon: "portfolio" },
+      { href: "/dashboard/transactions", label: "Transactions", icon: "transactions" },
+    ],
   },
   {
     title: "Explore",

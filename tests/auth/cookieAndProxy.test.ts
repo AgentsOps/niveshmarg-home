@@ -74,7 +74,7 @@ describe("proxy", () => {
   });
 
   it("covers the signed-in areas and nothing public", () => {
-    expect(config.matcher).toEqual(["/dashboard/:path*", "/admin/:path*", "/account/:path*", "/go/chart/:path*", "/api/gochart/:path*"]);
+    expect(config.matcher).toEqual(["/dashboard/:path*", "/admin/:path*", "/account/:path*", "/go/chart/:path*", "/api/gochart/:path*", "/api/dashboard/:path*"]);
   });
 });
 
@@ -98,11 +98,11 @@ describe("signed-in pages", () => {
   });
 });
 
-describe("chart API routes", () => {
-  const files = filesNamed(join(process.cwd(), "src/app/api/gochart"), "route.ts");
+describe("signed-in API routes (chart and dashboard)", () => {
+  const files = ["gochart", "dashboard"].flatMap((area) => filesNamed(join(process.cwd(), "src/app/api", area), "route.ts"));
 
   it("all check the session first", () => {
-    expect(files.length).toBeGreaterThanOrEqual(13);
+    expect(files.length).toBeGreaterThanOrEqual(15);
     for (const file of files) {
       const src = readFileSync(file, "utf8");
       const handlers = [...src.matchAll(/^export (?:async )?function (?:GET|POST|PUT|PATCH|DELETE)\([^)]*\) \{\n(.*)\n(.*)\n/gm)];

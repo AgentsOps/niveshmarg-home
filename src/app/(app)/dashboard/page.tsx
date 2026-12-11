@@ -27,13 +27,21 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={`${greeting()}, ${user.name.split(" ")[0]}`}
         title="Dashboard"
-        lead="Your portfolio and watchlist are on their way. Meanwhile, prices run along the top and the chart is ready."
+        lead="The full dashboard (performance chart, watchlist, signals) is on its way. Your holdings are ready under Portfolio."
       />
       <Grid>
+        <Card title="Portfolio" subtitle="Your holdings at live prices">
+          <Stack>
+            <p className={dialogTextClass}>Record your buys and sells to see your balance, gains and allocation.</p>
+            <ButtonLink href="/dashboard/portfolio" icon="portfolio">
+              Open portfolio
+            </ButtonLink>
+          </Stack>
+        </Card>
         <Card title="Chart" subtitle="Live BTC, ETH and SOL">
           <Stack>
             <p className={dialogTextClass}>Smart Money Concepts, patterns, price action and signals on live Binance data.</p>
-            <ButtonLink href="/go/chart" icon="chart" prefetch={false}>
+            <ButtonLink href="/go/chart" icon="chart" variant="secondary" prefetch={false}>
               Open chart
             </ButtonLink>
           </Stack>

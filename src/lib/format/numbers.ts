@@ -48,3 +48,18 @@ export function formatCompact(value: number, opts: { currency?: boolean } = {}):
 export function direction(value: number): "up" | "down" | "flat" {
   return value > 0 ? "up" : value < 0 ? "down" : "flat";
 }
+
+/** A coin quantity: "1,234.5", "0.00012345"; at most `decimals` decimals, trailing zeros dropped. */
+export function formatQuantity(value: string | number, decimals = 8): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  if (n !== 0 && Math.abs(n) < 10 ** -decimals) return `${n < 0 ? "-" : ""}<${(10 ** -decimals).toFixed(decimals)}`;
+  return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: decimals });
+}
+
+/** A signed dollar amount for gains: "+$212.40", "-$48.10", "$0.00". */
+export function formatSignedPrice(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  const text = formatPrice(Math.abs(value), { decimals: 2 });
+  return Number(Math.abs(value).toFixed(2)) === 0 ? text : `${value > 0 ? "+" : "-"}${text}`;
+}

@@ -104,6 +104,27 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX audit_log_login_failed ON audit_log (at) WHERE action = 'login_failed';
     `,
   },
+  {
+    id: "003_holdings",
+    sql: `
+      -- Each user's own buys and sells, entered by hand. Positions, balance and returns are
+      -- computed from these and Binance prices (src/lib/portfolio). Amounts are exact numerics.
+      CREATE TABLE transactions (
+        id           bigserial PRIMARY KEY,
+        user_id      bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        symbol       text NOT NULL,                       -- a dashboard coin pair, e.g. BTCUSDT
+        side         text NOT NULL CHECK (side IN ('buy', 'sell')),
+        quantity     numeric(38, 18) NOT NULL CHECK (quantity > 0),
+        price        numeric(38, 18) NOT NULL CHECK (price > 0),   -- USDT per coin
+        fee          numeric(38, 18) NOT NULL DEFAULT 0 CHECK (fee >= 0),  -- in USDT
+        executed_at  timestamptz NOT NULL,
+        note         text CHECK (char_length(note) <= 200),
+        created_at   timestamptz NOT NULL DEFAULT now(),
+        updated_at   timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX transactions_user ON transactions (user_id, executed_at);
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

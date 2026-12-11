@@ -11,6 +11,15 @@ export function Grid({ min = 320, gap, children }: { min?: number; gap?: number;
   );
 }
 
+/** A row of stat tiles: four across, two by two when narrower, one per row on a phone. */
+export function StatGrid({ children }: { children: ReactNode }) {
+  return (
+    <div className={s.statWrap}>
+      <div className={s.statGrid}>{children}</div>
+    </div>
+  );
+}
+
 /** Rows divided by rules, edge to edge inside a flush Card. */
 export function List({ children, label }: { children: ReactNode; label?: string }) {
   return (

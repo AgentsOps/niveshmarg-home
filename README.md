@@ -18,8 +18,9 @@ Marketing site for Niveshmarg Edge, built with Next.js 16 (App Router) from the 
 | `/docs`         | `UI_PROTO/Docs.dc.html`         |
 | `/contact`      | `UI_PROTO/Contact.dc.html`      |
 
-Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/account`, `/account/password`, `/admin/users`
-and `/admin/ui` (admins), and the chart, `/go/chart`.
+Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/dashboard/portfolio`,
+`/dashboard/transactions`, `/account`, `/account/password`, `/admin/users` and `/admin/ui` (admins), and the chart,
+`/go/chart`.
 
 Old `/features/*` URLs from the previous site redirect permanently to the closest new page (`next.config.ts`).
 
@@ -150,6 +151,23 @@ bootstrap settings. The recorded signals stay:
 docker compose exec db psql -U niveshmarg niveshmarg -c "TRUNCATE users CASCADE"
 docker compose restart app
 ```
+
+## Holdings
+
+Each user records their own crypto buys and sells (Transactions, or "Add transaction" on Portfolio); everything on
+Portfolio is worked out from that list and live Binance prices, in US dollars. The table is `transactions`
+(migration `003_holdings`).
+
+- **Average cost**, fees included: a sell books (sell price − average cost) × quantity − fee as realized gain, and
+  selling everything starts the average afresh. The maths is in `src/lib/portfolio/` (pure functions, with tests).
+- **Quantities are exact**: stored as `numeric(38,18)` and added up as whole units of 10⁻¹⁸, so 0.1 + 0.2 sold after
+  buying 0.3 leaves exactly nothing.
+- **No overselling**: a save or delete that would leave any sell selling more than was held at its time is refused,
+  with the date. Each user's writes are serialised (a per-user advisory lock).
+- **Private to the user**: the user always comes from the session and every query filters by it. Admins don't see
+  other users' holdings. Deleting a user deletes their transactions.
+- The dialog fills in the price: the live price, or for a past time that minute's close
+  (`/api/dashboard/price`). Transactions export to CSV (`/api/dashboard/transactions`, same filters as the page).
 
 ## Signal recording (Postgres)
 

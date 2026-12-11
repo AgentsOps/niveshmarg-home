@@ -1,0 +1,133 @@
+/* The transaction dialog, holdings and transactions tables. Reads ui/tokens.css. */
+.form {
+  display: grid;
+  gap: var(--nm-4);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--nm-4);
+  align-items: start;
+}
+
+.sideField {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.label {
+  font-size: var(--nm-text-sm);
+  font-weight: 600;
+}
+
+.total {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--nm-surface-2);
+  border: 1px solid var(--nm-divider);
+  color: var(--nm-text-2);
+  font-size: var(--nm-text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.total strong {
+  color: var(--nm-text);
+}
+
+.coin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.coin span {
+  display: grid;
+}
+
+.coin small {
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-xs);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sub {
+  display: block;
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-xs);
+  white-space: nowrap;
+}
+
+.up {
+  color: var(--nm-up);
+}
+
+.down {
+  color: var(--nm-down);
+}
+
+.note {
+  display: block;
+  max-width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--nm-text-3);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--nm-3);
+}
+
+.filters > label {
+  width: 170px;
+}
+
+/* date inputs have a wide built-in minimum; let them fit their field */
+.filters input {
+  min-width: 0;
+}
+
+.filterActions {
+  display: flex;
+  gap: var(--nm-2);
+}
+
+@media (max-width: 719px) {
+  .filters > label {
+    width: calc(50% - 6px);
+  }
+}
+
+.narrowOnly {
+  display: none;
+}
+
+/* phones: coins by symbol only, and the side under the date */
+@media (max-width: 719px) {
+  .coinName {
+    display: none;
+  }
+
+  .coinSymbol {
+    color: var(--nm-text) !important;
+    font-size: var(--nm-text-sm) !important;
+    font-weight: 700;
+  }
+
+  .narrowOnly {
+    display: block;
+    margin-top: 4px;
+  }
+}
