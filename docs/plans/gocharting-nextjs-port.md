@@ -12,7 +12,8 @@ database.
 
 Status: Phases 0, 1 and 2 built on 2026-12-11 (`/go/chart` with Studies and Live signals; the engines
 match edge's Python on recorded candles). Gold and silver wait for an OANDA token (`OANDA_API_TOKEN`);
-until then the page says so. Phase 3 (order flow map) is next.
+until then the page says so. Phase 3 (order flow map) was dropped on 2026-12-11, so the port is
+complete.
 
 ---
 
@@ -44,7 +45,7 @@ Rows marked **(dropped)** stay listed so the inventory is complete; they are not
 | **(dropped)** Strategy runner panel | `features/runner.ts` | runner engine + DB |
 | **(dropped)** Backtest results (summary, equity curve, trades on chart) | `features/backtest.ts` | strategy and backtest engine + DB |
 | Fix candles (backfill, then step interval to force reload) | `features/repair.ts` | `/api/chart/repair/` |
-| Order flow map button + page | `features/orderflow.ts`, `src/orderflow/` (2,845 lines) | L2 book + trade stream |
+| **(dropped)** Order flow map button + page | `features/orderflow.ts`, `src/orderflow/` (2,845 lines) | L2 book + trade stream |
 | Glossary | `features/glossary.ts` | none (static) |
 | SDK font redirect (IBM Plex Mono → local mono font) | n/a | `gocharting_font_view` |
 
@@ -73,9 +74,8 @@ Tested from this machine on 2026-12-11:
 - **XAU, XAG → OANDA v20 practice account** (free sign-up; token in `OANDA_API_TOKEN`). It's the
   only free source tested that gives both spot candle history and a live stream. Swissquote can
   be a no-key live fallback if OANDA is down.
-- Bonus: Binance gives trades with the aggressor side plus depth, so the **Order flow map** can
-  be ported for crypto (it was impossible with Yahoo). Metals have no book, so the page says so,
-  the way edge does for NSE indices.
+- Bonus: Binance gives trades with the aggressor side plus depth, so the **Order flow map** could
+  be ported for crypto (it was impossible with Yahoo). It was dropped on 2026-12-11.
 
 ## 2a. Binance stream rules (from the official docs, `web-socket-streams.md`)
 
@@ -93,7 +93,7 @@ What the chart's `BinanceLiveFeed` adds on top of it:
 | **300 connection attempts per 5 min per IP**; 1024 streams per connection | Exponential backoff with jitter (1 s → 30 s cap). Never reconnect in a tight loop. One socket per tab carries every stream. |
 | `@kline_<interval>`: Binance's own OHLCV, `x` = bar closed, update every **2 s**; intervals include 1m 5m 15m 30m 1h 4h 1d | Subscribe `<sym>@kline_<chart tf>`. Binance's bar is the source of truth, so no folding error on higher intervals. `x: true` fires the hub's `barClosed`, which drives the study refresh. |
 | `@aggTrade`: real-time price, `m` = buyer is maker (so the taker sold) | Folded into the forming bar between kline updates, so the last price moves tick by tick (111 aggTrades vs 5 klines in 12 s on BTC in testing). It also gives the order flow map its buy/sell side. |
-| `@depth20@100ms` / `@1000ms`: partial book, `bids`/`asks` as `[price, qty]` | Order flow map heatmap and L2 ladder (Phase 3), straight from the browser. |
+| `@depth20@100ms` / `@1000ms`: partial book, `bids`/`asks` as `[price, qty]` | Was for the order flow map (Phase 3, dropped); not used. |
 | Timestamps in ms (`timeUnit=MICROSECOND` optional) | Keep ms, matching the datafeed's `Bar.time`. |
 
 After any reconnect, the feed refetches bars closed while it was down (history route) and calls
@@ -189,7 +189,7 @@ Each phase ends in something usable, verified in the browser pane.
   to replay each setup over the symbol's history (did target 1 hit before the stop?) and report
   that as the win rate, labelled "backtested over N signals". Needs your OK (decision D2).
 
-### Phase 3: order flow map (crypto)
+### Phase 3: order flow map (crypto) — dropped 2026-12-11, not built
 - Port `src/orderflow/` (heatmap, bubbles, volume profile, CVD, walls, L2 ladder, time & sales)
   onto Binance `@depth20@100ms` + `@aggTrade`, straight from the browser (`m` gives the taker side).
   Metals show "no order book for this market".
