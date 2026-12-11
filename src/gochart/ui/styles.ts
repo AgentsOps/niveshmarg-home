@@ -93,6 +93,34 @@ const CSS = `
 .gcx-item.is-active{background:var(--gcx-accent-bg)}
 .gcx-item-sub{font-size:12px;color:var(--gcx-muted)}
 .gcx-item-wrap{display:flex;align-items:center;gap:2px}
+.gcx-grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gcx-btn.is-small{height:26px;padding:0 9px;font-size:12px}
+.gcx-link-btn{border:0;background:none;padding:0;color:var(--gcx-accent-ink);font-size:12px;cursor:pointer}
+.gcx-link-btn:hover{text-decoration:underline}
+
+/* Trader bar above the chart: the trend strip and the market context */
+.gcx-traderbar{position:fixed;top:0;left:0;right:48px;height:32px;z-index:28;display:flex;align-items:center;gap:14px;padding:0 10px;
+  background:var(--gcx-bg);border-bottom:1px solid var(--gcx-border);font-size:12px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;
+  container-type:inline-size}
+.gcx-tb-strip,.gcx-tb-group{display:flex;align-items:center;gap:4px;flex:none}
+.gcx-tb-group{gap:14px}
+.gcx-traderbar .gcx-grow{flex:1 1 0;min-width:0}
+.gcx-traderbar>*:not(.gcx-grow){flex:none}
+/* Narrow chart (a drawer open): keep the trend and the headline numbers */
+@container (max-width:900px){.gcx-tb-opt{display:none!important}}
+@container (max-width:560px){.gcx-tb-opt2{display:none!important}}
+.gcx-tb-label{color:var(--gcx-muted);margin-right:5px}
+.gcx-tb-item{display:inline-flex;align-items:center;gap:2px}
+.gcx-tb-item b{font-weight:600}
+.gcx-tb-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border:1px solid var(--gcx-btn-border);border-radius:5px;
+  background:transparent;color:var(--gcx-text-2);font-size:12px;cursor:pointer}
+.gcx-tb-chip:hover{background:var(--gcx-hover)}
+.gcx-tb-chip.is-current{border-color:var(--gcx-accent);background:var(--gcx-accent-bg)}
+.gcx-tb-chip.is-up .gcx-tb-arrow{color:var(--gcx-up)}
+.gcx-tb-chip.is-down .gcx-tb-arrow{color:var(--gcx-down)}
+.gcx-tb-chip.is-mixed .gcx-tb-arrow{color:var(--gcx-accent-ink)}
+.gcx-tb-arrow{font-size:10px;color:var(--gcx-muted)}
+.gcx-tb-chip:focus-visible{outline:2px solid var(--gcx-accent);outline-offset:1px}
 .gcx-item-wrap>.gcx-item{flex:1;min-width:0}
 .gcx-learn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;border-radius:6px;color:var(--gcx-muted);text-decoration:none}
 .gcx-learn:hover{background:var(--gcx-hover);color:var(--gcx-accent)}

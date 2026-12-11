@@ -62,6 +62,7 @@ export function mountGoChart(container: HTMLElement, cfg: SuiteConfig, opts: Mou
         onBar: (id, tf, bar) => suite?.hub.onLiveBar(id, tf, bar),
         onReconnected: (id, tf) => suite?.repair.reloadAfterReconnect(id, tf),
         onBarClosed: (id, tf) => suite?.hub.onBarClosed(id, tf),
+        onQuote: (id, spread) => suite?.hub.onQuote(id, spread),
     });
     const chart = sdk.createChart(container, {
         symbol: cfg.canonicalId,

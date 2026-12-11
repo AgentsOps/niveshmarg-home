@@ -112,8 +112,11 @@ export class Shell {
         const floating = this.floating();
         this.dock.classList.toggle('is-floating', floating);
         if (chart) chart.style.right = `${RAIL_WIDTH + (this.openId && !floating ? DOCK_WIDTH : 0)}px`;
-        const status = document.getElementById('gochart-status');
-        if (status) status.style.right = `${RAIL_WIDTH + (this.openId && !floating ? DOCK_WIDTH : 0)}px`;
+        // The status line and the trader bar (features/traderBar.ts) span the chart's width
+        for (const id of ['gochart-status', 'gcx-traderbar']) {
+            const el = document.getElementById(id);
+            if (el) el.style.right = `${RAIL_WIDTH + (this.openId && !floating ? DOCK_WIDTH : 0)}px`;
+        }
     }
 
     toggle(id: string): void {

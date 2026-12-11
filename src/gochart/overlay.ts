@@ -133,6 +133,42 @@ const level = (v: unknown): number | null => (typeof v === 'number' && Number.is
  * bracket's ticks from `info.stopPrice`, which the adapter leaves at 0 for a position, so it is
  * set to the line's price.
  */
+/** Whether a drawing (e.g. an order line's _objectId()) is still in the chart store; null when the store is out of reach. */
+export function drawingExists(id: string): boolean | null {
+    const store = chartStore();
+    if (!store) return null;
+    try {
+        const charts = store.getState()?.config?.charts || {};
+        return Object.values(charts).some((c: any) => Boolean(c?.objects?.[id]));
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Get GoCharting to paint order and position lines drawn from code: its trading-line layer
+ * repaints on pointer moves, not on ticks, so a line drawn while the pointer is elsewhere stays
+ * unpainted until the person moves over the chart. Sends one pointer move and a leave to the
+ * chart pane, only when the real pointer is not on the chart (its crosshair isn't moved).
+ */
+export function nudgeTradingLines(): void {
+    try {
+        const host = document.getElementById('gochart');
+        if (!host || host.matches(':hover')) return;
+        const r = host.getBoundingClientRect();
+        const pane = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!pane || !host.contains(pane)) return;
+        const at = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+        pane.dispatchEvent(new PointerEvent('pointermove', at));
+        pane.dispatchEvent(new MouseEvent('mousemove', at));
+        pane.dispatchEvent(new PointerEvent('pointerleave', { ...at, bubbles: false }));
+        pane.dispatchEvent(new MouseEvent('mouseleave', { ...at, bubbles: false }));
+        pane.dispatchEvent(new MouseEvent('mouseout', at));
+    } catch {
+        /* painted on the next real pointer move */
+    }
+}
+
 export function patchBracket(line: any, price: number, opts: BracketOptions): boolean {
     const store = chartStore();
     const id = typeof line?._objectId === 'function' ? line._objectId() : null;
@@ -255,6 +291,16 @@ export class OverlayLayer {
             if (!(await yieldIfDue())) return false;
         }
         return true;
+    }
+
+    /** The id of the last line drawn by position(), order() or bracket(), when it has one. */
+    lastHandleId(): string | null {
+        try {
+            const id = (this.handles.at(-1) as any)?._objectId?.();
+            return typeof id === 'string' ? id : null;
+        } catch {
+            return null;
+        }
     }
 
     /** Still on the chart (the person can delete a shape; GoCharting drops some on a symbol change). */

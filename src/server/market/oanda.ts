@@ -125,6 +125,8 @@ export interface OandaPrice {
   instrument: string;
   /** Mid of the best bid and ask. */
   price: number;
+  /** Best ask minus best bid. */
+  spread: number;
   timeMs: number;
 }
 
@@ -141,7 +143,7 @@ export function parsePriceLine(line: string): OandaPrice | null {
   const ask = Number(msg.asks?.[0]?.price);
   const timeMs = Math.round(Number(msg.time) * 1000);
   if (!Number.isFinite(bid) || !Number.isFinite(ask) || !Number.isFinite(timeMs)) return null;
-  return { instrument: msg.instrument, price: (bid + ask) / 2, timeMs };
+  return { instrument: msg.instrument, price: (bid + ask) / 2, spread: ask - bid, timeMs };
 }
 
 /**

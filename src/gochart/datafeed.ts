@@ -273,6 +273,8 @@ export interface DatafeedHooks {
     onReconnected?: (canonicalId: string, timeframe: string) => void;
     /** The feed closed a (1m) bar: the studies and signals can have changed (as the workspace's onBarClosed). */
     onBarClosed?: (canonicalId: string, timeframe: string) => void;
+    /** A quoted market's tick carried its spread (OANDA metals): for the trader bar. */
+    onQuote?: (canonicalId: string, spread: number) => void;
 }
 
 /** At most this many loaded bars are kept per symbol and timeframe for the page's panels. */
@@ -470,6 +472,7 @@ export class NiveshmargDatafeed {
         const handlers = {
             onTick: (tick: any, opts?: { snapshot?: boolean }) => {
                 reseed();
+                if (typeof tick?.spread === 'number' && Number.isFinite(tick.spread)) this.hooks.onQuote?.(canonicalId, tick.spread);
                 const bar = foldLiveTick(state, tick, step, Boolean(opts?.snapshot));
                 if (bar) this.live(canonicalId, tf, bar, onRealtime);
             },

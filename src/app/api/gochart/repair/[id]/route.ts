@@ -7,6 +7,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { SourceUnavailable } from "@/server/market/candles";
 import { DEFAULT_HISTORY_BARS, forgetHistory, getHistory } from "@/server/market/history";
+import { forgetContext } from "@/server/market/context";
 import { forgetStudies } from "@/server/market/studies";
 
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/gochart/repair/[id]">) {
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/gochart
   if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
   forgetHistory(inst, tf);
   forgetStudies(inst);
+  forgetContext(inst);
   try {
     const candles = await getHistory(inst, tf, DEFAULT_HISTORY_BARS, null);
     const source = inst.source === "binance" ? "Binance" : "OANDA";

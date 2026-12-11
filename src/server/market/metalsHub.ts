@@ -122,7 +122,7 @@ class MetalsHub {
             const events = this.builder(inst.id).push(p.price, p.timeMs, 1);
             if (!events) return;
             if (events.closed) this.emit(inst.id, { type: "bar_closed", data: events.closed });
-            this.emit(inst.id, { type: "tick", data: events.tick });
+            this.emit(inst.id, { type: "tick", data: { ...events.tick, spread: p.spread } });
           },
           this.abort.signal,
         );

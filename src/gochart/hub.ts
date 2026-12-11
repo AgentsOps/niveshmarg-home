@@ -42,7 +42,7 @@ export class ChartHub {
     theme: Theme;
     lastPrice: LastPrice | null = null;
     /** Loaded by the panels and shared between them. */
-    shared: { signals: any[] } = { signals: [] };
+    shared: { signals: any[]; mtf: any | null } = { signals: [], mtf: null };
 
     private listeners = new Map<string, Set<Listener>>();
     private current = { canonicalId: '', timeframe: '' };
@@ -139,6 +139,11 @@ export class ChartHub {
             return { price: this.lastPrice.price, time: Math.floor(this.lastPrice.timeMs / 1000), source: 'last tick', live: this.lastPrice.live };
         }
         return last ? { price: last.close, time: Math.floor(last.time / 1000), source: 'last loaded bar close', live: false } : null;
+    }
+
+    /** A quoted market's spread from its live ticks ('quote'). */
+    onQuote(canonicalId: string, spread: number): void {
+        if (canonicalId === this.canonicalId) this.emit('quote', { canonicalId, spread });
     }
 
     /** Live bars from the datafeed: the last price for this symbol. */

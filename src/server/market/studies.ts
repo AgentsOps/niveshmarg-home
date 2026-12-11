@@ -28,12 +28,9 @@ const MAX_COST_R = 0.2;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_ENTRIES = 200;
 
-/**
- * Assumed cost per side, % of price: Binance's taker fee plus slippage for crypto (edge's
- * CRYPTO_TAKER profile), edge's default flat rate for metals.
- */
+/** Assumed cost per side, % of price (the instrument's `feePct`). */
 export function costPctFor(inst: Instrument): number {
-  return inst.assetClass === "CRYPTO" ? 0.07 : 0.05;
+  return inst.feePct;
 }
 
 /** Metals trade weekdays (UTC days, Monday to Friday); crypto every day. */
@@ -71,7 +68,7 @@ function smcParams(inst: Instrument): SetupParams {
 }
 
 /** The last bar is still forming when its period has not ended yet. */
-function lastBarClosed(bars: Bar[], tf: string, nowSec: number): boolean {
+export function lastBarClosed(bars: Bar[], tf: string, nowSec: number): boolean {
   if (!bars.length) return true;
   return bars[bars.length - 1].time + timeframeSeconds(tf) <= nowSec;
 }

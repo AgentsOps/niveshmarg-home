@@ -90,7 +90,7 @@ describe("OANDA", () => {
     expect(oandaToCandle({ time: "1796972400.000000000", volume: 42, mid: { o: "1", h: "2", l: "0.5", c: "1.5" } }))
       .toEqual({ time: 1796972400, open: 1, high: 2, low: 0.5, close: 1.5, volume: 42 });
     expect(parsePriceLine('{"type":"PRICE","instrument":"XAU_USD","time":"1796972400.250000000","bids":[{"price":"3663.50"}],"asks":[{"price":"3664.10"}]}'))
-      .toEqual({ instrument: "XAU_USD", price: 3663.8, timeMs: 1796972400250 });
+      .toMatchObject({ instrument: "XAU_USD", price: 3663.8, timeMs: 1796972400250, spread: expect.closeTo(0.6, 9) });
     expect(parsePriceLine('{"type":"HEARTBEAT","time":"1"}')).toBeNull();
     expect(parsePriceLine("not json")).toBeNull();
   });

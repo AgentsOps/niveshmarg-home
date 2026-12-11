@@ -31,6 +31,22 @@ export interface Instrument {
   sourceSymbol: string;
   /** Trades every day (crypto) or Sunday evening to Friday evening only (metals). */
   weekdaysOnly: boolean;
+  /**
+   * Assumed cost per side, % of price: Binance's taker fee plus slippage for crypto (edge's
+   * CRYPTO_TAKER profile), edge's default flat rate for metals. The studies, win rates and the
+   * position size calculator all use it.
+   */
+  feePct: number;
+  /**
+   * Order size rules for the position size calculator: the quantity step and minimum, and the
+   * smallest order value in the quote currency. Binance spot's LOT_SIZE and NOTIONAL filters
+   * (exchangeInfo, checked 2026-12-11); OANDA trades whole units of one troy ounce.
+   */
+  qtyStep: number;
+  minQty: number;
+  minNotional: number;
+  /** What one unit of quantity is ("BTC", "oz"). */
+  unit: string;
 }
 
 export const INSTRUMENTS: Instrument[] = [
@@ -48,6 +64,11 @@ export const INSTRUMENTS: Instrument[] = [
     source: "binance",
     sourceSymbol: "BTCUSDT",
     weekdaysOnly: false,
+    feePct: 0.07,
+    qtyStep: 0.00001,
+    minQty: 0.00001,
+    minNotional: 5,
+    unit: "BTC",
   },
   {
     id: "BINANCE:ETHUSDT",
@@ -63,6 +84,11 @@ export const INSTRUMENTS: Instrument[] = [
     source: "binance",
     sourceSymbol: "ETHUSDT",
     weekdaysOnly: false,
+    feePct: 0.07,
+    qtyStep: 0.0001,
+    minQty: 0.0001,
+    minNotional: 5,
+    unit: "ETH",
   },
   {
     id: "BINANCE:SOLUSDT",
@@ -78,6 +104,11 @@ export const INSTRUMENTS: Instrument[] = [
     source: "binance",
     sourceSymbol: "SOLUSDT",
     weekdaysOnly: false,
+    feePct: 0.07,
+    qtyStep: 0.001,
+    minQty: 0.001,
+    minNotional: 5,
+    unit: "SOL",
   },
   {
     id: "OANDA:XAUUSD",
@@ -93,6 +124,11 @@ export const INSTRUMENTS: Instrument[] = [
     source: "oanda",
     sourceSymbol: "XAU_USD",
     weekdaysOnly: true,
+    feePct: 0.05,
+    qtyStep: 1,
+    minQty: 1,
+    minNotional: 0,
+    unit: "oz",
   },
   {
     id: "OANDA:XAGUSD",
@@ -108,6 +144,11 @@ export const INSTRUMENTS: Instrument[] = [
     source: "oanda",
     sourceSymbol: "XAG_USD",
     weekdaysOnly: true,
+    feePct: 0.05,
+    qtyStep: 1,
+    minQty: 1,
+    minNotional: 0,
+    unit: "oz",
   },
 ];
 

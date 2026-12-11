@@ -42,7 +42,9 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
 - `src/server/market/`: history from Binance klines and OANDA candles (cached briefly), and the OANDA price
   stream behind the metals live feed.
 - `src/app/api/gochart/`: `history/<id>`, `symbols`, `repair/<id>` (Fix candles), `live/<id>` (metals,
-  Server-Sent Events), and the studies: `smc/<id>`, `patterns/<id>` and `levels/<id>`.
+  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>` and `levels/<id>`, and the trader bar's
+  `mtf/<id>` (trend on 5m–1D) and `context/<id>` (day range against the ATR; Binance futures funding, open
+  interest and long/short ratio for crypto; market hours for metals).
 - `src/lib/quant/`: the study engines (Smart Money Concepts, chart patterns, key levels), ported line for line
   from edge's Python (`apps/quant/smc.py`, `chart_patterns.py`, `levels.py`). `tests/gochart/parity.test.ts`
   checks them against edge's own output on recorded candles; regenerate that reference with
@@ -51,7 +53,13 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
   chart's last 1500 bars (target 1 or stop first) and labelled that way.
 - `src/gochart/`: the page's client code, ported from edge's `src/gocharting/`. Crypto live prices go straight from
   the browser to Binance's public market-data WebSocket (`live/binance.ts`, which follows Binance's connection
-  rules); metals come from `live/<id>`. The right rail has Studies, Live signals and a Glossary.
+  rules); metals come from `live/<id>`.
+  - A trader bar above the chart holds the trend strip and the market context.
+  - The right rail has Live signals and one drawer each for Smart Money Concepts, Chart patterns, Key levels
+    and Exchange sessions.
+  - The rail also has Alerts, which are checked in the browser while a chart tab is open (price, signal and
+    pattern), plus Position size and a Glossary.
+  - Plan: `docs/plans/gochart-trader-tools.md`.
 
 Environment (all optional):
 

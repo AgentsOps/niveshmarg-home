@@ -12,9 +12,10 @@ const eslintConfig = defineConfig([
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   // The study engines (ported line for line from niveshmarg-edge's Python) build loose JSON
-  // payloads with edge's field names; their `Record<string, any>` mirrors Python's dicts.
+  // payloads with edge's field names; their `Record<string, any>` mirrors Python's dicts. The
+  // trader bar's context reads Binance's futures JSON the same way.
   {
-    files: ["src/lib/quant/**/*.ts", "src/server/market/studies.ts"],
+    files: ["src/lib/quant/**/*.ts", "src/server/market/studies.ts", "src/server/market/context.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   // Override default ignores of eslint-config-next.

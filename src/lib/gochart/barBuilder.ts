@@ -19,6 +19,8 @@ export interface FeedTick {
   volume: number;
   timestamp: string;
   bar: FeedBar;
+  /** Ask minus bid, for a quoted market (OANDA metals). */
+  spread?: number;
 }
 
 export interface BarEvents {

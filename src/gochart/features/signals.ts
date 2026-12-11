@@ -2,6 +2,8 @@
  * Live signals: the chart's pattern and SMC signals at its interval (from the same APIs the
  * studies use), with each setup type's win rate backtested on the chart's history, and the levels
  * drawn on the chart on click (for the skipped patterns too), a link to each setup's /learn page,
+ * a "trend agrees" badge from the trend strip (how many of 5m–1D trend the signal's way), "Size it"
+ * (the position size drawer) and "Alert" (price alerts at its target and stop) buttons,
  * and the Entry arrows switch: a buy / sell arrow at every listed signal's entry, drawn whether or
  * not the panel is open (moved here from the Studies panel in Phase A). Ported from niveshmarg-edge's
  * features/signals.ts without its AI check, runner signals and recorded-signal excursions (no
@@ -91,6 +93,8 @@ export class SignalsPanel implements Panel {
     private arrowSeq = 0;
     private loadFailed = false;
     private store: StudyStore;
+    /** What the card buttons do (set by the suite). */
+    actions: { size?: (sig: any) => void; alert?: (sig: any) => void } = {};
     private timer: ReturnType<typeof setInterval> | null = null;
     private seq = 0;
     private onDot: (tone: 'accent' | null) => void;
@@ -109,6 +113,7 @@ export class SignalsPanel implements Panel {
         });
         hub.on('ready', () => this.load());
         hub.on('studiesStale', () => this.load(false, true)); // a bar closed (features/data.ts)
+        hub.on('mtf', () => this.render()); // the trend strip reloaded: the badges change
     }
 
     mount(body: HTMLElement, head: PanelHead): void {
@@ -254,8 +259,36 @@ export class SignalsPanel implements Panel {
             wr && wr.decided ? h('div', { class: 'gcx-row', style: { marginTop: '8px', fontSize: '12px' } },
                 h('span', { class: `gcx-tag ${TONE_TAG[wr.tone] || ''}` }, `${fmt.pct(wr.win_rate, 0)} win`),
                 h('span', { class: 'gcx-muted' }, `${wr.label}: ${wr.wins} of ${wr.decided} decided reached target 1`)) : null,
-            sig.primary_reason ? h('div', { style: { marginTop: '8px', fontSize: '12px', color: 'var(--gcx-text-2)' } }, sig.primary_reason) : null);
+            sig.primary_reason ? h('div', { style: { marginTop: '8px', fontSize: '12px', color: 'var(--gcx-text-2)' } }, sig.primary_reason) : null,
+            this.tools(sig));
         return card;
+    }
+
+    /** The trend badge and the Size it / Alert buttons under a card. */
+    private tools(sig: any): HTMLElement {
+        const long = isLong(sig);
+        const reads: any[] = Array.isArray(this.hub.shared.mtf?.timeframes) ? this.hub.shared.mtf.timeframes : [];
+        const known = reads.filter((r) => r.trend);
+        const agree = known.filter((r) => r.trend === (long ? 'up' : 'down')).length;
+        const tfs = known.filter((r) => r.trend === (long ? 'up' : 'down')).map((r) => (r.tf === '1d' ? '1D' : r.tf)).join(', ');
+        const badge = known.length
+            ? h('span', {
+                class: `gcx-tag ${agree >= 4 ? 'is-up' : agree <= 1 ? 'is-down' : 'is-accent'}`,
+                title: `Timeframes trending the signal's way (trend strip): ${tfs || 'none'}`,
+            }, `Trend agrees ${agree}/${reads.length}`)
+            : null;
+        const button = (label: string, title: string, fn?: (s: any) => void) => fn ? h('button', {
+            class: 'gcx-btn is-small', type: 'button', title,
+            onClick: (e: Event) => {
+                e.stopPropagation();
+                fn(sig);
+            },
+        }, label) : null;
+        return h('div', { class: 'gcx-row is-between', style: { marginTop: '10px' } },
+            badge || h('span'),
+            h('span', { class: 'gcx-row', style: { gap: '4px' } },
+                button('Size it', 'Work out the position size for this signal', this.actions.size),
+                button('Alert', 'Alert me when the price reaches this signal’s target or stop', this.actions.alert)));
     }
 
     /** The /learn link of a signal's setup (a click on it opens the page, not the signal). */

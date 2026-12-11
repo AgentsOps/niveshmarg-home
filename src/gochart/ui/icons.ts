@@ -14,6 +14,10 @@ export const ICONS: Record<string, string[]> = {
     levels: ['M3 6h18', 'M3 12h3.5', 'M10.25 12h3.5', 'M17.5 12h3.5', 'M3 18h18'],
     // Exchange sessions: a clock
     sessions: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3.5 2'],
+    // Alerts: a bell
+    bell: ['M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z', 'M10 20.5a2 2 0 0 0 4 0'],
+    // Position size: a calculator
+    calculator: ['M6 3h12v18H6z', 'M8.5 6h7v3.5h-7z', 'M9 13h.01', 'M12 13h.01', 'M15 13h.01', 'M9 16.5h.01', 'M12 16.5h.01', 'M15 16.5h.01'],
     // Live signals: broadcast waves
     signals: ['M12 12h.01', 'M8.5 15.5a5 5 0 0 1 0-7', 'M15.5 8.5a5 5 0 0 1 0 7', 'M5.6 18.4a9 9 0 0 1 0-12.8', 'M18.4 5.6a9 9 0 0 1 0 12.8'],
     // Trade: up and down arrows (buy / sell)

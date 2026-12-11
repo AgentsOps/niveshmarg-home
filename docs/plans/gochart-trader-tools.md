@@ -4,7 +4,25 @@ Status: Phase A built on 2026-12-11. The rail has its own drawers for Smart Mone
 patterns, Key levels and Exchange sessions. The entry arrows moved to Live signals. The registry
 (`src/lib/quant/registry.ts`, checked by `tests/gochart/registry.test.ts`) covers all 201
 catalogue entries, 39 of them detected today. /learn links are in the drawers, signals and
-glossary. Phase B (must-haves) is next.
+glossary.
+
+Phase B built on 2026-12-11:
+- A trader bar above the chart: trend chips for 5m, 15m, 1h, 4h and 1D
+  (`src/lib/quant/trend.ts`, `/api/gochart/mtf/<id>`), then the market context
+  (`src/server/market/context.ts`, `/api/gochart/context/<id>`). Crypto: the live 24h ticker,
+  then futures funding, OI and L/S. Metals: day change, range against the ATR, live spread and
+  market hours.
+- An Alerts drawer: price, signal and pattern alerts, checked in the browser.
+- A Position size drawer (`src/lib/gochart/sizing.ts`): costs included, with the plan as a
+  draggable GoCharting order line with SL and TP.
+- On Live signal cards: a "Trend agrees N/5" badge and "Size it" / "Alert" buttons.
+
+Departures from §5:
+- Funding, OI and L/S come from server REST (cached a minute), not the markPrice stream.
+- Funding, OI and L/S are hidden where fapi.binance.com is unreachable, as from the dev machine.
+- OANDA's order step is assumed to be whole units; to verify on the account.
+
+Phase C (detectors) is next.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our
