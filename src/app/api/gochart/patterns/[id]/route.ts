@@ -7,6 +7,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
+import { MORE_PATTERN_KEYS } from "@/lib/quant/morePatterns";
 import { errorResponse } from "@/server/market/routeErrors";
 import { patternsPayload } from "@/server/market/studies";
 
@@ -18,9 +19,10 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/
   const tf = (q.get("tf") || "1d").toLowerCase();
   if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
   const kinds = (q.get("patterns") || "").split(",").map((k) => k.trim()).filter(Boolean);
-  const unknown = kinds.filter((k) => !PATTERN_KEYS.includes(k));
+  const known = [...PATTERN_KEYS, ...MORE_PATTERN_KEYS];
+  const unknown = kinds.filter((k) => !known.includes(k));
   if (unknown.length) {
-    return NextResponse.json({ error: `Unknown pattern(s): ${unknown.join(", ")}. Choose from ${PATTERN_KEYS.join(", ")}.` }, { status: 400 });
+    return NextResponse.json({ error: `Unknown pattern(s): ${unknown.join(", ")}. Choose from ${known.join(", ")}.` }, { status: 400 });
   }
   try {
     return NextResponse.json(await patternsPayload(inst, tf, kinds.length ? kinds : null), { headers: { "Cache-Control": "no-store" } });

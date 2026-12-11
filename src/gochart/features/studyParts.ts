@@ -43,6 +43,45 @@ export const ICT_PARTS = [
     { key: 'mmm', label: 'Market maker buy / sell models', color: '#7c3aed', group: 'Setups and models', on: false },
 ] as const;
 
+/**
+ * The chart patterns Phase C2 added (src/lib/quant/morePatterns.ts), by group, as rows of the
+ * Chart patterns drawer. `on`: drawn until switched off. The common ones (swing failures, AB=CD,
+ * measured moves...) and Adam & Eve (the shapes of double tops already drawn) start off.
+ */
+export const MORE_PATTERN_GROUPS = ['Reversals', 'Continuations', 'Broadening and diamonds', 'Harmonics'] as const;
+export const MORE_PATTERN_PARTS = [
+    { key: 'rounding', label: 'Rounding top / bottom', group: 'Reversals', on: true },
+    { key: 'v_reversal', label: 'V reversal', group: 'Reversals', on: true },
+    { key: 'island', label: 'Island reversal', group: 'Reversals', on: true },
+    { key: 'adam_eve', label: 'Adam & Eve doubles', group: 'Reversals', on: false },
+    { key: 'bump_run', label: 'Bump and run', group: 'Reversals', on: true },
+    { key: 'quasimodo', label: 'Quasimodo', group: 'Reversals', on: true },
+    { key: 'one_two_three', label: '1-2-3 reversal', group: 'Reversals', on: false },
+    { key: 'sfp', label: 'Swing failure', group: 'Reversals', on: false },
+    { key: 'complex_hs', label: 'Complex head & shoulders', group: 'Reversals', on: true },
+    { key: 'high_tight_flag', label: 'High tight flag', group: 'Continuations', on: true },
+    { key: 'channel_continuation', label: 'Channel continuation', group: 'Continuations', on: false },
+    { key: 'measured_move', label: 'Measured move', group: 'Continuations', on: false },
+    { key: 'staircase', label: 'Staircase', group: 'Continuations', on: false },
+    { key: 'pipe', label: 'Pipe', group: 'Continuations', on: false },
+    { key: 'broadening', label: 'Broadening / megaphone', group: 'Broadening and diamonds', on: true },
+    { key: 'broadening_wedge', label: 'Broadening wedges', group: 'Broadening and diamonds', on: true },
+    { key: 'right_angled', label: 'Right-angled broadening', group: 'Broadening and diamonds', on: true },
+    { key: 'diamond', label: 'Diamonds', group: 'Broadening and diamonds', on: true },
+    { key: 'abcd', label: 'AB=CD', group: 'Harmonics', on: false },
+    { key: 'alt_abcd', label: 'Alternate AB=CD', group: 'Harmonics', on: false },
+    { key: 'gartley', label: 'Gartley', group: 'Harmonics', on: true },
+    { key: 'bat', label: 'Bat', group: 'Harmonics', on: true },
+    { key: 'alt_bat', label: 'Alternate bat', group: 'Harmonics', on: true },
+    { key: 'butterfly', label: 'Butterfly', group: 'Harmonics', on: true },
+    { key: 'crab', label: 'Crab', group: 'Harmonics', on: true },
+    { key: 'deep_crab', label: 'Deep crab', group: 'Harmonics', on: true },
+    { key: 'shark', label: 'Shark', group: 'Harmonics', on: true },
+    { key: 'cypher', label: 'Cypher', group: 'Harmonics', on: true },
+    { key: 'five_zero', label: '5-0', group: 'Harmonics', on: true },
+    { key: 'three_drives', label: 'Three drives', group: 'Harmonics', on: true },
+] as const;
+
 export const LEVEL_PARTS = [
     { key: 'month', label: 'Prior month high / low', color: '#a855f7' },
     { key: 'week', label: 'Prior week high / low', color: '#3b82f6' },

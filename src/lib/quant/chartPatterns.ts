@@ -65,7 +65,7 @@ function lineThrough(i0: number, p0: number, i1: number, p1: number): [number, n
 }
 
 /** Least-squares (slope, intercept); the two-point line for two points. */
-function fitLine(points: [number, number][]): [number, number] {
+export function fitLine(points: [number, number][]): [number, number] {
   if (points.length === 2) return lineThrough(points[0][0], points[0][1], points[1][0], points[1][1]);
   const n = points.length;
   const mx = points.reduce((a, q) => a + q[0], 0) / n;

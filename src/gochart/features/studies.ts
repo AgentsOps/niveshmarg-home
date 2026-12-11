@@ -22,7 +22,7 @@ import { OverlayLayer, type Dash } from '../overlay';
 import { h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
-import { ICT_PARTS, LEVEL_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, SMC_PARTS } from './studyParts';
 
 const STORE_KEY = 'gcx.studies';
 
@@ -98,7 +98,7 @@ export function defaultChoices(): StudyChoices {
         smcParts: Object.fromEntries(SMC_PARTS.map((p) => [p.key, p.key !== 'range'])),
         ictParts: Object.fromEntries(ICT_PARTS.map((p) => [p.key, p.on])),
         patterns: true,
-        kinds: Object.fromEntries(PATTERN_KINDS.map((k) => [k.key, true])),
+        kinds: Object.fromEntries([...PATTERN_KINDS.map((k) => [k.key, true]), ...MORE_PATTERN_PARTS.map((p) => [p.key, p.on])]),
         patternOpacity: DEFAULT_PATTERN_OPACITY,
         arrows: true,
         levels: true,

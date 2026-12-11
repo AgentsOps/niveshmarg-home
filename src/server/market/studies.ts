@@ -9,7 +9,8 @@
  */
 import type { Instrument } from "@/lib/gochart/instruments";
 import { timeframeSeconds, type Bar } from "@/lib/quant/core";
-import { buildPatternOverlayPayload, type IntrabarLookup } from "@/lib/quant/chartPatterns";
+import { buildPatternOverlayPayload, PATTERN_KEYS, type IntrabarLookup, type PatternOptions } from "@/lib/quant/chartPatterns";
+import { buildMorePatternsPayload, MORE_PATTERN_KEYS, mergePatternPayloads } from "@/lib/quant/morePatterns";
 import { CRYPTO_SESSIONS, levelRows, priorPeriodLevels } from "@/lib/quant/levels";
 import { buildIctPayload } from "@/lib/quant/ict";
 import { buildSmcOverlayPayload, DEFAULT_SETUP_PARAMS, type SetupParams } from "@/lib/quant/smc";
@@ -134,15 +135,22 @@ export async function patternsPayload(inst: Instrument, tf: string, kinds: strin
     return { ...base, patterns: [], detected: 0, kinds: kinds || [], signals: [], latest_signal: null, skipped: [],
       message: `Not enough ${tf} candles for ${inst.id} to detect chart patterns.` };
   }
+  // chartPatterns.ts's families (edge's) and the ones Phase C2 added (morePatterns.ts), merged
+  const classic = kinds ? kinds.filter((k) => PATTERN_KEYS.includes(k)) : null;
+  const more = kinds ? kinds.filter((k) => MORE_PATTERN_KEYS.includes(k)) : null;
+  const build = (opts: PatternOptions) => mergePatternPayloads(
+    classic === null || classic.length ? buildPatternOverlayPayload(bars, classic, opts) : { patterns: [], detected: 0, kinds: [], signals: [], skipped: [] },
+    more === null || more.length ? buildMorePatternsPayload(bars, more, opts) : {},
+  );
   const payload = await memo(`pat|${inst.id}|${tf}|${(kinds || []).join(",")}|${digest(bars)}`, async () => {
     const opts = { canonicalId: inst.id, costPct: costPctFor(inst), maxCostR: MAX_COST_R };
-    if (!INTRABAR_TIMEFRAMES.has(tf)) return { ...base, ...buildPatternOverlayPayload(bars, kinds, opts) };
+    if (!INTRABAR_TIMEFRAMES.has(tf)) return { ...base, ...build(opts) };
     // First pass notes which bars need their 1m bars; the second settles them with those
     const wanted: [number, number][] = [];
-    const first = buildPatternOverlayPayload(bars, kinds, { ...opts, intrabar: (t0, t1) => (wanted.push([t0, t1]), null) });
+    const first = build({ ...opts, intrabar: (t0, t1) => (wanted.push([t0, t1]), null) });
     if (!wanted.length) return { ...base, ...first };
     const intrabar = await intrabarFor(inst, wanted);
-    return { ...base, ...buildPatternOverlayPayload(bars, kinds, { ...opts, intrabar }) };
+    return { ...base, ...build({ ...opts, intrabar }) };
   });
   const { rates, basis } = await winRates(inst, tf, nowSec);
   return annotateWinRates(structuredClone(payload), rates, basis);

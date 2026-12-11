@@ -23,7 +23,7 @@ import {
     PATTERN_KINDS, TONE_TAG, clampDays, drawIct, drawLevels, drawPatterns, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
     type StudyChoices, type StudyStore,
 } from './studies';
-import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, SMC_PARTS } from './studyParts';
 
 const REFRESH_MS = 60_000;
 
@@ -264,6 +264,8 @@ export class PatternsDrawer extends StudyDrawer {
     icon = 'patterns';
     private kindsBox = h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } });
     private winRates: Record<string, any> = {};
+    /** Patterns of each kind in the payload (the newest 60 of each engine) */
+    private counts: Record<string, number> = {};
 
     constructor(hub: ChartHub, data: MarketData, store: StudyStore, onActive: (on: boolean) => void = () => {}) {
         super(hub, data, store, 'patterns', onActive);
@@ -291,20 +293,31 @@ export class PatternsDrawer extends StudyDrawer {
                 this.changed();
             }),
             this.kindsBox,
-            note('Win rates are backtested on the chart’s last 1500 bars: a pattern counts as a win when it reached target 1 before its stop. Pick a signal in Live signals to see its levels.'));
+            note('Win rates are backtested on the chart’s last 1500 bars: a pattern counts as a win when it reached target 1 before its stop. Pick a signal in Live signals to see its levels. Harmonics trade the first down (or up) candle inside the reversal zone their ratios give; Adam & Eve name the shape of the double tops and bottoms above and trade as those. Island reversals need a market that gaps, so they show on metals, not 24/7 crypto.'));
         this.head?.setSub(this.hub.timeframe);
     }
 
     private renderKinds(): void {
         const c = this.choices;
-        fill(this.kindsBox, PATTERN_KINDS.map((k) => {
-            const wr = this.winRates[k.key];
-            const sub = wr && wr.decided ? h('span', null, h('span', { class: `gcx-tag ${TONE_TAG[wr.tone] || ''}` }, `${fmt.pct(wr.win_rate, 0)} win`), ` ${wr.wins}/${wr.decided} in backtest`) : null;
-            return toggleRow(k.label, c.kinds[k.key] !== false, (on) => {
-                c.kinds[k.key] = on;
+        const row = (key: string, label: string, on: boolean) => {
+            const wr = this.winRates[key];
+            const n = this.counts[key] ?? 0;
+            const sub = wr && wr.decided
+                ? h('span', null, h('span', { class: `gcx-tag ${TONE_TAG[wr.tone] || ''}` }, `${fmt.pct(wr.win_rate, 0)} win`), ` ${wr.wins}/${wr.decided} in backtest${n ? ` · ${n} on the chart` : ''}`)
+                : n ? h('span', null, `${n} on the chart`) : null;
+            return toggleRow(label, on, (v) => {
+                c.kinds[key] = v;
                 this.changed();
-            }, { sub, learn: learnForPatternFamily(k.key) });
-        }));
+            }, { sub, learn: learnForPatternFamily(key) });
+        };
+        const group = (name: string) => h('div', { class: 'gcx-muted', style: { fontSize: '11px', margin: '8px 0 2px', textTransform: 'uppercase', letterSpacing: '.04em' } }, name);
+        fill(this.kindsBox,
+            group('Classic'),
+            PATTERN_KINDS.map((k) => row(k.key, k.label, c.kinds[k.key] !== false)),
+            MORE_PATTERN_GROUPS.map((g) => [
+                group(g),
+                MORE_PATTERN_PARTS.filter((p) => p.group === g).map((p) => row(p.key, p.label, c.kinds[p.key] ?? p.on)),
+            ]));
     }
 
     protected async draw(_bars: Bars, force: boolean, stale: () => boolean): Promise<void> {
@@ -321,6 +334,8 @@ export class PatternsDrawer extends StudyDrawer {
             const n = drawPatterns(this.layer, pat, this.choices.kinds, this.choices.patternOpacity);
             if (!(await this.layer.commit(stale))) return;
             this.winRates = pat?.win_rates || {};
+            this.counts = {};
+            for (const p of Array.isArray(pat?.patterns) ? pat.patterns : []) this.counts[p.pattern] = (this.counts[p.pattern] ?? 0) + 1;
             this.renderKinds();
             const detected = num(pat?.detected) ?? (pat?.patterns || []).length;
             this.status.textContent = `${n} of ${detected} detected on the last ${pat?.bars ?? '—'} bars`;

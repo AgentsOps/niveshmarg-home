@@ -11,6 +11,7 @@
  */
 import { pyRound, type Bar } from "./core";
 import { patternTradeOutcomes } from "./chartPatterns";
+import { MORE_PATTERN_LABELS, morePatternOutcomes } from "./morePatterns";
 import { smcSetupOutcomes, type SetupParams } from "./smc";
 
 export const SETUP_LABELS: Record<string, string> = {
@@ -25,6 +26,7 @@ export const SETUP_LABELS: Record<string, string> = {
   channel: "Channel",
   flag: "Flag",
   cup_handle: "Cup & handle",
+  ...MORE_PATTERN_LABELS,
 };
 
 export const MIN_SAMPLE = 5; // decided setups before a rate gets a colour
@@ -72,6 +74,7 @@ export function backtestWinRates(bars: Bar[], timeframe: string, smcParams: Setu
   };
   for (const { outcome } of smcSetupOutcomes(bars, timeframe, smcParams)) add("SMC:OB_RETEST", outcome, "TP1", "STOP");
   for (const { pattern, outcome } of patternTradeOutcomes(bars, costPct, maxCostR)) add(`PATTERN:${pattern}`, outcome, "TARGET_HIT", "STOPPED");
+  for (const { pattern, outcome } of morePatternOutcomes(bars, costPct, maxCostR)) add(`PATTERN:${pattern}`, outcome, "TARGET_HIT", "STOPPED");
   const out: Record<string, WinRate> = {};
   for (const [key, [w, l]] of tally) out[key] = rateEntry(key, w, l, basis);
   return out;
