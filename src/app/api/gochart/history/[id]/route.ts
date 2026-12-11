@@ -7,8 +7,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { SourceUnavailable } from "@/server/market/candles";
 import { DEFAULT_HISTORY_BARS, getHistory } from "@/server/market/history";
+import { requireApiUser } from "@/server/auth/dal";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/history/[id]">) {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   const { id } = await ctx.params;
   const inst = findInstrument(id);
   if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });

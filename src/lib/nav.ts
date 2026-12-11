@@ -13,8 +13,8 @@ export type NavKey =
 
 export const SITE_URL = "https://niveshmarg.com";
 
-/** Sign-in for the Niveshmarg Edge app; lands on the admin dashboard afterwards. */
-export const LOGIN_URL = "https://edge.niveshmarg.com/admin/login/?next=/admin/";
+/** Sign-in; lands on the dashboard afterwards. */
+export const LOGIN_URL = "/login";
 
 /** Official YouTube channel partner running the Niveshmarg Edge app live. */
 export const YOUTUBE_PARTNER_URL = "https://www.youtube.com/@agentsops";

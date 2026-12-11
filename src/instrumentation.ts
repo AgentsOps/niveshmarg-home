@@ -1,6 +1,8 @@
 /**
  * Runs once when a Next.js server starts: on the Node.js runtime, with a database configured,
- * apply its migrations and start recording /go/chart's signals (src/server/signals/recorder.ts).
+ * apply its migrations, create the first admin when there are no accounts yet
+ * (src/server/auth/bootstrap.ts), and start recording /go/chart's signals
+ * (src/server/signals/recorder.ts).
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.DATABASE_URL?.trim()) return;
@@ -8,9 +10,13 @@ export async function register(): Promise<void> {
   const { startSignalRecorder } = await import("./server/signals/recorder");
   try {
     await ensureSchema();
+    const { bootstrapAdmin } = await import("./server/auth/bootstrap");
+    const { getPool } = await import("./server/db/pool");
+    const pool = getPool();
+    if (pool) await bootstrapAdmin(pool);
   } catch (err) {
     // the site still serves; the recorder retries the migrations on each pass
-    console.error("[db] migrations failed:", (err as Error).message);
+    console.error("[db] start-up failed:", (err as Error).message);
   }
   startSignalRecorder();
 }

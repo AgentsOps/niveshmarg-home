@@ -18,6 +18,8 @@ Marketing site for Niveshmarg Edge, built with Next.js 16 (App Router) from the 
 | `/docs`         | `UI_PROTO/Docs.dc.html`         |
 | `/contact`      | `UI_PROTO/Contact.dc.html`      |
 
+Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/account/password` and the chart, `/go/chart`.
+
 Old `/features/*` URLs from the previous site redirect permanently to the closest new page (`next.config.ts`).
 
 ## How it is put together
@@ -36,7 +38,8 @@ Old `/features/*` URLs from the previous site redirect permanently to the closes
 A full-viewport live chart drawn by GoCharting's SDK, ported from niveshmarg-edge's `/go/chart/` page
 (plan and decisions: `docs/plans/gocharting-nextjs-port.md`). Instruments: BTC, ETH and SOL (Binance spot,
 USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/chart/BINANCE:BTCUSDT`;
-`?tf=1m|5m|15m|30m|1h|4h|1d` picks the interval.
+`?tf=1m|5m|15m|30m|1h|4h|1d` picks the interval. The page and all of its `/api/gochart/*` data need a signed-in user,
+so the chart needs a database.
 
 - `src/lib/gochart/instruments.ts`: the instrument registry (shared by server and page).
 - `src/server/market/`: history from Binance klines and OANDA candles (cached briefly), and the OANDA price
@@ -91,16 +94,47 @@ Environment (all optional):
 | `GOCHARTING_SDK_URL` / `GOCHARTING_LICENSE_KEY` | GoCharting's demo  | A licensed GoCharting build and key.                           |
 | `GOCHARTING_ENABLED`                            | `true`             | `false` turns the page off (404).                              |
 | `ECONOMIC_CALENDAR_URL`                         | ForexFactory's     | Another weekly calendar JSON in the same shape; empty: off.    |
-| `DATABASE_URL`                                  | none               | Postgres to record signals in (see "Signal recording").        |
+| `DATABASE_URL`                                  | none               | Postgres for accounts and recorded signals. Needed to sign in. |
 | `DATABASE_POOL_MAX`                             | `5`                | Most connections the server opens.                             |
 | `SIGNAL_RECORDER`                               | on with a database | `off`: record only the signals viewers request.                |
 | `SIGNAL_RECORD_TIMEFRAMES`                      | `5m,15m,1h,4h,1d`  | Timeframes the recorder computes for every instrument.         |
+| `ADMIN_BOOTSTRAP_EMAIL` / `_PASSWORD`           | none               | The first admin, created on start while there are no accounts. |
+| `ADMIN_BOOTSTRAP_NAME`                          | `Administrator`    | That admin's name.                                             |
+| `AUTH_COOKIE_SECURE`                            | `true` in prod     | `false` lets a production build sign in over plain http.       |
 
 The metals stream and the signal recorder need a long-running Node process (the standalone server or Docker), not
 serverless functions.
 Tests: `npm test` (vitest, `tests/gochart/`). The Postgres tests run only with `TEST_DATABASE_URL` set to a throwaway
 database (they drop and recreate its tables), e.g. `createdb niveshmarg_test` then
 `TEST_DATABASE_URL=postgres://user:pass@localhost:5432/niveshmarg_test npm test`.
+
+## Sign-in and accounts
+
+The dashboard and the chart are for signed-in users; the marketing pages and `/learn` stay public. There is no sign-up:
+an admin creates each account and gives it a role, `admin` or `trader` (plan: `docs/plans/crypto-dashboard-auth.md`).
+
+- **The first admin.** With no accounts yet, the server creates one on start from `ADMIN_BOOTSTRAP_EMAIL` and
+  `ADMIN_BOOTSTRAP_PASSWORD` (at least 12 characters). Sign in at `/login`, choose a new password when asked, then
+  remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`: it is ignored once any account exists, and the log says so.
+- **Sessions** live in Postgres (`sessions`): the browser holds a random token in an HttpOnly cookie
+  (`__Host-nm_session`, or `nm_session` when not Secure) and the table only its SHA-256. A session lasts at most 7
+  days and ends after 24 hours without use. Each request reads it afresh, so a disabled account or a revoked session
+  stops working at once.
+- **Passwords** are hashed with scrypt (`node:crypto`). After 5 failed sign-ins for one email, or 20 from one
+  address, within 15 minutes, further tries wait. Sign-ins, failures and password changes go to `audit_log`.
+- **Where it is checked:** `src/proxy.ts` sends requests without a session cookie to `/login` (pages) or answers 401
+  (APIs); the real check is `src/server/auth/dal.ts` (`requireUser`, `requireRole`, `requireApiUser`), which every
+  protected page and Route Handler calls. A test fails if a `/api/gochart` route doesn't.
+- **Behind a proxy**, set `X-Forwarded-For` to the client's address, so the per-address limit counts visitors
+  rather than the proxy. In nginx: `proxy_set_header X-Forwarded-For $remote_addr;`.
+
+Lost the only admin password? Clear the accounts (with their sessions and the audit log) and start again with the
+bootstrap settings. The recorded signals stay:
+
+```bash
+docker compose exec db psql -U niveshmarg niveshmarg -c "TRUNCATE users CASCADE"
+docker compose restart app
+```
 
 ## Signal recording (Postgres)
 
@@ -179,7 +213,8 @@ docker compose up -d db
 ```
 
 and in `.env.local`: `DATABASE_URL=postgres://niveshmarg:<POSTGRES_PASSWORD>@localhost:5432/niveshmarg` (the port is
-`POSTGRES_PORT` if you changed it). The database listens on 127.0.0.1 only.
+`POSTGRES_PORT` if you changed it), plus `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` for your first
+account. The database listens on 127.0.0.1 only. Signing in, and so the chart, needs the database.
 
 ## Deploy
 
@@ -204,9 +239,9 @@ Put nginx (or similar) in front for TLS.
 and records signals from then on.
 
 ```bash
-cp .env.example .env      # set POSTGRES_PASSWORD; add OANDA_API_TOKEN for gold and silver
+cp .env.example .env      # set POSTGRES_PASSWORD and ADMIN_BOOTSTRAP_*; add OANDA_API_TOKEN for gold and silver
 docker compose up -d --build
-docker compose logs -f app   # "[db] applied migrations", then "[signals] … new"
+docker compose logs -f app   # "[db] applied migrations", "[auth] created the first admin", "[signals] … new"
 ```
 
 The data lives in the `niveshmarg_pgdata` volume, so `docker compose down` and rebuilds keep it (`down -v` deletes
@@ -217,7 +252,7 @@ it). `.env` is read by Compose and passed to the site; it is not copied into the
 
 ```bash
 docker build -t niveshmarg-site .
-docker run -p 3000:3000 -e DATABASE_URL=postgres://… niveshmarg-site   # DATABASE_URL optional
+docker run -p 3000:3000 -e DATABASE_URL=postgres://… niveshmarg-site   # without DATABASE_URL, no sign-in or chart
 ```
 
 ### The database in production

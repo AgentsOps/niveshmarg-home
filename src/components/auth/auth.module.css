@@ -1,0 +1,194 @@
+/* Sign-in, change password and the signed-in placeholder pages. */
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  background:
+    radial-gradient(60rem 30rem at 50% -10%, rgba(79, 70, 229, 0.1), transparent 70%),
+    #f5f5fb;
+  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  color: #16153b;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid rgba(22, 21, 59, 0.08);
+  box-shadow: 0 24px 60px -32px rgba(22, 21, 59, 0.35);
+}
+
+.brand {
+  margin-bottom: 28px;
+}
+
+.title {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin: 0 0 24px;
+  color: #5b5a78;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 12.5px;
+  color: #6e6d8a;
+}
+
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #d9d8e8;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+}
+
+.button {
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  background: #16153b;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.button:hover {
+  background: #2a2860;
+}
+
+.button:focus-visible,
+.secondary:focus-visible {
+  outline: 3px solid rgba(79, 70, 229, 0.45);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  background: #6e6d8a;
+  cursor: progress;
+}
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid #d9d8e8;
+  background: #fff;
+  color: #16153b;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.secondary:hover {
+  background: #f5f5fb;
+}
+
+.error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdecee;
+  color: #a1182b;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.notice {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff6e0;
+  color: #7a5200;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.foot {
+  margin: 22px 0 0;
+  text-align: center;
+  color: #6e6d8a;
+  font-size: 13.5px;
+}
+
+.who {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f5f5fb;
+  font-size: 14.5px;
+}
+
+.role {
+  justify-self: start;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #ecebff;
+  color: #4f46e5;
+  font: 600 11px/1.2 "JetBrains Mono", monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.actions .button {
+  height: 42px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-size: 14.5px;
+}

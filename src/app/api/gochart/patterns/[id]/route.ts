@@ -11,8 +11,11 @@ import { MORE_PATTERN_KEYS } from "@/lib/quant/morePatterns";
 import { errorResponse } from "@/server/market/routeErrors";
 import { recordPayloadSignals } from "@/server/signals/store";
 import { patternsPayload } from "@/server/market/studies";
+import { requireApiUser } from "@/server/auth/dal";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/patterns/[id]">) {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   const { id } = await ctx.params;
   const inst = findInstrument(id);
   if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });

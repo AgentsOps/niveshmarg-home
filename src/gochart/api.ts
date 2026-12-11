@@ -10,6 +10,21 @@ export class ApiError extends Error {
     }
 }
 
+let leaving = false;
+
+/**
+ * A 401 from this app's APIs means the session ended (signed out elsewhere, expired, or revoked by
+ * an admin): go to the sign-in page, which brings the user back here afterwards. Only once.
+ */
+export function handleSignedOut(status: number): void {
+    if (status !== 401 || leaving || typeof window === 'undefined') return;
+    leaving = true;
+    const here = window.location.pathname + window.location.search;
+    // A full page load on purpose: the chart's SDK and sockets should go, not linger behind a client-side route change
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+}
+
 export type Fetcher = typeof fetch;
 let fetcher: Fetcher | null = null;
 
@@ -32,6 +47,7 @@ async function call(url: string, init: RequestInit): Promise<any> {
     } catch {
         data = null;
     }
+    handleSignedOut(resp.status);
     if (!resp.ok || (data && data.ok === false && data.success !== true)) {
         const message = (data && (data.error || data.message)) || `Request failed (${resp.status})`;
         throw new ApiError(String(message), resp.status, data);

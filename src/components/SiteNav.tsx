@@ -60,8 +60,7 @@ export default function SiteNav({ active = "home" }: { active?: NavKey | string 
             );
           })}
         </div>
-        {/* External app, so a plain <a> rather than next/link. */}
-        <a
+        <Link
           href={LOGIN_URL}
           className="nav-cta"
           style={{
@@ -77,7 +76,7 @@ export default function SiteNav({ active = "home" }: { active?: NavKey | string 
           }}
         >
           Log in
-        </a>
+        </Link>
         <MobileMenu links={NAV_LINKS} active={active} />
       </nav>
     </div>

@@ -5,7 +5,7 @@
  */
 import { Pool } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { migrate } from "@/server/db/migrate";
+import { migrate, MIGRATIONS } from "@/server/db/migrate";
 import { periodOf, recorderConfig } from "@/server/signals/recorder";
 import { forgetWrittenSignals, rowsFromPayload, saveSignals, toSignalRow } from "@/server/signals/store";
 
@@ -126,8 +126,8 @@ describe.skipIf(!url)("Postgres", () => {
   afterAll(() => pool.end());
 
   it("migrates once, then records and closes a signal with its history", async () => {
-    await pool.query("DROP TABLE IF EXISTS gochart_signal_events, gochart_signals, schema_migrations");
-    expect(await migrate(pool)).toEqual(["001_gochart_signals"]);
+    await pool.query("DROP TABLE IF EXISTS gochart_signal_events, gochart_signals, audit_log, sessions, users, schema_migrations");
+    expect(await migrate(pool)).toEqual(MIGRATIONS.map((m) => m.id));
     expect(await migrate(pool)).toEqual([]);
     forgetWrittenSignals();
     const t0 = Date.UTC(2026, 11, 11, 10);

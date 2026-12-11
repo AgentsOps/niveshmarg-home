@@ -6,8 +6,11 @@
 import { NextResponse } from "next/server";
 import { calendarPayload } from "@/server/market/calendar";
 import { errorResponse } from "@/server/market/routeErrors";
+import { requireApiUser } from "@/server/auth/dal";
 
 export async function GET() {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   try {
     return NextResponse.json(await calendarPayload(), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

@@ -4,6 +4,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { INSTRUMENTS, SEARCH_KIND, type Instrument } from "@/lib/gochart/instruments";
+import { requireApiUser } from "@/server/auth/dal";
 
 function score(inst: Instrument, q: string): number {
   if (!q) return 1;
@@ -14,7 +15,9 @@ function score(inst: Instrument, q: string): number {
   return fields.some((f) => f.includes(q)) ? 1 : 0;
 }
 
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   const params = request.nextUrl.searchParams;
   const q = (params.get("q") || "").trim().toUpperCase();
   const type = (params.get("type") || "").trim().toLowerCase();

@@ -56,6 +56,54 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX gochart_signal_events_signal ON gochart_signal_events (signal_id, at);
     `,
   },
+  {
+    id: "002_auth",
+    sql: `
+      -- Accounts. No sign-up: an admin creates each one (the first comes from ADMIN_BOOTSTRAP_*)
+      CREATE TABLE users (
+        id                    bigserial PRIMARY KEY,
+        email                 text NOT NULL,             -- stored lower-case
+        name                  text NOT NULL,
+        role                  text NOT NULL CHECK (role IN ('admin', 'trader')),
+        password_hash         text NOT NULL,             -- scrypt$log2N$r$p$salt$key
+        must_change_password  boolean NOT NULL DEFAULT false,
+        disabled_at           timestamptz,
+        created_by            bigint REFERENCES users (id) ON DELETE SET NULL,
+        created_at            timestamptz NOT NULL DEFAULT now(),
+        updated_at            timestamptz NOT NULL DEFAULT now(),
+        last_login_at         timestamptz,
+        signals_seen_at       timestamptz
+      );
+      CREATE UNIQUE INDEX users_email ON users (lower(email));
+
+      -- Signed-in browsers: the cookie holds a random token, this table only its sha256
+      CREATE TABLE sessions (
+        id            bigserial PRIMARY KEY,
+        token_hash    text NOT NULL UNIQUE,
+        user_id       bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at    timestamptz NOT NULL DEFAULT now(),
+        expires_at    timestamptz NOT NULL,
+        last_seen_at  timestamptz NOT NULL DEFAULT now(),
+        ip            text,
+        user_agent    text
+      );
+      CREATE INDEX sessions_user ON sessions (user_id);
+      CREATE INDEX sessions_expires ON sessions (expires_at);
+
+      -- Sign-ins, failed sign-ins (the attempt limiter counts these) and account changes
+      CREATE TABLE audit_log (
+        id         bigserial PRIMARY KEY,
+        at         timestamptz NOT NULL DEFAULT now(),
+        actor_id   bigint REFERENCES users (id) ON DELETE SET NULL,
+        action     text NOT NULL,
+        target_id  bigint REFERENCES users (id) ON DELETE SET NULL,
+        ip         text,
+        detail     jsonb NOT NULL DEFAULT '{}'
+      );
+      CREATE INDEX audit_log_at ON audit_log (at DESC);
+      CREATE INDEX audit_log_login_failed ON audit_log (at) WHERE action = 'login_failed';
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

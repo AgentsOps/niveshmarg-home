@@ -8,8 +8,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { correlationPayload } from "@/server/market/correlation";
 import { errorResponse } from "@/server/market/routeErrors";
+import { requireApiUser } from "@/server/auth/dal";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/correlation/[id]">) {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   const { id } = await ctx.params;
   const inst = findInstrument(id);
   if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });

@@ -12,6 +12,7 @@
  */
 import { instrumentById } from '@/lib/gochart/instruments';
 import { makeOpenSocket } from './live';
+import { handleSignedOut } from './api';
 
 export interface SessionConfig {
     continuous: boolean;
@@ -353,6 +354,7 @@ export class NiveshmargDatafeed {
 
     private async searchInstruments(query: string): Promise<SymbolInfo[]> {
         const resp = await this.fetcher(`/api/gochart/symbols?q=${encodeURIComponent(query)}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        handleSignedOut(resp.status);
         if (!resp.ok) throw new Error(`Symbol search failed (${resp.status})`);
         const data = await resp.json();
         const rows: any[] = Array.isArray(data?.results) ? data.results : [];
@@ -416,6 +418,7 @@ export class NiveshmargDatafeed {
             credentials: 'same-origin',
             headers: { Accept: 'application/json' },
         });
+        handleSignedOut(resp.status);
         if (!resp.ok) {
             // The server says why (no OANDA token, the source unreachable): show that
             let reason = '';

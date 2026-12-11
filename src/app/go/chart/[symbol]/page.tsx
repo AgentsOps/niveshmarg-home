@@ -2,12 +2,13 @@
  * /go/chart/<instrument>: the full-viewport GoCharting chart (ported from niveshmarg-edge's
  * /go/chart/<canonical_id>/). Accepts the canonical id (BINANCE:BTCUSDT) or a short name (btc,
  * xau), which redirects to the canonical URL. ?tf= picks the interval (it wins over the SDK's
- * saved layout).
+ * saved layout). Signed-in users only.
  */
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { goChartingSettings } from "@/lib/gochart/config";
 import { findInstrument, GOCHARTING_INTERVALS, toGoChartingInterval } from "@/lib/gochart/instruments";
+import { requireUser } from "@/server/auth/dal";
 import type { SuiteConfig } from "@/gochart/types";
 import GoChartClient from "./GoChartClient";
 
@@ -20,6 +21,7 @@ export async function generateMetadata(props: PageProps<"/go/chart/[symbol]">): 
 export default async function GoChartPage(props: PageProps<"/go/chart/[symbol]">) {
   const settings = goChartingSettings();
   if (!settings.enabled) notFound();
+  await requireUser();
   const { symbol } = await props.params;
   const searchParams = await props.searchParams;
   const inst = findInstrument(symbol);

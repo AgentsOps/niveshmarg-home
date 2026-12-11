@@ -9,8 +9,11 @@ import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
 import { errorResponse } from "@/server/market/routeErrors";
 import { recordPayloadSignals } from "@/server/signals/store";
 import { smcPayload } from "@/server/market/studies";
+import { requireApiUser } from "@/server/auth/dal";
 
 export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/smc/[id]">) {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   const { id } = await ctx.params;
   const inst = findInstrument(id);
   if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });

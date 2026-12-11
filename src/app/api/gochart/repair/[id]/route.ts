@@ -9,8 +9,11 @@ import { SourceUnavailable } from "@/server/market/candles";
 import { DEFAULT_HISTORY_BARS, forgetHistory, getHistory } from "@/server/market/history";
 import { forgetContext } from "@/server/market/context";
 import { forgetStudies } from "@/server/market/studies";
+import { requireApiUser } from "@/server/auth/dal";
 
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/gochart/repair/[id]">) {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
   const { id } = await ctx.params;
   const inst = findInstrument(id);
   if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
