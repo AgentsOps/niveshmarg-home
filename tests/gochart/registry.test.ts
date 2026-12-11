@@ -10,9 +10,10 @@ import { CATEGORIES, patternPath, PATTERNS } from "@/content/learn/index";
 import { GLOSSARY } from "@/gochart/features/glossary";
 import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
 import { MORE_PATTERN_KEYS } from "@/lib/quant/morePatterns";
-import { allLearnLinks, CATALOGUE, learnForIct, learnForPattern, learnForPatternFamily, learnForSignal } from "@/lib/quant/registry";
-import { ICT_PARTS, MORE_PATTERN_PARTS, SMC_PARTS } from "@/gochart/features/studyParts";
+import { allLearnLinks, CATALOGUE, learnForIct, learnForPattern, learnForPatternFamily, learnForPriceAction, learnForSignal } from "@/lib/quant/registry";
+import { ICT_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS } from "@/gochart/features/studyParts";
 import { ICT_KEYS } from "@/lib/quant/ict";
+import { PA_KEYS } from "@/lib/quant/priceAction";
 
 /** The catalogue's numbered entries by section, candlestick sections left out. */
 function catalogue(): Map<string, string[]> {
@@ -56,7 +57,7 @@ describe("the pattern registry", () => {
   });
 
   it("names only detectors the engines have, and a phase for everything else", () => {
-    const known = new Set([...PATTERN_KEYS.map((k) => `pattern:${k}`), ...MORE_PATTERN_KEYS.map((k) => `pattern:${k}`), ...SMC_PARTS.map((p) => `smc:${p.key}`), ...ICT_KEYS.map((k) => `ict:${k}`)]);
+    const known = new Set([...PATTERN_KEYS.map((k) => `pattern:${k}`), ...MORE_PATTERN_KEYS.map((k) => `pattern:${k}`), ...SMC_PARTS.map((p) => `smc:${p.key}`), ...ICT_KEYS.map((k) => `ict:${k}`), ...PA_KEYS.map((k) => `pa:${k}`)]);
     for (const e of CATALOGUE) {
       if (e.detector) {
         expect(known.has(e.detector), `${e.name}: ${e.detector}`).toBe(true);
@@ -71,9 +72,9 @@ describe("the pattern registry", () => {
 
   it("counts what the chart detects today", () => {
     const detected = CATALOGUE.filter((e) => e.detector).length;
-    expect(detected).toBe(124);
-    // Phases C1 and C2: every SMC / ICT, classical and harmonic entry has a detector
-    expect(CATALOGUE.filter((e) => e.phase === "C1" || e.phase === "C2").map((e) => e.name)).toEqual([]);
+    expect(detected).toBe(164);
+    // Phases C1–C3: every SMC / ICT, classical, harmonic, gap and price-action entry has a detector
+    expect(CATALOGUE.filter((e) => e.phase === "C1" || e.phase === "C2" || e.phase === "C3").map((e) => e.name)).toEqual([]);
   });
 
   it("gives every ICT detector a switch and a catalogue entry", () => {
@@ -90,6 +91,12 @@ describe("the pattern registry", () => {
     }
     expect(learnForSignal({ source: "PATTERN", pattern_key: "gartley", action: "BUY" })).toBe("/learn/harmonic-patterns/gartley");
     expect(learnForSignal({ source: "PATTERN", pattern_key: "rounding", action: "BUY" })).toBe("/learn/chart-patterns/rounding-bottom");
+  });
+
+  it("gives every price action detector a switch, a catalogue entry and a /learn page", () => {
+    expect(PA_PARTS.map((p) => p.key).sort()).toEqual([...PA_KEYS].sort());
+    for (const key of PA_KEYS) expect(learnForPriceAction(key), key).toMatch(/^\/learn\//);
+    expect(learnForSignal({ source: "PRICE_ACTION", pa_key: "darvas", setup: "DARVAS" })).toBe("/learn/price-action/darvas-box");
   });
 
   it("finds the page for what the engines draw", () => {

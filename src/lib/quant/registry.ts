@@ -38,7 +38,7 @@ export interface CatalogueEntry {
   side: Side;
   /** Gives entry, stop and target (a signal), or is drawn as context only. */
   trades: boolean;
-  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>` or `ict:<key>`), else null. */
+  /** The engine output that detects it today (`pattern:<key>`, `smc:<part>`, `ict:<key>` or `pa:<key>`), else null. */
   detector: string | null;
   /** When it is not detected yet: the phase that adds it. */
   phase: Phase | null;
@@ -250,49 +250,49 @@ export const CATALOGUE: CatalogueEntry[] = [
     ["Truncated Fifth Wave", `${EW}truncated-fifth`, "both", false],
   ]),
   ...section("Gap patterns", "priceaction", "C3", [
-    ["Common Gap", `${GP}common-gap`, "both", false],
-    ["Breakaway Gap", `${GP}breakaway-gap`, "both", false],
-    ["Runaway Gap", `${GP}runaway-gap`, "both", false],
-    ["Measuring Gap", `${GP}runaway-gap`, "both", false, null, "Runaway Gap"],
-    ["Exhaustion Gap", `${GP}exhaustion-gap`, "both", false],
-    ["Island Reversal Gap", `${CP}island-reversal`, "both", false],
-    ["Gap Up", `${GP}gap-up-and-gap-down`, "bull", false],
-    ["Gap Down", `${GP}gap-up-and-gap-down`, "bear", false],
-    ["Gap and Go", `${GP}gap-and-go`, "both", true],
-    ["Gap Fill", `${GP}gap-fill`, "both", false],
-    ["Gap Fade", `${GP}gap-fade`, "both", true],
+    ["Common Gap", `${GP}common-gap`, "both", false, "pa:common_gap"],
+    ["Breakaway Gap", `${GP}breakaway-gap`, "both", false, "pa:breakaway_gap"],
+    ["Runaway Gap", `${GP}runaway-gap`, "both", false, "pa:runaway_gap"],
+    ["Measuring Gap", `${GP}runaway-gap`, "both", false, "pa:runaway_gap", "Runaway Gap"],
+    ["Exhaustion Gap", `${GP}exhaustion-gap`, "both", false, "pa:exhaustion_gap"],
+    ["Island Reversal Gap", `${CP}island-reversal`, "both", false, "pattern:island"],
+    ["Gap Up", `${GP}gap-up-and-gap-down`, "bull", false, "pa:gap"],
+    ["Gap Down", `${GP}gap-up-and-gap-down`, "bear", false, "pa:gap"],
+    ["Gap and Go", `${GP}gap-and-go`, "both", true, "pa:gap_and_go"],
+    ["Gap Fill", `${GP}gap-fill`, "both", false, "pa:gap_fill"],
+    ["Gap Fade", `${GP}gap-fade`, "both", true, "pa:gap_fade"],
   ]),
   ...section("Additional price-action setups", "priceaction", "C3", [
-    ["ABCD Pattern", `${HP}abcd-pattern`, "both", true, null, "AB=CD"],
-    ["Wolfe Wave", `${PA}wolfe-wave`, "both", true],
-    ["Ross Hook", `${PA}ross-hook`, "both", true],
-    ["Darvas Box", `${PA}darvas-box`, "both", true],
-    ["Opening Range Breakout (ORB)", `${PA}opening-range-breakout`, "both", true],
-    ["Initial Balance Breakout", `${PA}initial-balance-breakout`, "both", true],
-    ["NR4 (Narrow Range 4)", `${PA}narrow-range`, "both", false],
-    ["NR7 (Narrow Range 7)", `${PA}narrow-range`, "both", false],
-    ["Inside Day", `${PA}inside-inside`, "both", false],
-    ["Outside Day", `${PA}outside-inside`, "both", false],
-    ["Inside-Inside Pattern", `${PA}inside-inside`, "both", true],
-    ["Outside-Inside Pattern", `${PA}outside-inside`, "both", true],
-    ["Volatility Contraction Pattern (VCP)", `${PA}volatility-contraction-pattern`, "bull", true],
-    ["Bull Trap", `${PA}bull-and-bear-trap`, "bear", true],
-    ["Bear Trap", `${PA}bull-and-bear-trap`, "bull", true],
-    ["Failed Breakout", `${PA}bull-and-bear-trap`, "bear", true, null, "Bull Trap"],
-    ["Failed Breakdown", `${PA}bull-and-bear-trap`, "bull", true, null, "Bear Trap"],
-    ["Breakout and Retest", `${PA}breakout-and-retest`, "bull", true],
-    ["Breakdown and Retest", `${PA}breakout-and-retest`, "bear", true],
-    ["Support Resistance Flip", `${PA}support-resistance-flip`, "both", true],
-    ["Trendline Breakout", `${PA}trendline-break`, "bull", true],
-    ["Trendline Breakdown", `${PA}trendline-break`, "bear", true],
-    ["Higher High and Higher Low", `${SM}market-structure`, "bull", false],
-    ["Lower High and Lower Low", `${SM}market-structure`, "bear", false],
+    ["ABCD Pattern", `${HP}abcd-pattern`, "both", true, "pattern:abcd", "AB=CD"],
+    ["Wolfe Wave", `${PA}wolfe-wave`, "both", true, "pa:wolfe"],
+    ["Ross Hook", `${PA}ross-hook`, "both", true, "pa:ross_hook"],
+    ["Darvas Box", `${PA}darvas-box`, "both", true, "pa:darvas"],
+    ["Opening Range Breakout (ORB)", `${PA}opening-range-breakout`, "both", true, "pa:orb"],
+    ["Initial Balance Breakout", `${PA}initial-balance-breakout`, "both", true, "pa:ib"],
+    ["NR4 (Narrow Range 4)", `${PA}narrow-range`, "both", false, "pa:nr4"],
+    ["NR7 (Narrow Range 7)", `${PA}narrow-range`, "both", false, "pa:nr7"],
+    ["Inside Day", `${PA}inside-inside`, "both", false, "pa:inside_bar"],
+    ["Outside Day", `${PA}outside-inside`, "both", false, "pa:outside_bar"],
+    ["Inside-Inside Pattern", `${PA}inside-inside`, "both", true, "pa:inside_inside"],
+    ["Outside-Inside Pattern", `${PA}outside-inside`, "both", true, "pa:outside_inside"],
+    ["Volatility Contraction Pattern (VCP)", `${PA}volatility-contraction-pattern`, "bull", true, "pa:vcp"],
+    ["Bull Trap", `${PA}bull-and-bear-trap`, "bear", true, "pa:bull_trap"],
+    ["Bear Trap", `${PA}bull-and-bear-trap`, "bull", true, "pa:bear_trap"],
+    ["Failed Breakout", `${PA}bull-and-bear-trap`, "bear", true, "pa:bull_trap", "Bull Trap"],
+    ["Failed Breakdown", `${PA}bull-and-bear-trap`, "bull", true, "pa:bear_trap", "Bear Trap"],
+    ["Breakout and Retest", `${PA}breakout-and-retest`, "bull", true, "pa:break_retest"],
+    ["Breakdown and Retest", `${PA}breakout-and-retest`, "bear", true, "pa:break_retest"],
+    ["Support Resistance Flip", `${PA}support-resistance-flip`, "both", true, "pa:sr_flip"],
+    ["Trendline Breakout", `${PA}trendline-break`, "bull", true, "pa:trendline_break"],
+    ["Trendline Breakdown", `${PA}trendline-break`, "bear", true, "pa:trendline_break"],
+    ["Higher High and Higher Low", `${SM}market-structure`, "bull", false, "pa:hhhl"],
+    ["Lower High and Lower Low", `${SM}market-structure`, "bear", false, "pa:hhhl"],
     ["Liquidity Sweep and Reclaim", `${SM}liquidity-sweep`, "both", true, "smc:liquidity"],
-    ["Compression Breakout", `${PA}compression-breakout`, "both", true],
-    ["First Pullback", `${PA}first-pullback`, "both", true],
-    ["Second Entry Pattern", `${PA}second-entry`, "both", true],
-    ["Three Pushes Up", `${PA}three-pushes`, "bear", true],
-    ["Three Pushes Down", `${PA}three-pushes`, "bull", true],
+    ["Compression Breakout", `${PA}compression-breakout`, "both", true, "pa:compression"],
+    ["First Pullback", `${PA}first-pullback`, "both", true, "pa:first_pullback"],
+    ["Second Entry Pattern", `${PA}second-entry`, "both", true, "pa:second_entry"],
+    ["Three Pushes Up", `${PA}three-pushes`, "bear", true, "pa:three_pushes"],
+    ["Three Pushes Down", `${PA}three-pushes`, "bull", true, "pa:three_pushes"],
   ]),
 ];
 
@@ -378,12 +378,18 @@ export function learnForIct(key: string): string | null {
 }
 
 /** A signal's /learn page: its pattern's for a pattern signal, its setup's for an SMC one. */
-export function learnForSignal(sig: { source?: string; ict_key?: string; pattern_key?: string; setup?: string; action?: string; direction?: string; pattern?: string }): string | null {
+export function learnForSignal(sig: { source?: string; ict_key?: string; pa_key?: string; pattern_key?: string; setup?: string; action?: string; direction?: string; pattern?: string }): string | null {
   const bull = sig.action === "BUY" || sig.direction === "LONG";
   if (sig.ict_key) return learnForIct(sig.ict_key);
+  if (sig.pa_key) return learnForPriceAction(sig.pa_key);
   if (sig.source === "SMC") return sig.setup === "FVG" ? `${SM}fair-value-gap` : `${SM}order-block`;
   if (sig.pattern_key) return learnForPattern(sig.pattern_key, bull ? "bull" : "bear", sig.pattern || "");
   return null;
+}
+
+/** The /learn page of a price action or gap detector (priceAction.ts PA_KEYS): its catalogue entry's. */
+export function learnForPriceAction(key: string): string | null {
+  return CATALOGUE.find((e) => e.detector === `pa:${key}`)?.learn ?? null;
 }
 
 /** Every /learn path this file links to (the registry test checks each exists). */

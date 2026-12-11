@@ -19,10 +19,11 @@
  */
 import { atr as atrSeries, timeframeSeconds, type Bar } from "./core";
 import {
-  causalSwings, detectFairValueGaps, detectLiquiditySweeps, detectOrderBlocks, detectStructureBreaks, roundPx, simulateSignals,
+  causalSwings, detectFairValueGaps, detectLiquiditySweeps, detectOrderBlocks, detectStructureBreaks, roundPx,
   type FairValueGap, type OrderBlock, type StructureBreak, type SwingEvent,
 } from "./smc";
-import { rateEntry, type WinRate } from "./winRates";
+import { buildStudyPayload, studyWinRates, type Side as StudySide, type StudyConfig, type StudyEvent, type StudyTrade } from "./studyEvents";
+import type { WinRate } from "./winRates";
 
 export const ICT_KEYS = [
   "mss", "displacement", "cisd", "inducement",
@@ -43,39 +44,9 @@ export const ICT_LABELS: Record<IctKey, string> = {
   ote: "Optimal trade entry", judas: "Judas swing", turtle: "Turtle soup", silver_bullet: "Silver Bullet", po3: "Power of Three", mmm: "Market maker model",
 };
 
-export type Side = "bull" | "bear";
-
-export interface IctEvent {
-  key: IctKey;
-  side: Side;
-  /** The bar at whose close it is known. */
-  index: number;
-  /** Where it is drawn from (a bar index at or before `index`). */
-  from: number;
-  /** A zone (top above bottom) or a level (top equals bottom). */
-  shape: "zone" | "level";
-  top: number;
-  bottom: number;
-  label: string;
-  note: string;
-  /** Fixed width in bars (a candle's box); else drawn to `end_index`, or the chart's edge. */
-  bars?: number;
-  /** 0–100 for the heuristic models. */
-  quality?: number;
-  /** Status: the bar it was filled, taken or traded through (read from later bars). */
-  end_index: number | null;
-}
-
-export interface IctTrade {
-  key: IctKey;
-  side: Side;
-  /** The bar whose close signals it (at or after its zone's `index`). */
-  signal_index: number;
-  entry: number;
-  stop: number;
-  target: number;
-  reason: string;
-}
+export type Side = StudySide;
+export type IctEvent = StudyEvent<IctKey>;
+export type IctTrade = StudyTrade<IctKey>;
 
 interface Ctx {
   bars: Bar[];
@@ -785,94 +756,23 @@ export function detectIct(bars: Bar[], timeframe: string): Out {
 // ---------------------------------------------------------------- Payload
 
 export const ICT_DISPLAY_BARS = 150;
-/** Older zones and lines still in play shown per key and side (nearest the price). */
-const LIVE_PER_SIDE = 3;
-/** Recent detections shown per key. */
-const RECENT_PER_KEY = 8;
-const MAX_HOLD = 100;
-const STATUS: Record<string, string> = { TP1: "TARGET_HIT", STOP: "STOPPED", TIMEOUT: "EXPIRED" };
-/** ICT trades listed in Live signals: the latest few, from the last 50 bars. */
-const SIGNAL_BARS = 50;
-const MAX_SIGNALS = 6;
+
+const ICT_STUDY: StudyConfig<IctKey> = {
+  keys: ICT_KEYS, trades: ICT_TRADES, labels: ICT_LABELS, prefix: "ICT",
+  signal: (tr) => ({ setup: tr.key.toUpperCase(), ict_key: tr.key, source: "SMC" }),
+};
 
 /** Each trading key's win rate (target before stop) from replaying all its trades on `bars`. */
 export function ictWinRates(bars: Bar[], trades: IctTrade[], basis: string): Record<string, WinRate> {
-  const tally = new Map<IctKey, [number, number]>();
-  const sims = simulateSignals(bars, trades.map((tr) => ({ signal_index: tr.signal_index, direction: tr.side === "bull" ? "LONG" : "SHORT", entry: tr.entry, stop: tr.stop, tp1: tr.target })), MAX_HOLD, 0, false);
-  sims.forEach((s, i) => {
-    const key = trades[i].key;
-    const t = tally.get(key) || [0, 0];
-    if (s.outcome === "TP1") t[0] += 1;
-    else if (s.outcome === "STOP") t[1] += 1;
-    tally.set(key, t);
-  });
-  const out: Record<string, WinRate> = {};
-  for (const key of ICT_KEYS) {
-    if (!ICT_TRADES.has(key)) continue;
-    const [w, l] = tally.get(key) || [0, 0];
-    out[`ICT:${key}`] = { ...rateEntry(`ICT:${key}`, w, l, basis), label: `${ICT_LABELS[key]}, ${basis}` };
-  }
-  return out;
+  return studyWinRates(bars, trades, basis, ICT_STUDY);
 }
 
 /**
- * The SMC drawer's ICT section and the ICT signals for Live signals, from closed bars only:
- * - events: what to draw (recent detections, plus older zones and lines still in play);
- * - counts: detections of each key on the chart's window;
- * - signals: the latest trades, in the SMC signals' shape (source "SMC", `ict_key`);
- * - win_rates: by `ICT:<key>`, backtested on `bars`.
+ * The SMC drawer's ICT section and the ICT signals for Live signals, from closed bars only
+ * (studyEvents.ts buildStudyPayload): signals in the SMC signals' shape (source "SMC", `ict_key`),
+ * win rates by `ICT:<key>`.
  */
 export function buildIctPayload(bars: Bar[], timeframe: string, canonicalId: string, opts: { lastBarClosed?: boolean; displayBars?: number } = {}): Record<string, any> {
   const closed = opts.lastBarClosed === false ? bars.slice(0, -1) : bars;
-  const displayBars = opts.displayBars ?? ICT_DISPLAY_BARS;
-  const basis = `backtest of the last ${closed.length} ${timeframe} bars`;
-  const { events, trades } = detectIct(closed, timeframe);
-  const n = closed.length;
-  const last = n - 1;
-  const windowStart = Math.max(0, n - displayBars);
-  const price = n ? closed[last].close : 0;
-  const t = (i: number) => closed[Math.min(Math.max(i, 0), last)].time;
-  const step = timeframeSeconds(timeframe) || (n > 1 ? closed[last].time - closed[last - 1].time : 60);
-
-  const shown: IctEvent[] = [];
-  const counts: Record<string, number> = {};
-  for (const key of ICT_KEYS) {
-    const mine = events.filter((e) => e.key === key);
-    counts[key] = mine.filter((e) => e.index >= windowStart).length;
-    const recent = mine.filter((e) => e.index >= windowStart).slice(-RECENT_PER_KEY);
-    const older = mine.filter((e) => e.index < windowStart && e.end_index === null && e.bars === undefined);
-    const live: IctEvent[] = [];
-    for (const side of ["bull", "bear"] as Side[]) {
-      live.push(...older.filter((e) => e.side === side).sort((a, b) => Math.abs((a.top + a.bottom) / 2 - price) - Math.abs((b.top + b.bottom) / 2 - price)).slice(0, LIVE_PER_SIDE));
-    }
-    shown.push(...live, ...recent);
-  }
-  const draw = shown.map((e) => ({
-    key: e.key, side: e.side, shape: e.shape, top: roundPx(e.top), bottom: roundPx(e.bottom), label: e.label, note: e.note,
-    from_time: t(e.from), to_time: e.bars !== undefined ? t(e.from) + Math.max(1, e.bars) * step : e.end_index !== null ? t(e.end_index) : null,
-    time: t(e.index), live: e.end_index === null, quality: e.quality ?? null,
-  }));
-
-  const winRates = ictWinRates(closed, trades, basis);
-  const sims = simulateSignals(closed, trades.map((tr) => ({ signal_index: tr.signal_index, direction: tr.side === "bull" ? "LONG" : "SHORT", entry: tr.entry, stop: tr.stop, tp1: tr.target })), MAX_HOLD, 0, false);
-  const signals: Record<string, any>[] = [];
-  for (let k = trades.length - 1; k >= 0 && signals.length < MAX_SIGNALS; k--) {
-    const tr = trades[k];
-    if (tr.signal_index < last - SIGNAL_BARS) break;
-    const sim = sims[k];
-    const barsAgo = last - tr.signal_index;
-    const long = tr.side === "bull";
-    const risk = Math.abs(tr.entry - tr.stop);
-    const rr = risk > 0 ? Math.abs(tr.target - tr.entry) / risk : 0;
-    const status = STATUS[String(sim?.outcome)] || (barsAgo <= 15 ? "ACTIVE" : "DETECTED");
-    signals.push({
-      id: `ict_${tr.key}_${t(tr.signal_index)}_${long ? "LONG" : "SHORT"}`, symbol: canonicalId, action: long ? "BUY" : "SELL", direction: long ? "LONG" : "SHORT",
-      setup: tr.key.toUpperCase(), setup_label: ICT_LABELS[tr.key], ict_key: tr.key, source: "SMC",
-      entry_price: roundPx(tr.entry), signal_price: roundPx(tr.entry), price: roundPx(tr.entry), stop_loss: roundPx(tr.stop), tp1: roundPx(tr.target), tp2: null,
-      risk_reward: `1:${rr.toFixed(1)}`, reward_risk: Math.round(rr * 100) / 100, primary_reason: tr.reason, reasoning: [tr.reason],
-      time: String(t(tr.signal_index)), signal_time: t(tr.signal_index), bars_ago: barsAgo, status, timeframe,
-      win_rate: winRates[`ICT:${tr.key}`] ?? null,
-    });
-  }
-  return { events: draw, counts, signals, win_rates: winRates, basis, bars: n };
+  return buildStudyPayload(closed, timeframe, canonicalId, detectIct(closed, timeframe), opts.displayBars ?? ICT_DISPLAY_BARS, ICT_STUDY);
 }

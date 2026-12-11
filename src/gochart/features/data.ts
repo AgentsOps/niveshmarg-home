@@ -62,6 +62,12 @@ export class MarketData {
         return this.cached(`pat|${canonicalId}|${timeframe}`, `/api/gochart/patterns/${enc(canonicalId)}?tf=${enc(timeframe)}`, force);
     }
 
+    /** /api/gochart/priceaction/: price action setups and gaps, their signals and win rates. */
+    priceAction(force = false): Promise<any> {
+        const { canonicalId, timeframe } = this.hub;
+        return this.cached(`pa|${canonicalId}|${timeframe}`, `/api/gochart/priceaction/${enc(canonicalId)}?tf=${enc(timeframe)}`, force);
+    }
+
     /** /api/gochart/levels/: prior month, week, day and session highs and lows (any interval). */
     levels(force = false): Promise<any> {
         const { canonicalId } = this.hub;

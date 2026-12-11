@@ -1,0 +1,23 @@
+/**
+ * GET /api/gochart/priceaction/<canonical id>?tf=15m
+ * Price action setups and gaps for the chart (src/lib/quant/priceAction.ts, Phase C3): what the
+ * Price action & gaps drawer draws, the counts in its window, the latest trades as signals and
+ * each setup's backtested win rate.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
+import { errorResponse } from "@/server/market/routeErrors";
+import { priceActionPayload } from "@/server/market/studies";
+
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/priceaction/[id]">) {
+  const { id } = await ctx.params;
+  const inst = findInstrument(id);
+  if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
+  const tf = (request.nextUrl.searchParams.get("tf") || "15m").toLowerCase();
+  if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
+  try {
+    return NextResponse.json(await priceActionPayload(inst, tf), { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    return errorResponse(err, "Price action");
+  }
+}

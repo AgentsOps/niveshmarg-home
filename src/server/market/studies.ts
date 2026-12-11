@@ -11,6 +11,7 @@ import type { Instrument } from "@/lib/gochart/instruments";
 import { timeframeSeconds, type Bar } from "@/lib/quant/core";
 import { buildPatternOverlayPayload, PATTERN_KEYS, type IntrabarLookup, type PatternOptions } from "@/lib/quant/chartPatterns";
 import { buildMorePatternsPayload, MORE_PATTERN_KEYS, mergePatternPayloads } from "@/lib/quant/morePatterns";
+import { buildPriceActionPayload } from "@/lib/quant/priceAction";
 import { CRYPTO_SESSIONS, levelRows, priorPeriodLevels } from "@/lib/quant/levels";
 import { buildIctPayload } from "@/lib/quant/ict";
 import { buildSmcOverlayPayload, DEFAULT_SETUP_PARAMS, type SetupParams } from "@/lib/quant/smc";
@@ -107,6 +108,21 @@ export async function smcPayload(inst: Instrument, tf: string, now = Date.now())
   });
   const { rates, basis } = await winRates(inst, tf, nowSec);
   return annotateWinRates(structuredClone(payload), { ...rates, ...(payload.ict?.win_rates || {}) }, basis);
+}
+
+/**
+ * Price action setups and gaps (Phase C3): the drawer's events and counts over the last
+ * SMC_SIGNAL_BARS bars, the latest trades as signals, win rates backtested on WIN_RATE_BARS.
+ */
+export async function priceActionPayload(inst: Instrument, tf: string, now = Date.now()): Promise<Record<string, any>> {
+  const nowSec = Math.floor(now / 1000);
+  const all = await getHistory(inst, tf, WIN_RATE_BARS, null);
+  const base = { canonical_id: inst.id, timeframe: tf };
+  if (all.length < 30) return { ...base, events: [], counts: {}, signals: [], win_rates: {}, bars: all.length, message: `Not enough ${tf} candles for ${inst.id} to detect price action.` };
+  const closed = lastBarClosed(all, tf, nowSec);
+  return memo(`pa|${inst.id}|${tf}|${digest(all)}|${closed}`, async () => ({
+    ...base, ...buildPriceActionPayload(all, tf, inst.id, { lastBarClosed: closed, displayBars: SMC_SIGNAL_BARS }),
+  }));
 }
 
 /** 1m bars for the bars that touched both a stop and a target, fetched only for those. */

@@ -23,6 +23,9 @@ export interface Ctx {
   low: number[];
   close: number[];
   atr: number[];
+  /** Bar open times (s) and volumes: the same on both orientations */
+  time: number[];
+  volume: number[];
   n: number;
   L: number;
   mirrored: boolean;
@@ -35,6 +38,8 @@ export interface Fire {
   target: number;
   breakout?: Seg | null;
   anchors?: [number, number][];
+  /** A box to draw: (one edge, the other, from bar) */
+  zone?: [number, number, number];
 }
 
 export interface Pending {
@@ -74,6 +79,8 @@ export interface Hit {
   anchors: [number, number][];
   lines: Seg[];
   breakout_line: Seg | null;
+  /** (top, bottom, from bar), in real prices */
+  zone?: [number, number, number];
 }
 
 const HISTORY = 16; // zigzag pivots kept
@@ -158,14 +165,16 @@ export function runDetectors(bars: Bar[], detectors: Detector[], swingLength = 5
   const close = bars.map((b) => b.close);
   const open = bars.map((b) => b.open);
   const atr = atrSeries(high, low, close, 14);
+  const time = bars.map((b) => b.time);
+  const volume = bars.map((b) => b.volume);
   const best = new Map<string, Hit>();
 
   for (const [side, sign] of [["bear", 1], ["bull", -1]] as const) {
     const active = detectors.filter((d) => !d.sides || d.sides.includes(side));
     if (!active.length) continue;
     const ctx: Ctx = sign > 0
-      ? { open, high, low, close, atr, n, L, mirrored: false }
-      : { open: open.map((v) => -v), high: low.map((v) => -v), low: high.map((v) => -v), close: close.map((v) => -v), atr, n, L, mirrored: true };
+      ? { open, high, low, close, atr, time, volume, n, L, mirrored: false }
+      : { open: open.map((v) => -v), high: low.map((v) => -v), low: high.map((v) => -v), close: close.map((v) => -v), atr, time, volume, n, L, mirrored: true };
     const byBar = new Map<number, Pivot[]>();
     for (const [confirmed, kind, idx, price] of causalSwings(ctx.high, ctx.low, L)) {
       if (!byBar.has(confirmed)) byBar.set(confirmed, []);
@@ -208,6 +217,7 @@ export function runDetectors(bars: Bar[], detectors: Detector[], swingLength = 5
           anchors: (r.anchors ?? p.anchors).map(([i, v]) => [i, sign * v] as [number, number]),
           lines: p.lines.map(([a, pa, b, pb]) => [a, sign * pa, b, sign * pb] as Seg),
           breakout_line: r.breakout ? [r.breakout[0], sign * r.breakout[1], r.breakout[2], sign * r.breakout[3]] : null,
+          ...(r.zone ? { zone: [Math.max(sign * r.zone[0], sign * r.zone[1]), Math.min(sign * r.zone[0], sign * r.zone[1]), r.zone[2]] as [number, number, number] } : {}),
         };
         const key = `${hit.pattern}|${side}|${t}`;
         const seen = best.get(key);

@@ -82,6 +82,45 @@ export const MORE_PATTERN_PARTS = [
     { key: 'three_drives', label: 'Three drives', group: 'Harmonics', on: true },
 ] as const;
 
+/**
+ * The price action setups and gaps of their drawer (src/lib/quant/priceAction.ts, Phase C3), by
+ * group. `on`: drawn until switched off. The context marks that come every few bars (NR4 / NR7,
+ * inside and outside bars, swing labels) and the commoner trend setups start off.
+ */
+export const PA_GROUPS = ['Gaps', 'Breakouts', 'Traps and retests', 'Trend setups', 'Bars and structure'] as const;
+export const PA_PARTS = [
+    { key: 'gap', label: 'Gaps up / down', color: '#64748b', group: 'Gaps', on: true },
+    { key: 'common_gap', label: 'Common gaps', color: '#94a3b8', group: 'Gaps', on: false },
+    { key: 'breakaway_gap', label: 'Breakaway gaps', color: '#22c55e', group: 'Gaps', on: true },
+    { key: 'runaway_gap', label: 'Runaway (measuring) gaps', color: '#0ea5e9', group: 'Gaps', on: true },
+    { key: 'exhaustion_gap', label: 'Exhaustion gaps', color: '#ef4444', group: 'Gaps', on: true },
+    { key: 'gap_fill', label: 'Gap fills', color: '#a1a1aa', group: 'Gaps', on: false },
+    { key: 'gap_and_go', label: 'Gap and go', color: '#16a34a', group: 'Gaps', on: true },
+    { key: 'gap_fade', label: 'Gap fade', color: '#dc2626', group: 'Gaps', on: true },
+    { key: 'orb', label: 'Opening range breakout', color: '#3b82f6', group: 'Breakouts', on: true },
+    { key: 'ib', label: 'Initial balance breakout', color: '#6366f1', group: 'Breakouts', on: false },
+    { key: 'darvas', label: 'Darvas box', color: '#f59e0b', group: 'Breakouts', on: true },
+    { key: 'compression', label: 'Compression breakout', color: '#14b8a6', group: 'Breakouts', on: true },
+    { key: 'inside_inside', label: 'Inside-inside breakout', color: '#8b5cf6', group: 'Breakouts', on: false },
+    { key: 'outside_inside', label: 'Outside-inside breakout', color: '#a855f7', group: 'Breakouts', on: false },
+    { key: 'vcp', label: 'Volatility contraction (VCP)', color: '#10b981', group: 'Breakouts', on: true },
+    { key: 'bull_trap', label: 'Bull traps (failed breakouts)', color: '#e11d48', group: 'Traps and retests', on: true },
+    { key: 'bear_trap', label: 'Bear traps (failed breakdowns)', color: '#059669', group: 'Traps and retests', on: true },
+    { key: 'break_retest', label: 'Break and retest', color: '#0891b2', group: 'Traps and retests', on: false },
+    { key: 'sr_flip', label: 'Support / resistance flip', color: '#d97706', group: 'Traps and retests', on: true },
+    { key: 'trendline_break', label: 'Trendline breaks', color: '#7c3aed', group: 'Traps and retests', on: false },
+    { key: 'ross_hook', label: 'Ross hook', color: '#2563eb', group: 'Trend setups', on: false },
+    { key: 'first_pullback', label: 'First pullback', color: '#0284c7', group: 'Trend setups', on: false },
+    { key: 'second_entry', label: 'Second entry (H2 / L2)', color: '#4f46e5', group: 'Trend setups', on: false },
+    { key: 'three_pushes', label: 'Three pushes', color: '#db2777', group: 'Trend setups', on: true },
+    { key: 'wolfe', label: 'Wolfe wave', color: '#9333ea', group: 'Trend setups', on: true },
+    { key: 'nr4', label: 'NR4', color: '#94a3b8', group: 'Bars and structure', on: false },
+    { key: 'nr7', label: 'NR7', color: '#64748b', group: 'Bars and structure', on: false },
+    { key: 'inside_bar', label: 'Inside bars / days', color: '#a3a3a3', group: 'Bars and structure', on: false },
+    { key: 'outside_bar', label: 'Outside bars / days', color: '#737373', group: 'Bars and structure', on: false },
+    { key: 'hhhl', label: 'HH / HL and LH / LL labels', color: '#0f766e', group: 'Bars and structure', on: false },
+] as const;
+
 export const LEVEL_PARTS = [
     { key: 'month', label: 'Prior month high / low', color: '#a855f7' },
     { key: 'week', label: 'Prior week high / low', color: '#3b82f6' },

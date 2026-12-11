@@ -1,5 +1,5 @@
 /**
- * Live signals: the chart's pattern and SMC signals at its interval (from the same APIs the
+ * Live signals: the chart's pattern, SMC and price action signals at its interval (from the same APIs the
  * studies use), with each setup type's win rate backtested on the chart's history, and the levels
  * drawn on the chart on click (for the skipped patterns too), a link to each setup's /learn page,
  * a "trend agrees" badge from the trend strip (how many of 5m–1D trend the signal's way), "Size it"
@@ -25,10 +25,10 @@ const TONE_TAG: Record<string, string> = { green: 'is-up', red: 'is-down', orang
 const STATUS_TAG: Record<string, string> = { ACTIVE: 'is-accent', DETECTED: 'is-accent', TARGET_HIT: 'is-up', STOPPED: 'is-down', EXPIRED: '' };
 
 /** Pattern + SMC signals, newest first, one per id. */
-export function mergeSignals(patterns: any, smc: any): any[] {
+export function mergeSignals(patterns: any, smc: any, priceAction: any = null): any[] {
     const seen = new Set<string>();
     const out: any[] = [];
-    for (const list of [patterns?.signals, smc?.signals]) {
+    for (const list of [patterns?.signals, smc?.signals, priceAction?.signals]) {
         for (const sig of Array.isArray(list) ? list : []) {
             const id = String(sig?.id ?? '');
             if (!id || seen.has(id)) continue;
@@ -42,6 +42,7 @@ export function mergeSignals(patterns: any, smc: any): any[] {
 
 export function signalName(sig: any): string {
     if (sig.source === 'SMC') return `SMC · ${sig.setup_label || sig.setup || 'setup'}`;
+    if (sig.source === 'PRICE_ACTION') return `Price action · ${sig.setup_label || sig.setup || 'setup'}`;
     return String(sig.pattern || sig.strategy || sig.source || 'Signal');
 }
 
@@ -156,14 +157,14 @@ export class SignalsPanel implements Panel {
     async load(force = false, quiet = false): Promise<void> {
         const seq = ++this.seq;
         if (!quiet) this.status.textContent = 'Loading…';
-        const [pat, smc] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force)]);
+        const [pat, smc, pa] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force), this.data.priceAction(force)]);
         if (seq !== this.seq) return;
         const patterns = pat.status === 'fulfilled' ? pat.value : null;
         const smcData = smc.status === 'fulfilled' ? smc.value : null;
-        this.signals = mergeSignals(patterns, smcData);
+        this.signals = mergeSignals(patterns, smcData, pa.status === 'fulfilled' ? pa.value : null);
         this.skipped = Array.isArray(patterns?.skipped) ? patterns.skipped : [];
         this.hub.shared.signals = this.signals;
-        const failed = [pat.status === 'rejected' ? 'patterns' : '', smc.status === 'rejected' ? 'SMC' : ''].filter(Boolean);
+        const failed = [pat.status === 'rejected' ? 'patterns' : '', smc.status === 'rejected' ? 'SMC' : '', pa.status === 'rejected' ? 'price action' : ''].filter(Boolean);
         this.status.textContent = failed.length ? `Could not load ${failed.join(' and ')}` : `${this.hub.timeframe} · updated ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
         this.onDot(this.signals.some((s) => s.status === 'ACTIVE' && (num(s.bars_ago) ?? 99) <= 3) ? 'accent' : null);
         this.head?.setSub(String(this.signals.length || ''));
@@ -189,7 +190,7 @@ export class SignalsPanel implements Panel {
         const shown = this.signals.filter((s) => this.filter === 'all' || ACTIVE.has(String(s.status)));
         const skipped = this.filter === 'all' ? this.skipped : [];
         if (!shown.length && !skipped.length) {
-            fill(this.list, h('div', { class: 'gcx-empty' }, this.filter === 'active' ? 'No active signals on this chart.' : `No pattern or SMC signals on ${this.hub.timeframe} right now.`));
+            fill(this.list, h('div', { class: 'gcx-empty' }, this.filter === 'active' ? 'No active signals on this chart.' : `No pattern, SMC or price action signals on ${this.hub.timeframe} right now.`));
             return;
         }
         fill(this.list,

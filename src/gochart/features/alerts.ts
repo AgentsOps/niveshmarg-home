@@ -6,7 +6,7 @@
  *   the alert was set, down through it for one below). The level can be typed, the last price,
  *   a key level or an SMC zone edge of the chart, or a signal's target and stop (Live signals'
  *   "Alert"). Once, or every time (at most once a minute).
- * - Signal: a new pattern or SMC signal on an instrument and interval.
+ * - Signal: a new pattern, SMC or price action signal on an instrument and interval.
  * - Pattern: a chart pattern detected on an instrument and interval (with or without a trade).
  *
  * Prices come from Binance's stream for crypto (the tab's one connection) and from this app's
@@ -53,7 +53,7 @@ export interface PriceAlert extends Base {
 export interface SignalAlert extends Base {
     kind: 'signal';
     tf: string;
-    family: 'all' | 'patterns' | 'smc';
+    family: 'all' | 'patterns' | 'smc' | 'priceaction';
     /** Signals at or before this time (epoch s) are not new. */
     since: number;
 }
@@ -87,7 +87,8 @@ export function newSignals(alert: SignalAlert, signals: any[]): any[] {
         const t = Number(s.signal_time ?? s.time);
         if (!(t > alert.since)) return false;
         if (alert.family === 'smc') return s.source === 'SMC';
-        if (alert.family === 'patterns') return s.source !== 'SMC';
+        if (alert.family === 'priceaction') return s.source === 'PRICE_ACTION';
+        if (alert.family === 'patterns') return s.source !== 'SMC' && s.source !== 'PRICE_ACTION';
         return true;
     });
 }
@@ -100,7 +101,7 @@ export function newPatterns(alert: PatternAlert, patterns: any[]): any[] {
 /** "BTC crosses above 46,500.00" and the like. */
 export function describe(alert: Alert, decimals = 2): string {
     if (alert.kind === 'price') return `${short(alert.symbol)} crosses ${alert.op} ${fmt.price(alert.price, decimals)}${alert.note ? ` · ${alert.note}` : ''}`;
-    if (alert.kind === 'signal') return `New ${alert.family === 'smc' ? 'SMC ' : alert.family === 'patterns' ? 'pattern ' : ''}signal on ${short(alert.symbol)} ${alert.tf}`;
+    if (alert.kind === 'signal') return `New ${alert.family === 'smc' ? 'SMC ' : alert.family === 'patterns' ? 'pattern ' : alert.family === 'priceaction' ? 'price action ' : ''}signal on ${short(alert.symbol)} ${alert.tf}`;
     const kind = PATTERN_KINDS.find((k) => k.key === alert.pattern)?.label;
     return `${kind || 'Any chart pattern'} on ${short(alert.symbol)} ${alert.tf}`;
 }
@@ -283,14 +284,16 @@ export class AlertEngine {
         let dirty = false;
         for (const [key, list] of groups) {
             const [symbol, tf] = key.split('|');
-            const needSmc = list.some((a) => a.kind === 'signal' && a.family !== 'patterns');
-            const [pat, smc] = await Promise.allSettled([
+            const needSmc = list.some((a) => a.kind === 'signal' && (a.family === 'all' || a.family === 'smc'));
+            const needPa = list.some((a) => a.kind === 'signal' && (a.family === 'all' || a.family === 'priceaction'));
+            const [pat, smc, pa] = await Promise.allSettled([
                 getJson(`/api/gochart/patterns/${enc(symbol)}?tf=${enc(tf)}`),
                 needSmc ? getJson(`/api/gochart/smc/${enc(symbol)}?tf=${enc(tf)}`) : Promise.resolve(null),
+                needPa ? getJson(`/api/gochart/priceaction/${enc(symbol)}?tf=${enc(tf)}`) : Promise.resolve(null),
             ]);
             const p = pat.status === 'fulfilled' ? pat.value : null;
             const s = smc.status === 'fulfilled' ? smc.value : null;
-            const signals = mergeSignals(p, s);
+            const signals = mergeSignals(p, s, pa.status === 'fulfilled' ? pa.value : null);
             for (const a of list) {
                 const found = a.kind === 'signal' ? newSignals(a, signals) : newPatterns(a, Array.isArray(p?.patterns) ? p.patterns : []);
                 if (!found.length) continue;
@@ -529,7 +532,7 @@ export class AlertsPanel implements Panel {
         const tf = this.tfSelect();
         const which = this.kind === 'signal'
             ? h('select', { class: 'gcx-select', 'aria-label': 'Signals' },
-                h('option', { value: 'all' }, 'Any signal'), h('option', { value: 'patterns' }, 'Chart pattern signals'), h('option', { value: 'smc' }, 'SMC signals')) as HTMLSelectElement
+                h('option', { value: 'all' }, 'Any signal'), h('option', { value: 'patterns' }, 'Chart pattern signals'), h('option', { value: 'smc' }, 'SMC signals'), h('option', { value: 'priceaction' }, 'Price action signals')) as HTMLSelectElement
             : h('select', { class: 'gcx-select', 'aria-label': 'Pattern' },
                 h('option', { value: 'all' }, 'Any chart pattern'), PATTERN_KINDS.map((k) => h('option', { value: k.key }, k.label))) as HTMLSelectElement;
         fill(this.form, seg,

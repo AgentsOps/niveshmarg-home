@@ -15,15 +15,15 @@ import { OverlayLayer } from '../overlay';
 import { fill, fmt, h, num } from '../ui/dom';
 import type { Panel, PanelHead } from '../ui/shell';
 import type { MarketData } from './data';
-import { learnForIct, learnForPatternFamily, learnForSmcPart } from '@/lib/quant/registry';
+import { learnForIct, learnForPatternFamily, learnForPriceAction, learnForSmcPart } from '@/lib/quant/registry';
 import {
     EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MAX_SESSION_STEP, MIN_SESSION_DAYS, ownSession, sessionBoxes, sessionClock,
 } from './sessions';
 import {
-    PATTERN_KINDS, TONE_TAG, clampDays, drawIct, drawLevels, drawPatterns, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
+    PATTERN_KINDS, TONE_TAG, clampDays, drawIct, drawLevels, drawPatterns, drawPriceAction, drawSessions, drawSmc, opacityRow, rangeRow, toggleRow, widthRow,
     type StudyChoices, type StudyStore,
 } from './studies';
-import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_GROUPS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_GROUPS, MORE_PATTERN_PARTS, PA_GROUPS, PA_PARTS, SMC_PARTS } from './studyParts';
 
 const REFRESH_MS = 60_000;
 
@@ -348,6 +348,94 @@ export class PatternsDrawer extends StudyDrawer {
 }
 
 // ---------------------------------------------------------------- Key levels
+
+// ---------------------------------------------------------------- Price action & gaps
+
+/**
+ * Price action setups and gaps (Phase C3, /api/gochart/priceaction/): a switch per setup in five
+ * groups, each with its count on the chart and, for those that trade, its backtested win rate.
+ * Their trades are listed in Live signals.
+ */
+export class PriceActionDrawer extends StudyDrawer {
+    id = 'priceaction';
+    title = 'Price action & gaps';
+    icon = 'priceaction';
+    private subs = new Map<string, HTMLElement>();
+    private pa: any = null;
+
+    constructor(hub: ChartHub, data: MarketData, store: StudyStore, onActive: (on: boolean) => void = () => {}) {
+        super(hub, data, store, 'priceaction', onActive);
+    }
+
+    isOn(): boolean {
+        return this.choices.priceAction;
+    }
+
+    protected setOnValue(on: boolean): void {
+        this.choices.priceAction = on;
+    }
+
+    /** "3 in the last 150 bars · target first 41% of 32" for one setup. */
+    private sub(key: string): string {
+        if (!this.pa) return '';
+        const n = Number(this.pa.counts?.[key] ?? 0);
+        const window = Math.min(150, this.pa.bars || 150);
+        const parts = [n ? `${n} in the last ${window} bars` : `none in the last ${window} bars`];
+        const wr = this.pa.win_rates?.[`PA:${key}`];
+        if (wr && wr.decided) parts.push(`target first ${Math.round(wr.win_rate)}% of ${wr.decided}`);
+        return parts.join(' · ');
+    }
+
+    private renderSubs(): void {
+        for (const [key, el] of this.subs) el.textContent = this.sub(key);
+    }
+
+    protected render(): void {
+        if (!this.body) return;
+        const c = this.choices;
+        this.initialStatus();
+        fill(this.body,
+            toggleRow('Price action & gaps', c.priceAction, (on) => this.setOn(on), { strong: true, sub: this.status, learn: '/learn/price-action' }),
+            PA_GROUPS.map((group) => [
+                h('div', { class: 'gcx-muted', style: { fontSize: '11px', margin: '8px 0 2px 8px', textTransform: 'uppercase', letterSpacing: '.04em' } }, group),
+                h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
+                    PA_PARTS.filter((p) => p.group === group).map((p) => {
+                        const sub = h('span', null, this.sub(p.key));
+                        this.subs.set(p.key, sub);
+                        return toggleRow(p.label, c.paParts[p.key] === true, (on) => {
+                            c.paParts[p.key] = on;
+                            this.changed();
+                        }, { swatch: p.color, sub, learn: learnForPriceAction(p.key) });
+                    })),
+            ]),
+            note('Computed on this app’s server from the chart’s closed candles at its interval. Win rates: target (2R, or the setup’s own) before stop, backtested on the chart’s last 1500 bars before costs. Gaps need a market that gaps (gold and silver over the weekend and the daily break): Binance opens each candle at the last close, so crypto shows almost none. Opening range (first 30 minutes) and initial balance (first hour) use the UTC day and need intraday bars. Bull and bear traps are edge’s failed-breakout rule: a breakout that closes back inside within 1–3 bars on 1.2 times the average volume.'));
+        this.head?.setSub(this.hub.timeframe);
+    }
+
+    protected async draw(bars: Bars, force: boolean, stale: () => boolean): Promise<void> {
+        if (!this.choices.priceAction) {
+            if (!(await this.clearLayer(stale))) return;
+            this.status.textContent = 'Off';
+            return;
+        }
+        const [lastTime, step] = lastTimeAndStep(bars);
+        this.status.textContent = 'Loading…';
+        try {
+            const pa = await this.data.priceAction(force);
+            if (stale()) return;
+            this.layer.begin();
+            const n = drawPriceAction(this.layer, pa, this.choices.paParts, lastTime, step);
+            if (!(await this.layer.commit(stale))) return;
+            this.status.textContent = `${n} item${n === 1 ? '' : 's'} on the chart${pa?.message ? ` · ${pa.message}` : ''}`;
+            this.pa = pa;
+            this.renderSubs();
+        } catch (err: any) {
+            if (stale()) return;
+            this.layer.clear();
+            this.status.textContent = `Not loaded: ${err?.message || err}`;
+        }
+    }
+}
 
 export class LevelsDrawer extends StudyDrawer {
     id = 'levels';

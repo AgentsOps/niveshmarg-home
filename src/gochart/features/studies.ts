@@ -22,7 +22,7 @@ import { OverlayLayer, type Dash } from '../overlay';
 import { h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
-import { ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, SMC_PARTS } from './studyParts';
+import { ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS } from './studyParts';
 
 const STORE_KEY = 'gcx.studies';
 
@@ -49,6 +49,9 @@ export interface StudyChoices {
     ictParts: Record<string, boolean>;
     patterns: boolean;
     kinds: Record<string, boolean>;
+    /** The Price action & gaps drawer, and which of its setups are drawn (studyParts PA_PARTS) */
+    priceAction: boolean;
+    paParts: Record<string, boolean>;
     /** Opacity of the pattern lines, 0.1–1 (their names stay opaque) */
     patternOpacity: number;
     arrows: boolean;
@@ -100,6 +103,8 @@ export function defaultChoices(): StudyChoices {
         patterns: true,
         kinds: Object.fromEntries([...PATTERN_KINDS.map((k) => [k.key, true]), ...MORE_PATTERN_PARTS.map((p) => [p.key, p.on])]),
         patternOpacity: DEFAULT_PATTERN_OPACITY,
+        priceAction: true,
+        paParts: Object.fromEntries(PA_PARTS.map((p) => [p.key, p.on])),
         arrows: true,
         levels: true,
         levelParts: Object.fromEntries(LEVEL_PARTS.map((p) => [p.key, true])),
@@ -122,6 +127,8 @@ export function loadChoices(): StudyChoices {
                 patterns: typeof saved.patterns === 'boolean' ? saved.patterns : base.patterns,
                 kinds: { ...base.kinds, ...(saved.kinds || {}) },
                 patternOpacity: num(saved.patternOpacity) === null ? base.patternOpacity : clampOpacity(saved.patternOpacity),
+                priceAction: typeof saved.priceAction === 'boolean' ? saved.priceAction : base.priceAction,
+                paParts: { ...base.paParts, ...(saved.paParts || {}) },
                 arrows: typeof saved.arrows === 'boolean' ? saved.arrows : base.arrows,
                 levels: typeof saved.levels === 'boolean' ? saved.levels : base.levels,
                 levelParts: { ...base.levelParts, ...(saved.levelParts || {}) },
@@ -212,6 +219,31 @@ export function drawIct(layer: OverlayLayer, ict: any, parts: Record<string, boo
         if (e.shape === 'zone') {
             if (layer.box({ time: from, price: e.top }, { time: Math.max(to, from + stepSec), price: e.bottom }, fade(color, e.live ? 0.16 : 0.08), color, label)) drawn += 1;
         } else if (layer.level(e.top, from, Math.max(to, from + stepSec), { color, dash: e.live ? 'Dashed' : 'Dotted', text: label })) {
+            drawn += 1;
+        }
+    }
+    return drawn;
+}
+
+/**
+ * Draw the chosen price action setups and gaps (Phase C3): boxes and lines as drawIct draws ICT
+ * concepts (↑ / ↓ for a direction; none for the context marks), plus the swings of three pushes,
+ * Wolfe waves, VCPs and trendline breaks as a thin path.
+ */
+export function drawPriceAction(layer: OverlayLayer, pa: any, parts: Record<string, boolean>, lastTime: number | null, stepSec: number): number {
+    let drawn = 0;
+    const colors: Record<string, string> = Object.fromEntries(PA_PARTS.map((p) => [p.key, p.color]));
+    for (const e of Array.isArray(pa?.events) ? pa.events : []) {
+        if (!parts[e.key]) continue;
+        const color = colors[e.key] || '#94a3b8';
+        const from = num(e.from_time);
+        const to = num(e.to_time) ?? (lastTime !== null ? lastTime + stepSec * 8 : null);
+        if (from === null || to === null) continue;
+        const label = e.neutral ? e.label : `${e.label} ${e.side === 'bull' ? '↑' : '↓'}`;
+        if (Array.isArray(e.path) && e.path.length >= 2) layer.polyline(e.path, { color: fade(color, 0.6), width: 1 });
+        if (e.shape === 'zone') {
+            if (layer.box({ time: from, price: e.top }, { time: Math.max(to, from + stepSec), price: e.bottom }, fade(color, e.live ? 0.16 : 0.1), color, label)) drawn += 1;
+        } else if (layer.level(e.top, from, Math.max(to, from + stepSec), { color, dash: 'Dashed', text: label })) {
             drawn += 1;
         }
     }

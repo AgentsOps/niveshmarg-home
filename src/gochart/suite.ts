@@ -17,7 +17,7 @@ import { PositionSizePanel } from './features/positionSize';
 import { CandleRepair } from './features/repair';
 import { SignalsPanel } from './features/signals';
 import { StudyStore } from './features/studies';
-import { LevelsDrawer, PatternsDrawer, SessionsDrawer, SmcDrawer } from './features/studyDrawers';
+import { LevelsDrawer, PatternsDrawer, PriceActionDrawer, SessionsDrawer, SmcDrawer } from './features/studyDrawers';
 import { mountSymbolSearch, type SymbolSearch } from './features/symbolSearch';
 import { TraderBar } from './features/traderBar';
 import { ChartHub } from './hub';
@@ -35,7 +35,7 @@ export interface Suite {
     repair: CandleRepair;
     search: SymbolSearch;
     panels: {
-        signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; levels: LevelsDrawer; sessions: SessionsDrawer;
+        signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; priceAction: PriceActionDrawer; levels: LevelsDrawer; sessions: SessionsDrawer;
         alerts: AlertsPanel; sizing: PositionSizePanel; glossary: GlossaryPanel;
     };
     destroy(): void;
@@ -64,6 +64,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         signals: new SignalsPanel(hub, data, store, (tone) => shell?.setDot('signals', tone)),
         smc: new SmcDrawer(hub, data, store, dot('smc')),
         patterns: new PatternsDrawer(hub, data, store, dot('patterns')),
+        priceAction: new PriceActionDrawer(hub, data, store, dot('priceaction')),
         levels: new LevelsDrawer(hub, data, store, dot('levels')),
         sessions: new SessionsDrawer(hub, data, store, dot('sessions')),
         alerts: new AlertsPanel(hub, data, alerts, dot('alerts')),
@@ -71,7 +72,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         glossary: new GlossaryPanel(),
     };
     shell = new Shell(hub, [
-        panels.signals, panels.smc, panels.patterns, panels.levels, panels.sessions, panels.alerts, panels.sizing, panels.glossary,
+        panels.signals, panels.smc, panels.patterns, panels.priceAction, panels.levels, panels.sessions, panels.alerts, panels.sizing, panels.glossary,
     ]);
     shell.attach();
     const traderBar = new TraderBar(hub);
@@ -91,7 +92,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         },
         alert: (sig) => {
             const { stop, target } = levelsOf(sig);
-            const name = sig.source === 'SMC' ? `SMC ${sig.setup || ''}`.trim() : String(sig.pattern || 'signal');
+            const name = sig.source === 'SMC' || sig.source === 'PRICE_ACTION' ? String(sig.setup_label || sig.setup || 'setup') : String(sig.pattern || 'signal');
             const set = [
                 target ? alerts.addPrice(hub.canonicalId, target, { note: `${name} target` }) : null,
                 stop ? alerts.addPrice(hub.canonicalId, stop, { note: `${name} stop` }) : null,

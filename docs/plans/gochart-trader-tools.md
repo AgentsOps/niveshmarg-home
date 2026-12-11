@@ -75,7 +75,38 @@ Still to know about C2:
 - A pattern's last swing is confirmed 5 bars after it forms. A breakout that has run more than
   half the pattern's height by then is skipped, as with the classic patterns.
 
-C3 (price action and gaps) is next.
+Phase C3 built on 2026-12-11:
+- All 40 gap and price-action catalogue entries without a detector now have one, in
+  `src/lib/quant/priceAction.ts` (30 detector keys). It runs on patternScan.ts: each rule is written
+  for its bearish form and mirrored for the bullish one.
+  - ABCD maps to the C2 harmonic AB=CD, Island Reversal Gap to the C2 island, Measuring Gap to
+    runaway gaps, and Liquidity Sweep and Reclaim stays with SMC liquidity.
+  - Bull and bear traps port edge's failed-breakout detector, which the port had left out. A
+    breakout of a recent swing high or low, or of a triangle, rectangle, wedge or double, is a trap
+    when it closes back inside within 1–3 bars on 1.2 times the 20-bar volume.
+- The shared study payload (events, counts, signals, win rates) moved from ict.ts into
+  `src/lib/quant/studyEvents.ts`. ICT and price action both use it. ICT's output is unchanged.
+- Route `/api/gochart/priceaction/<id>`, a "Price action & gaps" rail drawer with a switch, count
+  and win rate per setup in five groups, signals in Live signals (source PRICE_ACTION, win-rate key
+  `PA:<key>`, /learn links), and a "Price action signals" choice for signal alerts.
+- 19 setups trade. Entry is the signal bar's close. The stop is the setup's invalidation plus
+  0.1 ATR, with risk from 0.3 to 3 ATR. The target is the setup's own if it is at least 1R away,
+  else 2R. NR4/NR7, inside and outside bars, swing labels and the gaps other than gap and go and
+  gap fade are context only.
+- Context marks and the commoner trend setups start off in the drawer.
+- Tests: `tests/gochart/priceAction.test.ts` has hand-built cases with near-misses, causality on
+  four recorded sets, the payload, and the time budget (about 200 ms on 1500 bars).
+- The registry counts 164 of 201 entries detected.
+
+Still to know about C3:
+- Gaps need a market that gaps. On Binance each candle opens at the last close, so crypto shows
+  almost none; gold and silver gap over the weekend and the daily break.
+- Opening range (first 30 minutes) and initial balance (first hour) use the UTC day, as crypto has
+  no session open. They need bars of 15 minutes or less (ORB) and 30 minutes or less (IB).
+- These are weak edges on their own. On the recorded crypto candles most setups won about 30–50%
+  of their backtested trades, mostly at 2R. The drawer shows each rate.
+
+C4 (Wyckoff) is next.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our
