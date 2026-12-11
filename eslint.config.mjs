@@ -11,6 +11,12 @@ const eslintConfig = defineConfig([
     files: ["src/gochart/**/*.ts", "tests/gochart/**/*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
+  // The study engines (ported line for line from niveshmarg-edge's Python) build loose JSON
+  // payloads with edge's field names; their `Record<string, any>` mirrors Python's dicts.
+  {
+    files: ["src/lib/quant/**/*.ts", "src/server/market/studies.ts"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

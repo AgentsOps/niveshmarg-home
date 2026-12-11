@@ -1,0 +1,30 @@
+/**
+ * GET /api/gochart/patterns/<canonical id>?tf=1d&patterns=double,triangle
+ * Completed chart patterns on the chart's bars (edge's /api/chart/patterns/): pivots, breakout
+ * lines and levels, the breakout / retest signals of the last 120 bars and the patterns the signal
+ * rules skipped, with each pattern's backtested win rate.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
+import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
+import { errorResponse } from "@/server/market/routeErrors";
+import { patternsPayload } from "@/server/market/studies";
+
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/patterns/[id]">) {
+  const { id } = await ctx.params;
+  const inst = findInstrument(id);
+  if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
+  const q = request.nextUrl.searchParams;
+  const tf = (q.get("tf") || "1d").toLowerCase();
+  if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
+  const kinds = (q.get("patterns") || "").split(",").map((k) => k.trim()).filter(Boolean);
+  const unknown = kinds.filter((k) => !PATTERN_KEYS.includes(k));
+  if (unknown.length) {
+    return NextResponse.json({ error: `Unknown pattern(s): ${unknown.join(", ")}. Choose from ${PATTERN_KEYS.join(", ")}.` }, { status: 400 });
+  }
+  try {
+    return NextResponse.json(await patternsPayload(inst, tf, kinds.length ? kinds : null), { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    return errorResponse(err, "Chart patterns");
+  }
+}

@@ -10,8 +10,9 @@ XAG**.
 AI check of signals. Nothing in this plan calls an AI model, keeps per-user state on the server or needs a
 database.
 
-Status: Phase 0 and Phase 1 built on 2026-12-11 (`/go/chart`). Gold and silver wait for an OANDA token
-(`OANDA_API_TOKEN`); until then the page says so. Phase 2 (studies and live signals) is next.
+Status: Phases 0, 1 and 2 built on 2026-12-11 (`/go/chart` with Studies and Live signals; the engines
+match edge's Python on recorded candles). Gold and silver wait for an OANDA token (`OANDA_API_TOKEN`);
+until then the page says so. Phase 3 (order flow map) is next.
 
 ---
 

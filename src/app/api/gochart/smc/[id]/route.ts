@@ -1,0 +1,23 @@
+/**
+ * GET /api/gochart/smc/<canonical id>?tf=15m
+ * Smart Money Concepts for the chart (edge's /api/chart/smc/): order blocks, fair value gaps,
+ * structure breaks, liquidity sweeps, the dealing range, the current setup and the recent SMC
+ * signals, each with its setup type's backtested win rate.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
+import { errorResponse } from "@/server/market/routeErrors";
+import { smcPayload } from "@/server/market/studies";
+
+export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/smc/[id]">) {
+  const { id } = await ctx.params;
+  const inst = findInstrument(id);
+  if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
+  const tf = (request.nextUrl.searchParams.get("tf") || "15m").toLowerCase();
+  if (!isTimeframe(tf)) return NextResponse.json({ error: `Unsupported timeframe ${tf}.` }, { status: 400 });
+  try {
+    return NextResponse.json(await smcPayload(inst, tf), { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    return errorResponse(err, "SMC");
+  }
+}

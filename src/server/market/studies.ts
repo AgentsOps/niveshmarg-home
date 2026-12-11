@@ -1,0 +1,171 @@
+/**
+ * The chart's studies, computed from the instrument's history with the engines ported from
+ * niveshmarg-edge (src/lib/quant): the SMC overlay and setup, chart patterns and their signals,
+ * prior-period key levels, and each setup type's backtested win rate. Mirrors edge's
+ * current_smc_payload / current_chart_patterns_payload / prior_levels_payload.
+ *
+ * Results are kept in memory per instrument, timeframe and frame (its bar count and last bar), so
+ * every viewer of a chart shares one computation until a new bar or price arrives.
+ */
+import type { Instrument } from "@/lib/gochart/instruments";
+import { timeframeSeconds, type Bar } from "@/lib/quant/core";
+import { buildPatternOverlayPayload, type IntrabarLookup } from "@/lib/quant/chartPatterns";
+import { CRYPTO_SESSIONS, levelRows, priorPeriodLevels } from "@/lib/quant/levels";
+import { buildSmcOverlayPayload, DEFAULT_SETUP_PARAMS, type SetupParams } from "@/lib/quant/smc";
+import { annotateWinRates, backtestWinRates, type WinRate } from "@/lib/quant/winRates";
+import { getHistory } from "./history";
+
+export const SMC_SIGNAL_BARS = 150; // bars the SMC overlay draws
+export const SMC_ANALYSIS_BARS = 1500; // bars SMC detection reads (higher-timeframe structure, track record)
+export const PATTERN_CHART_BARS = 500; // bars the chart-pattern overlay scans
+export const WIN_RATE_BARS = 1500; // bars the win rates are backtested on
+const INTRABAR_TIMEFRAMES = new Set(["5m", "15m", "30m", "1h"]);
+const MAX_INTRABAR_FETCHES = 12;
+const PRIOR_LEVEL_DAILY_BARS = 80;
+const PRIOR_LEVEL_INTRADAY_BARS = 1000;
+const PRIOR_LEVEL_INTRADAY_TIMEFRAMES = ["15m", "5m", "1h"];
+const MAX_COST_R = 0.2;
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_ENTRIES = 200;
+
+/**
+ * Assumed cost per side, % of price: Binance's taker fee plus slippage for crypto (edge's
+ * CRYPTO_TAKER profile), edge's default flat rate for metals.
+ */
+export function costPctFor(inst: Instrument): number {
+  return inst.assetClass === "CRYPTO" ? 0.07 : 0.05;
+}
+
+/** Metals trade weekdays (UTC days, Monday to Friday); crypto every day. */
+export function isSessionDay(inst: Instrument): (day: number) => boolean {
+  return inst.weekdaysOnly ? (day) => ![0, 6].includes(new Date(day * 86400000).getUTCDay()) : () => true;
+}
+
+type Store = Map<string, { at: number; value: Promise<any> }>;
+const globalStore = globalThis as unknown as { __gochartStudies?: Store };
+const cache: Store = globalStore.__gochartStudies || (globalStore.__gochartStudies = new Map());
+
+function memo<T>(key: string, build: () => Promise<T>, now = Date.now()): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && now - hit.at < CACHE_TTL_MS) return hit.value;
+  const value = build();
+  cache.set(key, { at: now, value });
+  value.catch(() => cache.delete(key));
+  while (cache.size > MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+  return value;
+}
+
+const digest = (bars: Bar[]) => (bars.length ? `${bars.length}:${bars[0].time}:${bars[bars.length - 1].time}:${bars[bars.length - 1].close}` : "0");
+
+/** Drop an instrument's cached studies (Fix candles). */
+export function forgetStudies(inst: Instrument): void {
+  for (const key of Array.from(cache.keys())) if (key.split("|")[1] === inst.id) cache.delete(key);
+}
+
+function smcParams(inst: Instrument): SetupParams {
+  return { ...DEFAULT_SETUP_PARAMS, cost_pct: costPctFor(inst), max_cost_r: MAX_COST_R };
+}
+
+/** The last bar is still forming when its period has not ended yet. */
+function lastBarClosed(bars: Bar[], tf: string, nowSec: number): boolean {
+  if (!bars.length) return true;
+  return bars[bars.length - 1].time + timeframeSeconds(tf) <= nowSec;
+}
+
+/** Each setup type's win rate, backtested on the last WIN_RATE_BARS closed bars. */
+async function winRates(inst: Instrument, tf: string, nowSec: number): Promise<{ rates: Record<string, WinRate>; basis: string }> {
+  const all = await getHistory(inst, tf, WIN_RATE_BARS, null);
+  const bars = lastBarClosed(all, tf, nowSec) ? all : all.slice(0, -1);
+  const basis = `backtest of the last ${bars.length} ${tf} bars`;
+  return memo(`win|${inst.id}|${tf}|${digest(bars)}`, async () => ({ rates: backtestWinRates(bars, tf, smcParams(inst), costPctFor(inst), MAX_COST_R), basis }));
+}
+
+/** The SMC overlay and current setup (edge's current_smc_payload), with win rates. */
+export async function smcPayload(inst: Instrument, tf: string, now = Date.now()): Promise<Record<string, any>> {
+  const nowSec = Math.floor(now / 1000);
+  const bars = await getHistory(inst, tf, SMC_ANALYSIS_BARS, null);
+  const empty = {
+    canonical_id: inst.id, symbol: inst.id, timeframe: tf, boxes: [], rays: [], lines: [], markers: [], hud_card: null, signal: null,
+    signals: [], latest_signal: null, order_blocks: [], fair_value_gaps: [], structure_breaks: [], setups: [], track_record: null, dealing_range: null,
+    message: `Not enough ${tf} candles for ${inst.id} to detect SMC levels.`,
+  };
+  if (bars.length < 5) return empty;
+  const closed = lastBarClosed(bars, tf, nowSec);
+  const payload = await memo(`smc|${inst.id}|${tf}|${digest(bars)}|${closed}`, async () => {
+    const p = buildSmcOverlayPayload(bars, inst.id, { timeframe: tf, lastBarClosed: closed, displayBars: SMC_SIGNAL_BARS, params: smcParams(inst) });
+    p.timeframe = tf;
+    if (p.signal) p.signal.timeframe = tf;
+    else if (!p.message) p.message = `No SMC setup on the latest closed ${tf} bar.`;
+    return p;
+  });
+  const { rates, basis } = await winRates(inst, tf, nowSec);
+  return annotateWinRates(structuredClone(payload), rates, basis);
+}
+
+/** 1m bars for the bars that touched both a stop and a target, fetched only for those. */
+async function intrabarFor(inst: Instrument, ranges: [number, number][]): Promise<IntrabarLookup> {
+  const known = new Map<string, Bar[]>();
+  await Promise.all(
+    ranges.slice(0, MAX_INTRABAR_FETCHES).map(async ([t0, t1]) => {
+      const count = Math.ceil((t1 - t0) / 60);
+      try {
+        const rows = await getHistory(inst, "1m", count, t1);
+        known.set(`${t0}|${t1}`, rows.filter((b) => b.time >= t0 && b.time < t1));
+      } catch {
+        /* settled as a stop, as edge does without 1m bars */
+      }
+    }),
+  );
+  return (t0, t1) => known.get(`${t0}|${t1}`) ?? null;
+}
+
+/** Completed chart patterns and their signals (edge's current_chart_patterns_payload), with win rates. */
+export async function patternsPayload(inst: Instrument, tf: string, kinds: string[] | null, now = Date.now()): Promise<Record<string, any>> {
+  const nowSec = Math.floor(now / 1000);
+  const bars = await getHistory(inst, tf, PATTERN_CHART_BARS, null);
+  const base = { canonical_id: inst.id, timeframe: tf, bars: bars.length };
+  if (bars.length < 40) {
+    return { ...base, patterns: [], detected: 0, kinds: kinds || [], signals: [], latest_signal: null, skipped: [],
+      message: `Not enough ${tf} candles for ${inst.id} to detect chart patterns.` };
+  }
+  const payload = await memo(`pat|${inst.id}|${tf}|${(kinds || []).join(",")}|${digest(bars)}`, async () => {
+    const opts = { canonicalId: inst.id, costPct: costPctFor(inst), maxCostR: MAX_COST_R };
+    if (!INTRABAR_TIMEFRAMES.has(tf)) return { ...base, ...buildPatternOverlayPayload(bars, kinds, opts) };
+    // First pass notes which bars need their 1m bars; the second settles them with those
+    const wanted: [number, number][] = [];
+    const first = buildPatternOverlayPayload(bars, kinds, { ...opts, intrabar: (t0, t1) => (wanted.push([t0, t1]), null) });
+    if (!wanted.length) return { ...base, ...first };
+    const intrabar = await intrabarFor(inst, wanted);
+    return { ...base, ...buildPatternOverlayPayload(bars, kinds, { ...opts, intrabar }) };
+  });
+  const { rates, basis } = await winRates(inst, tf, nowSec);
+  return annotateWinRates(structuredClone(payload), rates, basis);
+}
+
+/** Prior month, week, day and session highs and lows (edge's prior_levels_payload). */
+export async function levelsPayload(inst: Instrument, now = Date.now()): Promise<Record<string, any>> {
+  let failure: unknown = null;
+  const read = (tf: string, limit: number) =>
+    getHistory(inst, tf, limit, null).catch((err) => {
+      failure = err;
+      return null;
+    });
+  const daily = await read("1d", PRIOR_LEVEL_DAILY_BARS);
+  let intraday: Bar[] | null = null;
+  let intradayTf: string | null = null;
+  for (const tf of PRIOR_LEVEL_INTRADAY_TIMEFRAMES) {
+    const frame = await read(tf, PRIOR_LEVEL_INTRADAY_BARS);
+    if (frame && frame.length) {
+      intraday = frame;
+      intradayTf = tf;
+      break;
+    }
+  }
+  if (!daily && !intraday) throw failure ?? new Error(`No candles for ${inst.id}.`);
+  const result = priorPeriodLevels(daily, intraday, Math.floor(now / 1000), CRYPTO_SESSIONS, isSessionDay(inst));
+  return { canonical_id: inst.id, timezone: "UTC", intraday_timeframe: intradayTf, levels: levelRows(result), periods: result.periods, missing: result.missing };
+}

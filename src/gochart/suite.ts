@@ -1,16 +1,19 @@
 /**
  * The GoCharting page's own tools, mounted beside the chart once GoCharting is ready (ported from
- * niveshmarg-edge's suite.ts): the right rail with its panels (the Glossary now; Studies and Live
- * signals come in Phase 2), Fix candles in GoCharting's header, and the symbol search popup that
- * GoCharting's own search box opens. They share the chart state through ChartHub and draw only
+ * niveshmarg-edge's suite.ts): the right rail with its panels (Studies, Live signals and the
+ * Glossary), Fix candles in GoCharting's header, and the symbol search popup that GoCharting's own
+ * search box opens. They share the chart state through ChartHub and draw only
  * through GoCharting's public API.
  *
  * Left out on purpose (owner's call, 2026-12-11): Ask Nimo, the AI check, the strategy runner,
  * paper trading (Trade, Positions, header Sell / Buy) and backtest results.
  */
 import type { NiveshmargDatafeed } from './datafeed';
+import { MarketData } from './features/data';
 import { GlossaryPanel } from './features/glossary';
 import { CandleRepair } from './features/repair';
+import { SignalsPanel } from './features/signals';
+import { StudiesPanel } from './features/studies';
 import { mountSymbolSearch, type SymbolSearch } from './features/symbolSearch';
 import { ChartHub } from './hub';
 import { purgeStaleOverlays } from './overlay';
@@ -21,9 +24,10 @@ import { injectStyles } from './ui/styles';
 export interface Suite {
     hub: ChartHub;
     shell: Shell;
+    data: MarketData;
     repair: CandleRepair;
     search: SymbolSearch;
-    panels: { glossary: GlossaryPanel };
+    panels: { studies: StudiesPanel; signals: SignalsPanel; glossary: GlossaryPanel };
     destroy(): void;
 }
 
@@ -40,9 +44,15 @@ export const PAGE_TITLE_SUFFIX = 'GoCharting — Niveshmarg Edge';
 export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDatafeed): Suite {
     injectStyles();
     const hub = new ChartHub(cfg, chart, datafeed);
-    const panels = { glossary: new GlossaryPanel() };
-    const shell = new Shell(hub, [panels.glossary]);
-    const notify = (message: string, tone: 'up' | 'down' | 'info') => shell.toast(message, tone);
+    const data = new MarketData(hub);
+    let shell: Shell | null = null;
+    const panels = {
+        studies: new StudiesPanel(hub, data, (on) => shell?.setDot('studies', on ? 'accent' : null)),
+        signals: new SignalsPanel(hub, data, (tone) => shell?.setDot('signals', tone)),
+        glossary: new GlossaryPanel(),
+    };
+    shell = new Shell(hub, [panels.studies, panels.signals, panels.glossary]);
+    const notify = (message: string, tone: 'up' | 'down' | 'info') => shell?.toast(message, tone);
     shell.attach();
     const repair = new CandleRepair(hub, notify);
     repair.mount();
@@ -82,13 +92,17 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
     return {
         hub,
         shell,
+        data,
         repair,
         search,
         panels,
         destroy() {
             timers.forEach(clearTimeout);
             search.destroy();
-            shell.destroy();
+            panels.studies.destroy();
+            panels.signals.destroy();
+            data.destroy();
+            shell?.destroy();
             hub.destroy();
         },
     };

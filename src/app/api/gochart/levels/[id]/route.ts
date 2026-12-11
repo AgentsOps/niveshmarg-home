@@ -1,0 +1,20 @@
+/**
+ * GET /api/gochart/levels/<canonical id>
+ * Prior month, week, day and session highs and lows (edge's /api/chart/levels/), the same on
+ * every interval, in UTC.
+ */
+import { NextResponse, type NextRequest } from "next/server";
+import { findInstrument } from "@/lib/gochart/instruments";
+import { errorResponse } from "@/server/market/routeErrors";
+import { levelsPayload } from "@/server/market/studies";
+
+export async function GET(_request: NextRequest, ctx: RouteContext<"/api/gochart/levels/[id]">) {
+  const { id } = await ctx.params;
+  const inst = findInstrument(id);
+  if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
+  try {
+    return NextResponse.json(await levelsPayload(inst), { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    return errorResponse(err, "Key levels");
+  }
+}
