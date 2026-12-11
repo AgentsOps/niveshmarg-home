@@ -1,82 +1,77 @@
 "use client";
 /** "Create user": name, email, role and a temporary password (generated when left blank). */
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
+import Button from "@/components/ui/Button";
+import Dialog, { dialogActionsClass } from "@/components/ui/Dialog";
+import { Field, Input, Select } from "@/components/ui/Field";
+import Notice from "@/components/ui/Notice";
 import { createUserAction, type ActionResult } from "@/server/auth/adminActions";
-import styles from "@/components/app/app.module.css";
 import IssuedPassword from "./IssuedPassword";
+import s from "./admin.module.css";
 
-function CreateUserForm({ onDone, minLength }: { onDone: () => void; minLength: number }) {
+function CreateUser({ onDone, minLength }: { onDone: () => void; minLength: number }) {
   const [state, run, pending] = useActionState<ActionResult, FormData>(createUserAction, {});
   if (state.issued) {
     return (
-      <div className={styles.dialogBody}>
-        <h2 className={styles.dialogTitle}>Account created</h2>
-        {state.message ? <p className={styles.success}>{state.message}</p> : null}
+      <Dialog open onClose={onDone} title="Account created">
+        {state.message ? <Notice tone="good">{state.message}</Notice> : null}
         <IssuedPassword email={state.issued.email} password={state.issued.password} />
-        <div className={styles.dialogActions}>
-          <button type="button" className={styles.btn} onClick={onDone} autoFocus>
+        <div className={dialogActionsClass}>
+          <Button onClick={onDone} autoFocus>
             Done
-          </button>
+          </Button>
         </div>
-      </div>
+      </Dialog>
     );
   }
   return (
-    <form action={run} className={styles.dialogBody}>
-      <h2 className={styles.dialogTitle}>Create user</h2>
-      <label className={styles.field}>
-        <span className={styles.label}>Name</span>
-        <input className={styles.input} name="name" required maxLength={100} autoComplete="off" autoFocus />
-      </label>
-      <label className={styles.field}>
-        <span className={styles.label}>Email</span>
-        <input className={styles.input} name="email" type="email" required autoComplete="off" spellCheck={false} />
-      </label>
-      <label className={styles.field}>
-        <span className={styles.label}>Role</span>
-        <select className={styles.select} name="role" defaultValue="trader">
-          <option value="trader">Trader: dashboard and chart</option>
-          <option value="admin">Admin: also manages accounts</option>
-        </select>
-      </label>
-      <label className={styles.field}>
-        <span className={styles.label}>Temporary password</span>
-        <input className={styles.input} name="password" type="text" minLength={minLength} autoComplete="new-password" spellCheck={false} placeholder="Leave blank to generate one" />
-        <span className={styles.hint}>They must replace it with their own when they first sign in.</span>
-      </label>
-      {state.error ? (
-        <p className={styles.error} role="alert">
-          {state.error}
-        </p>
-      ) : null}
-      <div className={styles.dialogActions}>
-        <button type="button" className={styles.btnSecondary} onClick={onDone}>
-          Cancel
-        </button>
-        <button type="submit" className={styles.btn} disabled={pending}>
-          {pending ? "Creating…" : "Create user"}
-        </button>
-      </div>
-    </form>
+    <Dialog open onClose={onDone} title="Create user">
+      <form action={run} className={s.form}>
+        <Field label="Name">
+          <Input name="name" required maxLength={100} autoComplete="off" autoFocus />
+        </Field>
+        <Field label="Email">
+          <Input name="email" type="email" required autoComplete="off" spellCheck={false} />
+        </Field>
+        <Field label="Role">
+          <Select name="role" defaultValue="trader">
+            <option value="trader">Trader: dashboard and chart</option>
+            <option value="admin">Admin: also manages accounts</option>
+          </Select>
+        </Field>
+        <Field label="Temporary password" hint="They must replace it with their own when they first sign in.">
+          <Input name="password" type="text" minLength={minLength} autoComplete="new-password" spellCheck={false} placeholder="Leave blank to generate one" />
+        </Field>
+        {state.error ? <Notice tone="bad">{state.error}</Notice> : null}
+        <div className={dialogActionsClass}>
+          <Button variant="secondary" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={pending}>
+            {pending ? "Creating…" : "Create user"}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
 export default function CreateUserDialog({ minLength }: { minLength: number }) {
-  const ref = useRef<HTMLDialogElement>(null);
   // A new key on every opening gives a fresh, empty form
   const [round, setRound] = useState(0);
-  const open = () => {
-    setRound((r) => r + 1);
-    ref.current?.showModal();
-  };
+  const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={styles.btn} onClick={open}>
-        + Create user
-      </button>
-      <dialog ref={ref} className={styles.dialog} aria-label="Create user">
-        {round > 0 ? <CreateUserForm key={round} minLength={minLength} onDone={() => ref.current?.close()} /> : null}
-      </dialog>
+      <Button
+        icon="plus"
+        onClick={() => {
+          setRound((r) => r + 1);
+          setOpen(true);
+        }}
+      >
+        Create user
+      </Button>
+      {open ? <CreateUser key={round} minLength={minLength} onDone={() => setOpen(false)} /> : null}
     </>
   );
 }

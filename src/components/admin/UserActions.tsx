@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { changeRoleAction, resetPasswordAction, revokeSessionsAction, setDisabledAction } from "@/server/auth/adminActions";
 import ActionDialog from "./ActionDialog";
-import RowMenu from "./RowMenu";
+import Icon from "@/components/ui/Icon";
+import Menu from "@/components/ui/Menu";
+import btn from "@/components/ui/ui.module.css";
 
 export interface RowUser {
   id: number;
@@ -32,7 +34,13 @@ export default function UserActions({ user, self }: { user: RowUser; self: boole
 
   return (
     <>
-      <RowMenu label={`Actions for ${user.email}`} items={items.map((item) => ({ label: item.label, danger: item.danger, onSelect: () => setOpen(item.kind) }))} />
+      <Menu
+        label={`Actions for ${user.email}`}
+        className={`${btn.iconBtn} ${btn.iconBtnPlain}`}
+        items={items.map((item) => ({ label: item.label, danger: item.danger, onSelect: () => setOpen(item.kind) }))}
+      >
+        <Icon name="more" size={18} />
+      </Menu>
 
       {open === "role" ? (
         <ActionDialog

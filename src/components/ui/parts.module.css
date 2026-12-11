@@ -1,0 +1,340 @@
+/* Styles for SegmentedControl, DataTable, Allocation, Dialog and Menu. Reads tokens.css. */
+
+/* ---- SegmentedControl ---- */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--nm-radius-pill);
+  background: var(--nm-hover);
+}
+
+.segment {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--nm-radius-pill);
+  background: transparent;
+  color: var(--nm-text-2);
+  font: inherit;
+  font-size: var(--nm-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmentedSm .segment {
+  height: 26px;
+  padding: 0 10px;
+  font-size: var(--nm-text-xs);
+}
+
+.segment:hover {
+  color: var(--nm-text);
+}
+
+.segment[aria-checked="true"] {
+  background: var(--nm-navy);
+  color: var(--nm-text-inverse);
+}
+
+.segment:focus-visible {
+  outline: 3px solid var(--nm-focus);
+  outline-offset: 1px;
+}
+
+/* ---- DataTable ---- */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--nm-text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: 10px 16px;
+  text-align: left;
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--nm-surface-2);
+  border-bottom: 1px solid var(--nm-divider);
+}
+
+.table td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--nm-divider);
+  vertical-align: middle;
+}
+
+.table tbody tr:first-child td {
+  border-top: 0;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover td {
+  background: var(--nm-surface-2);
+}
+
+.right {
+  text-align: right !important;
+}
+
+.center {
+  text-align: center !important;
+}
+
+.sortBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sortBtn:focus-visible {
+  outline: 2px solid var(--nm-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.sortMark {
+  font-size: 9px;
+  opacity: 0.7;
+}
+
+.emptyCell {
+  padding: 0 !important;
+}
+
+@media (max-width: 1023px) {
+  .hideLg {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .hideMd {
+    display: none;
+  }
+
+  .table th,
+  .table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Allocation ---- */
+.alloc {
+  display: grid;
+  gap: var(--nm-4);
+}
+
+.allocBar {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+}
+
+.allocBar span {
+  min-width: 4px;
+  border-radius: 4px;
+}
+
+.allocTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--nm-3);
+}
+
+.allocTile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--nm-radius);
+  border: 1px solid var(--nm-divider);
+  background: var(--nm-surface);
+  min-width: 0;
+}
+
+.allocIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.allocDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.allocText {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.allocTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.allocLabel {
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.allocValue {
+  font-size: var(--nm-text-lg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.allocShare {
+  flex: none;
+  font-size: var(--nm-text-xs);
+  font-weight: 600;
+  color: var(--nm-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Dialog ---- */
+.dialog {
+  box-sizing: border-box;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--nm-surface);
+  color: var(--nm-text);
+  text-align: left;
+  font-family: var(--nm-font);
+  box-shadow: var(--nm-shadow-pop);
+}
+
+.dialogWide {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.dialog::backdrop {
+  background: rgba(22, 21, 59, 0.38);
+}
+
+.dialogBody {
+  display: grid;
+  gap: var(--nm-4);
+  padding: var(--nm-6);
+}
+
+.dialogHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--nm-3);
+}
+
+.dialogTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.dialogText {
+  margin: 0;
+  color: var(--nm-text-2);
+  font-size: var(--nm-text-md);
+  line-height: 1.5;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---- Menu ---- */
+.menuList {
+  position: fixed;
+  z-index: 60;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: var(--nm-radius);
+  background: var(--nm-surface);
+  border: 1px solid var(--nm-border);
+  box-shadow: var(--nm-shadow-pop);
+  display: grid;
+  font-family: var(--nm-font);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--nm-radius-sm);
+  background: none;
+  color: var(--nm-text);
+  font: inherit;
+  font-size: var(--nm-text-md);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--nm-surface-2);
+  color: var(--nm-text);
+  outline: none;
+}
+
+.menuItemDanger,
+.menuItemDanger:hover {
+  color: var(--nm-down);
+}
+
+.menuSep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--nm-divider);
+}

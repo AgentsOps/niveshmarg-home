@@ -1,0 +1,66 @@
+.gallery {
+  display: grid;
+  gap: 40px;
+}
+
+.section {
+  display: grid;
+  gap: var(--nm-4);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--nm-text-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.note {
+  margin: 4px 0 0;
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-md);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.stack {
+  display: grid;
+  gap: 10px;
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--nm-4);
+}
+
+.coinCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.25;
+}
+
+.icons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.iconCell {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 6px;
+  border-radius: var(--nm-radius);
+  background: var(--nm-surface);
+  border: 1px solid var(--nm-border);
+  color: var(--nm-text-2);
+  font: 500 11px/1.2 var(--nm-mono);
+}

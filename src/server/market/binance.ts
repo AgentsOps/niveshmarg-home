@@ -28,6 +28,11 @@ export function klineToCandle(row: unknown): Candle | null {
 
 type Fetcher = (url: string) => Promise<Response>;
 
+/** GET a Binance REST path (e.g. "/api/v3/ticker/24hr?…"), trying each host in turn. */
+export function binanceGet(path: string, fetcher: Fetcher = (url) => fetchWithTimeout(url)): Promise<unknown> {
+  return getJson(path, fetcher);
+}
+
 async function getJson(path: string, fetcher: Fetcher): Promise<unknown> {
   let lastError = "";
   for (let n = 0; n < BINANCE_REST_HOSTS.length; n++) {

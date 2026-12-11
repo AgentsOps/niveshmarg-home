@@ -1,0 +1,542 @@
+/*
+ * The app shell: sidebar (full, collapsed to icons, or a drawer on phones), ticker tape and page
+ * column. Reads ui/tokens.css.
+ */
+.shell {
+  --side-w: var(--nm-sidebar);
+  min-height: 100dvh;
+  background: var(--nm-bg);
+  color: var(--nm-text);
+  font-family: var(--nm-font);
+}
+
+.shell[data-collapsed] {
+  --side-w: var(--nm-sidebar-collapsed);
+}
+
+/* ---- sidebar ---- */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  width: var(--side-w);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nm-4);
+  padding: var(--nm-4) var(--nm-3);
+  box-sizing: border-box;
+  background: var(--nm-surface);
+  border-right: 1px solid var(--nm-border);
+  transition: width 0.2s ease;
+  overflow: hidden;
+}
+
+.sideTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nm-2);
+  min-height: 40px;
+  padding: 0 4px;
+}
+
+.brand,
+.brand:hover {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--nm-text);
+  text-decoration: none;
+}
+
+.logo {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: var(--nm-brand);
+  -webkit-mask: url(/assets/niveshmarg-logo.svg) center/contain no-repeat;
+  mask: url(/assets/niveshmarg-logo.svg) center/contain no-repeat;
+}
+
+.brandText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.brandBadge {
+  font: 600 10px/1 var(--nm-mono);
+  letter-spacing: 0.14em;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--nm-brand-soft);
+  color: var(--nm-brand);
+}
+
+.closeBtn {
+  display: none !important;
+}
+
+.nav {
+  display: grid;
+  gap: var(--nm-4);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  align-content: start;
+}
+
+.sectionTitle {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  color: var(--nm-text-3);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.links {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link,
+.link:hover {
+  color: var(--nm-text-2);
+  text-decoration: none;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: var(--nm-radius);
+  font-size: var(--nm-text-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.link:hover {
+  background: var(--nm-hover);
+  color: var(--nm-text);
+}
+
+.link[aria-current="page"] {
+  background: var(--nm-navy);
+  color: var(--nm-text-inverse);
+  font-weight: 600;
+}
+
+.link:focus-visible,
+.userCard:focus-visible,
+.brand:focus-visible,
+.tick:focus-visible {
+  outline: 3px solid var(--nm-focus);
+  outline-offset: 2px;
+}
+
+.link svg {
+  flex: none;
+}
+
+.sideBottom {
+  border-top: 1px solid var(--nm-divider);
+  padding-top: var(--nm-3);
+}
+
+.userCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--nm-radius);
+  background: transparent;
+  color: var(--nm-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.userCard:hover {
+  background: var(--nm-hover);
+}
+
+.userText {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+
+.userText strong,
+.userText span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.userText strong {
+  font-size: var(--nm-text-sm);
+}
+
+.userText span {
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-xs);
+}
+
+.userMore {
+  flex: none;
+  color: var(--nm-text-3);
+}
+
+/* collapsed: icons only */
+.shell[data-collapsed] .sideTop {
+  flex-direction: column;
+  gap: var(--nm-2);
+}
+
+.shell[data-collapsed] .sectionTitle {
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+.shell[data-collapsed] .section + .section {
+  border-top: 1px solid var(--nm-divider);
+  padding-top: var(--nm-3);
+}
+
+.shell[data-collapsed] .link {
+  justify-content: center;
+  padding: 0;
+}
+
+.shell[data-collapsed] .linkText,
+.shell[data-collapsed] .userText,
+.shell[data-collapsed] .userMore {
+  display: none;
+}
+
+.shell[data-collapsed] .userCard {
+  justify-content: center;
+}
+
+/* ---- page column ---- */
+.column {
+  margin-left: var(--side-w);
+  min-width: 0;
+  transition: margin-left 0.2s ease;
+}
+
+.main {
+  box-sizing: border-box;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--nm-6) var(--nm-8) 64px;
+  display: grid;
+  gap: var(--nm-6);
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nm-4);
+  flex-wrap: wrap;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-md);
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: var(--nm-text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.pageLead {
+  margin: 6px 0 0;
+  max-width: 70ch;
+  color: var(--nm-text-2);
+  font-size: var(--nm-text-md);
+  line-height: 1.5;
+}
+
+.pageActions {
+  display: flex;
+  align-items: center;
+  gap: var(--nm-2);
+  flex-wrap: wrap;
+}
+
+/* ---- ticker tape ---- */
+.tape {
+  position: relative;
+  height: 56px;
+  overflow: hidden;
+  background: var(--nm-surface);
+  border-bottom: 1px solid var(--nm-border);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+.tapeTrack {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  animation: tape 60s linear infinite;
+}
+
+.tape:hover .tapeTrack,
+.tape:focus-within .tapeTrack {
+  animation-play-state: paused;
+}
+
+@keyframes tape {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.tapeRun {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.tick,
+.tick:hover {
+  color: var(--nm-text);
+  text-decoration: none;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 22px;
+  border-right: 1px solid var(--nm-divider);
+  white-space: nowrap;
+}
+
+a.tick:hover {
+  background: var(--nm-surface-2);
+}
+
+.tickName,
+.tickPrice {
+  display: grid;
+  line-height: 1.25;
+}
+
+.tickName strong {
+  font-size: var(--nm-text-sm);
+}
+
+.tickName span {
+  color: var(--nm-text-3);
+  font-size: 11.5px;
+}
+
+.tickPrice {
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.tickPrice strong {
+  font-size: var(--nm-text-sm);
+}
+
+.tickPrice > span {
+  font-size: 12px;
+}
+
+.tapeNote {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tapeTrack {
+    animation: none;
+  }
+
+  .tape {
+    overflow-x: auto;
+    mask-image: none;
+  }
+
+  .tapeRun[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+/* ---- responsive ---- */
+.mobileBar,
+.scrim {
+  display: none;
+}
+
+/* under 1280px the sidebar shows icons only */
+@media (max-width: 1279px) {
+  .shell {
+    --side-w: var(--nm-sidebar-collapsed);
+  }
+
+  .collapseBtn {
+    display: none !important;
+  }
+
+  .sideTop {
+    justify-content: center;
+  }
+
+  .brandText,
+  .sectionTitle,
+  .linkText,
+  .userText,
+  .userMore {
+    display: none;
+  }
+
+  .section + .section {
+    border-top: 1px solid var(--nm-divider);
+    padding-top: var(--nm-3);
+  }
+
+  .link,
+  .userCard {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .userCard {
+    padding: 8px 0;
+  }
+
+  .main {
+    padding: var(--nm-5) var(--nm-6) 56px;
+  }
+}
+
+/* under 768px: a top bar with a menu button; the sidebar is a drawer */
+@media (max-width: 767px) {
+  .mobileBar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: var(--nm-2);
+    height: 56px;
+    padding: 0 var(--nm-3);
+    background: var(--nm-surface);
+    border-bottom: 1px solid var(--nm-border);
+  }
+
+  .sidebar {
+    width: min(300px, 86vw);
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: var(--nm-shadow-pop);
+  }
+
+  .shell[data-drawer] .sidebar {
+    transform: none;
+  }
+
+  .shell[data-drawer] .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgba(22, 21, 59, 0.38);
+  }
+
+  /* the drawer always shows labels */
+  .sideTop {
+    justify-content: space-between;
+  }
+
+  .brandText,
+  .sectionTitle,
+  .linkText,
+  .userText,
+  .userMore {
+    display: revert;
+  }
+
+  .brandText,
+  .userText {
+    display: flex;
+  }
+
+  .userText {
+    display: grid;
+  }
+
+  .section + .section {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .link {
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .userCard {
+    justify-content: flex-start;
+    padding: 8px;
+  }
+
+  .closeBtn {
+    display: inline-grid !important;
+  }
+
+  .column {
+    margin-left: 0;
+  }
+
+  .main {
+    padding: var(--nm-4) var(--nm-4) 48px;
+    gap: var(--nm-4);
+  }
+
+  .pageTitle {
+    font-size: var(--nm-text-2xl);
+  }
+}
+
+@media (min-width: 768px) {
+  .shell[data-drawer] .scrim {
+    display: none;
+  }
+}

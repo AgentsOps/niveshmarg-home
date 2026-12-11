@@ -89,15 +89,9 @@ function filesNamed(dir: string, file: string, found: string[] = []): string[] {
 
 describe("signed-in pages", () => {
   it("all check the session themselves, not only through Proxy", () => {
-    const pages = ["go/chart", "dashboard", "account", "admin"].flatMap((area) => {
-      const dir = join(process.cwd(), "src/app", area);
-      try {
-        return filesNamed(dir, "page.tsx");
-      } catch {
-        return []; // area not built yet
-      }
-    });
-    expect(pages.length).toBeGreaterThanOrEqual(4);
+    // (app) is the route group behind the sidebar: every page in it is signed-in only
+    const pages = ["go/chart", "(app)", "account"].flatMap((area) => filesNamed(join(process.cwd(), "src/app", area), "page.tsx"));
+    expect(pages.length).toBeGreaterThanOrEqual(7);
     for (const page of pages) {
       expect(readFileSync(page, "utf8"), page).toMatch(/await require(User|Role)\(/);
     }

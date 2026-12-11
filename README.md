@@ -19,7 +19,7 @@ Marketing site for Niveshmarg Edge, built with Next.js 16 (App Router) from the 
 | `/contact`      | `UI_PROTO/Contact.dc.html`      |
 
 Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/account`, `/account/password`, `/admin/users`
-(admins) and the chart, `/go/chart`.
+and `/admin/ui` (admins), and the chart, `/go/chart`.
 
 Old `/features/*` URLs from the previous site redirect permanently to the closest new page (`next.config.ts`).
 
@@ -33,6 +33,12 @@ Old `/features/*` URLs from the previous site redirect permanently to the closes
 - `src/lib/siteMotion.ts` is the animation engine (scroll reveals, count-ups, live candle chart, equity curve,
   risk-gate loop, parallax). Pages opt in with `data-*` attributes; `MotionRoot` boots it per page.
 - `SiteNav`, `SiteFooter` and `BrandMark` are hand-written shared components.
+- The signed-in app (`src/app/(app)/`: dashboard, account, admin) is built from `src/components/ui/` (cards, buttons,
+  badges, stat tiles, tables, area chart, sparklines, allocation, dialog, menu, form fields, loading / empty / error
+  states) on the design tokens in `src/components/ui/tokens.css`. `src/components/shell/` is the frame around it:
+  the sidebar (collapsible; icons only under 1280px; a drawer under 768px) and the ticker tape of the ten coins in
+  `src/lib/crypto/coins.ts` (Binance 24-hour tickers, then live `miniTicker` updates). Admins can see every piece in
+  its states at `/admin/ui`. Coin icons in `public/coins/` are CC0 (see `SOURCE.md` there).
 
 ## GoCharting chart (`/go/chart`)
 

@@ -1,0 +1,76 @@
+/*
+ * Design tokens for the signed-in app (dashboard, accounts, admin). Every ui/ piece reads these, so
+ * a theme (dark mode later) is a matter of overriding them on a parent.
+ */
+:root {
+  /* surfaces */
+  --nm-bg: #f4f4f9;
+  --nm-surface: #ffffff;
+  --nm-surface-2: #f8f8fc;
+  --nm-hover: #f1f0f9;
+  --nm-border: rgba(22, 21, 59, 0.08);
+  --nm-border-strong: #d9d8e8;
+  --nm-divider: #efeef6;
+
+  /* text */
+  --nm-text: #16153b;
+  --nm-text-2: #55546f;
+  --nm-text-3: #6e6d8a;
+  --nm-text-inverse: #ffffff;
+
+  /* brand and states. Text colours keep 4.5:1 on white; the -line colours are for marks */
+  --nm-navy: #16153b;
+  --nm-navy-hover: #2a2860;
+  --nm-brand: #4f46e5;
+  --nm-brand-soft: #ecebff;
+  --nm-up: #0f7a45;
+  --nm-up-line: #16a34a;
+  --nm-up-soft: #e3f6ea;
+  --nm-down: #c22a3a;
+  --nm-down-line: #e5484d;
+  --nm-down-soft: #fdecee;
+  --nm-warn: #8a5a00;
+  --nm-warn-soft: #fff3da;
+  --nm-focus: rgba(79, 70, 229, 0.45);
+
+  /* chart series, distinct in hue and lightness */
+  --nm-series-1: #16a34a;
+  --nm-series-2: #4f46e5;
+  --nm-series-3: #f59e0b;
+  --nm-series-4: #0ea5e9;
+  --nm-series-5: #db2777;
+  --nm-series-6: #7c3aed;
+  --nm-series-7: #64748b;
+
+  /* shape */
+  --nm-radius-sm: 8px;
+  --nm-radius: 12px;
+  --nm-radius-lg: 16px;
+  --nm-radius-pill: 999px;
+  --nm-shadow: 0 1px 2px rgba(22, 21, 59, 0.04), 0 12px 32px -24px rgba(22, 21, 59, 0.3);
+  --nm-shadow-pop: 0 24px 60px -24px rgba(22, 21, 59, 0.5);
+
+  /* spacing (4px steps) */
+  --nm-1: 4px;
+  --nm-2: 8px;
+  --nm-3: 12px;
+  --nm-4: 16px;
+  --nm-5: 20px;
+  --nm-6: 24px;
+  --nm-8: 32px;
+
+  /* type */
+  --nm-font: "Schibsted Grotesk", system-ui, sans-serif;
+  --nm-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nm-text-xs: 12px;
+  --nm-text-sm: 13.5px;
+  --nm-text-md: 14.5px;
+  --nm-text-lg: 16px;
+  --nm-text-xl: 20px;
+  --nm-text-2xl: 26px;
+  --nm-text-3xl: 34px;
+
+  /* layout */
+  --nm-sidebar: 256px;
+  --nm-sidebar-collapsed: 72px;
+}
