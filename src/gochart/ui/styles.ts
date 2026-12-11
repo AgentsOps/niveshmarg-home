@@ -92,6 +92,11 @@ const CSS = `
 .gcx-item:hover{background:var(--gcx-hover)}
 .gcx-item.is-active{background:var(--gcx-accent-bg)}
 .gcx-item-sub{font-size:12px;color:var(--gcx-muted)}
+.gcx-item-wrap{display:flex;align-items:center;gap:2px}
+.gcx-item-wrap>.gcx-item{flex:1;min-width:0}
+.gcx-learn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;border-radius:6px;color:var(--gcx-muted);text-decoration:none}
+.gcx-learn:hover{background:var(--gcx-hover);color:var(--gcx-accent)}
+.gcx-learn:focus-visible{outline:2px solid var(--gcx-accent);outline-offset:1px}
 .gcx-swatch{width:10px;height:10px;border-radius:3px;flex:none}
 .gcx-toggle{position:relative;width:30px;height:16px;flex:none;border-radius:8px;background:var(--gcx-divider);transition:background .15s}
 .gcx-toggle::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}

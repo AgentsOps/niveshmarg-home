@@ -1,0 +1,359 @@
+/**
+ * The pattern registry: one row for every entry of docs/trading_pattern_catalogue.md except the
+ * candlestick patterns (docs/plans/gochart-trader-tools.md §4). Each row says which drawer of
+ * /go/chart shows it, its /learn page (or the closest one), whether it gives a trade (entry,
+ * stop, target) or is context only, and which engine detects it today, or the phase it is
+ * planned for. tests/gochart/registry.test.ts keeps this list and the catalogue in step.
+ *
+ * Also the /learn links for what the engines draw today (learnForPattern, learnForSmcPart,
+ * learnForSignal). Plain data: imported by the chart's client code and the server alike.
+ */
+
+export type CatalogueSection =
+  | "Classical chart patterns --- bullish reversal"
+  | "Classical chart patterns --- bearish reversal"
+  | "Classical chart patterns --- bullish continuation"
+  | "Classical chart patterns --- bearish continuation"
+  | "Classical chart patterns --- bilateral and neutral"
+  | "Harmonic patterns (bullish and bearish variants)"
+  | "SMC and ICT concepts"
+  | "Wyckoff structures"
+  | "Elliott Wave patterns"
+  | "Gap patterns"
+  | "Additional price-action setups";
+
+/** The rail drawer a detection is listed and switched in. */
+export type Drawer = "smc" | "patterns" | "cycles" | "priceaction";
+export type Side = "bull" | "bear" | "both";
+/** The plan's build phases for detectors not written yet. */
+export type Phase = "C1" | "C2" | "C3" | "C4" | "C5";
+
+export interface CatalogueEntry {
+  /** Exactly as the catalogue writes it. */
+  name: string;
+  section: CatalogueSection;
+  drawer: Drawer;
+  /** `/learn/<category>/<slug>`: its own page, or the closest one. */
+  learn: string;
+  side: Side;
+  /** Gives entry, stop and target (a signal), or is drawn as context only. */
+  trades: boolean;
+  /** The engine output that detects it today (`pattern:<key>` or `smc:<part>`), else null. */
+  detector: string | null;
+  /** When it is not detected yet: the phase that adds it. */
+  phase: Phase | null;
+  /** Another catalogue entry this is a second name for: one detector, one signal. */
+  aliasOf?: string;
+}
+
+type Row = [name: string, learn: string, side: Side, trades: boolean, detector?: string | null, aliasOf?: string];
+
+const CP = "/learn/chart-patterns/";
+const HP = "/learn/harmonic-patterns/";
+const SM = "/learn/smart-money-concepts/";
+const WY = "/learn/wyckoff/";
+const EW = "/learn/elliott-wave/";
+const GP = "/learn/gap-patterns/";
+const PA = "/learn/price-action/";
+
+function section(name: CatalogueSection, drawer: Drawer, phase: Phase, rows: Row[]): CatalogueEntry[] {
+  return rows.map(([entry, learn, side, trades, detector = null, aliasOf]) => ({
+    name: entry,
+    section: name,
+    drawer,
+    learn,
+    side,
+    trades,
+    detector,
+    phase: detector ? null : phase,
+    ...(aliasOf ? { aliasOf } : {}),
+  }));
+}
+
+export const CATALOGUE: CatalogueEntry[] = [
+  ...section("Classical chart patterns --- bullish reversal", "patterns", "C2", [
+    ["Inverse Head and Shoulders", `${CP}inverse-head-and-shoulders`, "bull", true, "pattern:head_shoulders"],
+    ["Double Bottom", `${CP}double-bottom`, "bull", true, "pattern:double"],
+    ["Triple Bottom", `${CP}triple-bottom`, "bull", true, "pattern:triple"],
+    ["Rounding Bottom (Saucer)", `${CP}rounding-bottom`, "bull", true],
+    ["Falling Wedge", `${CP}falling-wedge`, "bull", true, "pattern:wedge"],
+    ["V-Shaped Bottom", `${CP}v-shaped-reversal`, "bull", true],
+    ["Diamond Bottom", `${CP}diamond`, "bull", true],
+    ["Island Bottom", `${CP}island-reversal`, "bull", true],
+    ["Adam and Adam Double Bottom", `${CP}adam-and-eve`, "bull", true],
+    ["Adam and Eve Double Bottom", `${CP}adam-and-eve`, "bull", true],
+    ["Eve and Adam Double Bottom", `${CP}adam-and-eve`, "bull", true],
+    ["Eve and Eve Double Bottom", `${CP}adam-and-eve`, "bull", true],
+    ["Bump and Run Reversal Bottom", `${CP}bump-and-run-reversal`, "bull", true],
+    ["Broadening Bottom", `${CP}broadening-formation`, "bull", true],
+    ["Bullish Quasimodo", `${CP}quasimodo`, "bull", true],
+    ["1-2-3 Bullish Reversal", `${CP}one-two-three-reversal`, "bull", true],
+    ["Bullish Swing Failure Pattern", `${CP}swing-failure-pattern`, "bull", true],
+    ["Complex Inverse Head and Shoulders", `${CP}complex-head-and-shoulders`, "bull", true],
+  ]),
+  ...section("Classical chart patterns --- bearish reversal", "patterns", "C2", [
+    ["Head and Shoulders", `${CP}head-and-shoulders`, "bear", true, "pattern:head_shoulders"],
+    ["Double Top", `${CP}double-top`, "bear", true, "pattern:double"],
+    ["Triple Top", `${CP}triple-top`, "bear", true, "pattern:triple"],
+    ["Rounding Top", `${CP}rounding-top`, "bear", true],
+    ["Rising Wedge", `${CP}rising-wedge`, "bear", true, "pattern:wedge"],
+    ["Inverted V-Shaped Top", `${CP}v-shaped-reversal`, "bear", true],
+    ["Diamond Top", `${CP}diamond`, "bear", true],
+    ["Island Top", `${CP}island-reversal`, "bear", true],
+    ["Adam and Adam Double Top", `${CP}adam-and-eve`, "bear", true],
+    ["Adam and Eve Double Top", `${CP}adam-and-eve`, "bear", true],
+    ["Eve and Adam Double Top", `${CP}adam-and-eve`, "bear", true],
+    ["Eve and Eve Double Top", `${CP}adam-and-eve`, "bear", true],
+    ["Bump and Run Reversal Top", `${CP}bump-and-run-reversal`, "bear", true],
+    ["Broadening Top", `${CP}broadening-formation`, "bear", true],
+    ["Bearish Quasimodo", `${CP}quasimodo`, "bear", true],
+    ["1-2-3 Bearish Reversal", `${CP}one-two-three-reversal`, "bear", true],
+    ["Bearish Swing Failure Pattern", `${CP}swing-failure-pattern`, "bear", true],
+    ["Complex Head and Shoulders", `${CP}complex-head-and-shoulders`, "bear", true],
+  ]),
+  ...section("Classical chart patterns --- bullish continuation", "patterns", "C2", [
+    ["Bull Flag", `${CP}bull-flag`, "bull", true, "pattern:flag"],
+    ["Bullish Pennant", `${CP}bull-pennant`, "bull", true, "pattern:flag"],
+    ["Ascending Triangle", `${CP}ascending-triangle`, "bull", true, "pattern:triangle"],
+    ["Cup and Handle", `${CP}cup-and-handle`, "bull", true, "pattern:cup_handle"],
+    ["Bullish Rectangle", `${CP}rectangle`, "bull", true, "pattern:rectangle"],
+    ["High Tight Flag", `${CP}high-tight-flag`, "bull", true],
+    ["Bullish Falling Wedge", `${CP}falling-wedge`, "bull", true, "pattern:wedge"],
+    ["Bullish Symmetrical Triangle", `${CP}symmetrical-triangle`, "bull", true, "pattern:triangle"],
+    ["Ascending Channel Continuation", `${CP}ascending-channel`, "bull", true],
+    ["Bullish Measured Move", `${CP}measured-move`, "bull", true],
+    ["Bullish Staircase", `${CP}staircase`, "bull", true],
+    ["Bullish Pipe Formation", `${CP}pipe`, "bull", true],
+  ]),
+  ...section("Classical chart patterns --- bearish continuation", "patterns", "C2", [
+    ["Bear Flag", `${CP}bear-flag`, "bear", true, "pattern:flag"],
+    ["Bearish Pennant", `${CP}bear-pennant`, "bear", true, "pattern:flag"],
+    ["Descending Triangle", `${CP}descending-triangle`, "bear", true, "pattern:triangle"],
+    ["Inverted Cup and Handle", `${CP}inverted-cup-and-handle`, "bear", true, "pattern:cup_handle"],
+    ["Bearish Rectangle", `${CP}rectangle`, "bear", true, "pattern:rectangle"],
+    ["Bearish Rising Wedge", `${CP}rising-wedge`, "bear", true, "pattern:wedge"],
+    ["Bearish Symmetrical Triangle", `${CP}symmetrical-triangle`, "bear", true, "pattern:triangle"],
+    ["Descending Channel Continuation", `${CP}descending-channel`, "bear", true],
+    ["Bearish Measured Move", `${CP}measured-move`, "bear", true],
+    ["Bearish Staircase", `${CP}staircase`, "bear", true],
+    ["Bearish Pipe Formation", `${CP}pipe`, "bear", true],
+  ]),
+  ...section("Classical chart patterns --- bilateral and neutral", "patterns", "C2", [
+    ["Symmetrical Triangle", `${CP}symmetrical-triangle`, "both", true, "pattern:triangle"],
+    ["Broadening Formation", `${CP}broadening-formation`, "both", true],
+    ["Megaphone Pattern", `${CP}broadening-formation`, "both", true, null, "Broadening Formation"],
+    ["Diamond Formation", `${CP}diamond`, "both", true],
+    ["Rectangle Formation", `${CP}rectangle`, "both", true, "pattern:rectangle"],
+    ["Ascending Channel", `${CP}ascending-channel`, "both", true, "pattern:channel"],
+    ["Descending Channel", `${CP}descending-channel`, "both", true, "pattern:channel"],
+    ["Horizontal Channel", `${CP}rectangle`, "both", true],
+    ["Ascending Broadening Wedge", `${CP}broadening-wedge`, "both", true],
+    ["Descending Broadening Wedge", `${CP}broadening-wedge`, "both", true],
+    ["Expanding Triangle", `${CP}broadening-formation`, "both", true, null, "Broadening Formation"],
+    ["Contracting Triangle", `${CP}symmetrical-triangle`, "both", true, "pattern:triangle", "Symmetrical Triangle"],
+    ["Broadening Right-Angled Ascending Formation", `${CP}right-angled-broadening`, "both", true],
+    ["Broadening Right-Angled Descending Formation", `${CP}right-angled-broadening`, "both", true],
+  ]),
+  ...section("Harmonic patterns (bullish and bearish variants)", "patterns", "C2", [
+    ["AB=CD", `${HP}abcd-pattern`, "both", true],
+    ["Alternate AB=CD", `${HP}abcd-pattern`, "both", true],
+    ["Gartley", `${HP}gartley`, "both", true],
+    ["Bat", `${HP}bat`, "both", true],
+    ["Alternate Bat", `${HP}bat`, "both", true],
+    ["Butterfly", `${HP}butterfly`, "both", true],
+    ["Crab", `${HP}crab`, "both", true],
+    ["Deep Crab", `${HP}crab`, "both", true],
+    ["Shark", `${HP}shark`, "both", true],
+    ["Cypher", `${HP}cypher`, "both", true],
+    ["5-0 Pattern", `${HP}five-zero-pattern`, "both", true],
+    ["Three Drives Pattern", `${HP}three-drives`, "both", true],
+  ]),
+  ...section("SMC and ICT concepts", "smc", "C1", [
+    ["Break of Structure (BOS)", `${SM}break-of-structure`, "both", false, "smc:structure"],
+    ["Change of Character (CHoCH)", `${SM}change-of-character`, "both", false, "smc:structure"],
+    ["Market Structure Shift (MSS)", `${SM}change-of-character`, "both", false],
+    ["Bullish Order Block", `${SM}order-block`, "bull", true, "smc:ob"],
+    ["Bearish Order Block", `${SM}order-block`, "bear", true, "smc:ob"],
+    ["Bullish Fair Value Gap (FVG)", `${SM}fair-value-gap`, "bull", true, "smc:fvg"],
+    ["Bearish Fair Value Gap", `${SM}fair-value-gap`, "bear", true, "smc:fvg"],
+    ["Inverse Fair Value Gap (IFVG)", `${SM}inverse-fvg`, "both", true],
+    ["Balanced Price Range (BPR)", `${SM}balanced-price-range`, "both", true],
+    ["Bullish Breaker Block", `${SM}breaker-block`, "bull", true],
+    ["Bearish Breaker Block", `${SM}breaker-block`, "bear", true],
+    ["Bullish Mitigation Block", `${SM}mitigation-block`, "bull", true],
+    ["Bearish Mitigation Block", `${SM}mitigation-block`, "bear", true],
+    ["Rejection Block", `${SM}rejection-block`, "both", true],
+    ["Propulsion Block", `${SM}propulsion-block`, "both", true],
+    ["Liquidity Sweep", `${SM}liquidity-sweep`, "both", false, "smc:liquidity"],
+    ["Liquidity Grab", `${SM}liquidity-sweep`, "both", false, "smc:liquidity", "Liquidity Sweep"],
+    ["Buy-Side Liquidity", `${SM}liquidity`, "bear", false, "smc:liquidity"],
+    ["Sell-Side Liquidity", `${SM}liquidity`, "bull", false, "smc:liquidity"],
+    ["Equal Highs (EQH)", `${SM}equal-highs-lows`, "bear", false],
+    ["Equal Lows (EQL)", `${SM}equal-highs-lows`, "bull", false],
+    ["Inducement", `${SM}inducement`, "both", false],
+    ["Displacement", `${SM}displacement`, "both", false],
+    ["Optimal Trade Entry (OTE)", `${SM}optimal-trade-entry`, "both", true],
+    ["Premium and Discount Zones", `${SM}premium-and-discount`, "both", false, "smc:range"],
+    ["Internal Range Liquidity", `${SM}range-liquidity`, "both", false],
+    ["External Range Liquidity", `${SM}range-liquidity`, "both", false],
+    ["Liquidity Void", `${SM}liquidity-void`, "both", false],
+    ["Volume Imbalance", `${SM}volume-imbalance`, "both", false],
+    ["Power of Three (AMD)", `${SM}power-of-three`, "both", false],
+    ["Judas Swing", `${SM}judas-swing`, "both", true],
+    ["Turtle Soup", `${SM}turtle-soup`, "both", true],
+    ["ICT Silver Bullet Setup", `${SM}silver-bullet`, "both", true],
+    ["Market Maker Buy Model", `${SM}market-maker-model`, "bull", false],
+    ["Market Maker Sell Model", `${SM}market-maker-model`, "bear", false],
+    ["Unicorn Model", `${SM}unicorn-model`, "both", true],
+    ["Change in State of Delivery (CISD)", `${SM}change-in-state-of-delivery`, "both", false],
+  ]),
+  ...section("Wyckoff structures", "cycles", "C4", [
+    ["Accumulation", `${WY}wyckoff-accumulation`, "bull", false],
+    ["Distribution", `${WY}wyckoff-distribution`, "bear", false],
+    ["Reaccumulation", `${WY}wyckoff-reaccumulation`, "bull", false],
+    ["Redistribution", `${WY}wyckoff-redistribution`, "bear", false],
+    ["Spring", `${WY}wyckoff-spring`, "bull", false],
+    ["Upthrust (UT)", `${WY}wyckoff-upthrust`, "bear", false],
+    ["Upthrust After Distribution (UTAD)", `${WY}wyckoff-upthrust`, "bear", false],
+    ["Selling Climax (SC)", `${WY}wyckoff-climax`, "bull", false],
+    ["Buying Climax (BC)", `${WY}wyckoff-climax`, "bear", false],
+    ["Automatic Rally (AR)", `${WY}wyckoff-automatic-rally`, "bull", false],
+    ["Automatic Reaction (AR)", `${WY}wyckoff-automatic-rally`, "bear", false],
+    ["Secondary Test (ST)", `${WY}wyckoff-secondary-test`, "both", false],
+    ["Sign of Strength (SOS)", `${WY}wyckoff-sign-of-strength`, "bull", false],
+    ["Sign of Weakness (SOW)", `${WY}wyckoff-sign-of-strength`, "bear", false],
+    ["Last Point of Support (LPS)", `${WY}wyckoff-last-point-of-support`, "bull", false],
+    ["Last Point of Supply (LPSY)", `${WY}wyckoff-last-point-of-support`, "bear", false],
+    ["Jump Across the Creek (JAC)", `${WY}wyckoff-jump-across-the-creek`, "bull", false],
+    ["Back Up to the Creek (BUC)", `${WY}wyckoff-jump-across-the-creek`, "bull", false],
+    ["Preliminary Support (PS)", `${WY}wyckoff-preliminary-support`, "bull", false],
+    ["Preliminary Supply (PSY)", `${WY}wyckoff-preliminary-support`, "bear", false],
+  ]),
+  ...section("Elliott Wave patterns", "cycles", "C5", [
+    ["Five-Wave Impulse", `${EW}five-wave-impulse`, "both", false],
+    ["ABC Correction", `${EW}abc-correction`, "both", false],
+    ["Zigzag Correction", `${EW}zigzag-correction`, "both", false],
+    ["Double Zigzag", `${EW}double-zigzag`, "both", false],
+    ["Triple Zigzag", `${EW}double-zigzag`, "both", false],
+    ["Regular Flat", `${EW}regular-flat`, "both", false],
+    ["Expanded Flat", `${EW}expanded-flat`, "both", false],
+    ["Running Flat", `${EW}running-flat`, "both", false],
+    ["Contracting Triangle", `${EW}elliott-triangle`, "both", false],
+    ["Expanding Triangle", `${EW}elliott-triangle`, "both", false],
+    ["Barrier Triangle", `${EW}elliott-triangle`, "both", false],
+    ["Running Triangle", `${EW}elliott-triangle`, "both", false],
+    ["Leading Diagonal", `${EW}leading-diagonal`, "both", false],
+    ["Ending Diagonal", `${EW}ending-diagonal`, "both", false],
+    ["Double Three (WXY)", `${EW}double-three`, "both", false],
+    ["Triple Three (WXYXZ)", `${EW}double-three`, "both", false],
+    ["Extended Impulse", `${EW}extended-impulse`, "both", false],
+    ["Truncated Fifth Wave", `${EW}truncated-fifth`, "both", false],
+  ]),
+  ...section("Gap patterns", "priceaction", "C3", [
+    ["Common Gap", `${GP}common-gap`, "both", false],
+    ["Breakaway Gap", `${GP}breakaway-gap`, "both", false],
+    ["Runaway Gap", `${GP}runaway-gap`, "both", false],
+    ["Measuring Gap", `${GP}runaway-gap`, "both", false, null, "Runaway Gap"],
+    ["Exhaustion Gap", `${GP}exhaustion-gap`, "both", false],
+    ["Island Reversal Gap", `${CP}island-reversal`, "both", false],
+    ["Gap Up", `${GP}gap-up-and-gap-down`, "bull", false],
+    ["Gap Down", `${GP}gap-up-and-gap-down`, "bear", false],
+    ["Gap and Go", `${GP}gap-and-go`, "both", true],
+    ["Gap Fill", `${GP}gap-fill`, "both", false],
+    ["Gap Fade", `${GP}gap-fade`, "both", true],
+  ]),
+  ...section("Additional price-action setups", "priceaction", "C3", [
+    ["ABCD Pattern", `${HP}abcd-pattern`, "both", true, null, "AB=CD"],
+    ["Wolfe Wave", `${PA}wolfe-wave`, "both", true],
+    ["Ross Hook", `${PA}ross-hook`, "both", true],
+    ["Darvas Box", `${PA}darvas-box`, "both", true],
+    ["Opening Range Breakout (ORB)", `${PA}opening-range-breakout`, "both", true],
+    ["Initial Balance Breakout", `${PA}initial-balance-breakout`, "both", true],
+    ["NR4 (Narrow Range 4)", `${PA}narrow-range`, "both", false],
+    ["NR7 (Narrow Range 7)", `${PA}narrow-range`, "both", false],
+    ["Inside Day", `${PA}inside-inside`, "both", false],
+    ["Outside Day", `${PA}outside-inside`, "both", false],
+    ["Inside-Inside Pattern", `${PA}inside-inside`, "both", true],
+    ["Outside-Inside Pattern", `${PA}outside-inside`, "both", true],
+    ["Volatility Contraction Pattern (VCP)", `${PA}volatility-contraction-pattern`, "bull", true],
+    ["Bull Trap", `${PA}bull-and-bear-trap`, "bear", true],
+    ["Bear Trap", `${PA}bull-and-bear-trap`, "bull", true],
+    ["Failed Breakout", `${PA}bull-and-bear-trap`, "bear", true, null, "Bull Trap"],
+    ["Failed Breakdown", `${PA}bull-and-bear-trap`, "bull", true, null, "Bear Trap"],
+    ["Breakout and Retest", `${PA}breakout-and-retest`, "bull", true],
+    ["Breakdown and Retest", `${PA}breakout-and-retest`, "bear", true],
+    ["Support Resistance Flip", `${PA}support-resistance-flip`, "both", true],
+    ["Trendline Breakout", `${PA}trendline-break`, "bull", true],
+    ["Trendline Breakdown", `${PA}trendline-break`, "bear", true],
+    ["Higher High and Higher Low", `${SM}market-structure`, "bull", false],
+    ["Lower High and Lower Low", `${SM}market-structure`, "bear", false],
+    ["Liquidity Sweep and Reclaim", `${SM}liquidity-sweep`, "both", true, "smc:liquidity"],
+    ["Compression Breakout", `${PA}compression-breakout`, "both", true],
+    ["First Pullback", `${PA}first-pullback`, "both", true],
+    ["Second Entry Pattern", `${PA}second-entry`, "both", true],
+    ["Three Pushes Up", `${PA}three-pushes`, "bear", true],
+    ["Three Pushes Down", `${PA}three-pushes`, "bull", true],
+  ]),
+];
+
+// ---------------------------------------------------------------- links for today's engines
+
+/** The chart pattern families the engine detects (chartPatterns.ts PATTERN_KEYS): bull and bear pages. */
+const PATTERN_LEARN: Record<string, { bull: string; bear: string }> = {
+  head_shoulders: { bull: `${CP}inverse-head-and-shoulders`, bear: `${CP}head-and-shoulders` },
+  double: { bull: `${CP}double-bottom`, bear: `${CP}double-top` },
+  triple: { bull: `${CP}triple-bottom`, bear: `${CP}triple-top` },
+  rectangle: { bull: `${CP}rectangle`, bear: `${CP}rectangle` },
+  triangle: { bull: `${CP}symmetrical-triangle`, bear: `${CP}symmetrical-triangle` },
+  wedge: { bull: `${CP}falling-wedge`, bear: `${CP}rising-wedge` },
+  // The engine trades a descending channel's breakout up and an ascending channel's breakdown
+  channel: { bull: `${CP}descending-channel`, bear: `${CP}ascending-channel` },
+  flag: { bull: `${CP}bull-flag`, bear: `${CP}bear-flag` },
+  cup_handle: { bull: `${CP}cup-and-handle`, bear: `${CP}inverted-cup-and-handle` },
+};
+
+/** A pattern family's /learn page for one side; `name` ("Ascending triangle breakout") picks a triangle's own page. */
+export function learnForPattern(key: string, side: "bull" | "bear", name = ""): string | null {
+  if (key === "triangle") {
+    if (/ascending/i.test(name)) return `${CP}ascending-triangle`;
+    if (/descending/i.test(name)) return `${CP}descending-triangle`;
+  }
+  if (key === "flag" && /pennant/i.test(name)) return side === "bull" ? `${CP}bull-pennant` : `${CP}bear-pennant`;
+  return PATTERN_LEARN[key]?.[side] ?? null;
+}
+
+/** The family's main page, for the drawer's row (the bearish form's, as the catalogue lists tops first). */
+export function learnForPatternFamily(key: string): string | null {
+  return PATTERN_LEARN[key]?.bear ?? null;
+}
+
+const SMC_PART_LEARN: Record<string, string> = {
+  ob: `${SM}order-block`,
+  fvg: `${SM}fair-value-gap`,
+  structure: `${SM}market-structure`,
+  liquidity: `${SM}liquidity-sweep`,
+  range: `${SM}premium-and-discount`,
+  setup: `${SM}order-block`,
+};
+
+/** The /learn page of a part of the SMC study (studyParts.ts SMC_PARTS). */
+export function learnForSmcPart(key: string): string | null {
+  return SMC_PART_LEARN[key] ?? null;
+}
+
+/** A signal's /learn page: its pattern's for a pattern signal, its setup's for an SMC one. */
+export function learnForSignal(sig: { source?: string; pattern_key?: string; setup?: string; action?: string; direction?: string; pattern?: string }): string | null {
+  const bull = sig.action === "BUY" || sig.direction === "LONG";
+  if (sig.source === "SMC") return sig.setup === "FVG" ? `${SM}fair-value-gap` : `${SM}order-block`;
+  if (sig.pattern_key) return learnForPattern(sig.pattern_key, bull ? "bull" : "bear", sig.pattern || "");
+  return null;
+}
+
+/** Every /learn path this file links to (the registry test checks each exists). */
+export function allLearnLinks(): string[] {
+  const out = new Set<string>(CATALOGUE.map((e) => e.learn));
+  for (const v of Object.values(PATTERN_LEARN)) [v.bull, v.bear].forEach((p) => out.add(p));
+  for (const v of Object.values(SMC_PART_LEARN)) out.add(v);
+  [`${CP}ascending-triangle`, `${CP}descending-triangle`, `${CP}bull-pennant`, `${CP}bear-pennant`].forEach((p) => out.add(p));
+  return [...out];
+}

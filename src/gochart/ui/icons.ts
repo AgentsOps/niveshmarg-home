@@ -6,6 +6,14 @@ export const ICONS: Record<string, string[]> = {
     studies: ['M12 3l9 5-9 5-9-5 9-5z', 'M3 13l9 5 9-5', 'M3 17.5l9 5 9-5'],
     // Strategy runner: play inside a ring
     runner: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M10 8.5v7l5.5-3.5z'],
+    // Smart Money Concepts: an order block with price leaving it upward
+    smc: ['M3 14h9v6H3z', 'M6 11l5-5 3 3 6-6', 'M16 3h4v4'],
+    // Chart patterns: a head and shoulders over its neckline
+    patterns: ['M2 18L6 12L9 15L12 6L15 15L18 12L22 18', 'M4 15.5h16'],
+    // Key levels: price lines, the middle one dashed
+    levels: ['M3 6h18', 'M3 12h3.5', 'M10.25 12h3.5', 'M17.5 12h3.5', 'M3 18h18'],
+    // Exchange sessions: a clock
+    sessions: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3.5 2'],
     // Live signals: broadcast waves
     signals: ['M12 12h.01', 'M8.5 15.5a5 5 0 0 1 0-7', 'M15.5 8.5a5 5 0 0 1 0 7', 'M5.6 18.4a9 9 0 0 1 0-12.8', 'M18.4 5.6a9 9 0 0 1 0 12.8'],
     // Trade: up and down arrows (buy / sell)

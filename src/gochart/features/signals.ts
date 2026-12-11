@@ -1,7 +1,9 @@
 /**
  * Live signals: the chart's pattern and SMC signals at its interval (from the same APIs the
  * studies use), with each setup type's win rate backtested on the chart's history, and the levels
- * drawn on the chart on click (for the skipped patterns too). Ported from niveshmarg-edge's
+ * drawn on the chart on click (for the skipped patterns too), a link to each setup's /learn page,
+ * and the Entry arrows switch: a buy / sell arrow at every listed signal's entry, drawn whether or
+ * not the panel is open (moved here from the Studies panel in Phase A). Ported from niveshmarg-edge's
  * features/signals.ts without its AI check, runner signals and recorded-signal excursions (no
  * database here).
  */
@@ -11,6 +13,8 @@ import { fill, fmt, h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import type { Panel, PanelHead } from '../ui/shell';
 import type { MarketData } from './data';
+import { learnLink, toggleRow, type StudyStore } from './studies';
+import { learnForSignal } from '@/lib/quant/registry';
 import { LEVEL } from '../ui/palette';
 
 const REFRESH_MS = 60_000;
@@ -48,6 +52,25 @@ export function isLong(sig: any): boolean {
     return sig.action === 'BUY' || sig.direction === 'LONG';
 }
 
+/**
+ * A buy (up) or sell (down) arrow at each signal's bar and entry price, its setup and levels in
+ * the tooltip. Signals without a time or an entry are skipped. Returns how many were drawn.
+ */
+export function drawSignalArrows(layer: OverlayLayer, signals: any[], decimals = 2): number {
+    let drawn = 0;
+    const px = (v: unknown) => fmt.price(v, decimals);
+    for (const sig of Array.isArray(signals) ? signals : []) {
+        const t = num(sig?.signal_time) ?? num(sig?.time);
+        const entry = num(sig?.entry_price) ?? num(sig?.price);
+        if (t === null || entry === null) continue;
+        const long = isLong(sig);
+        const tip = `${long ? 'BUY' : 'SELL'} · ${signalName(sig)} · entry ${px(entry)} · SL ${px(sig.stop_loss)} · TP ${px(sig.tp1)}`;
+        layer.arrow(t, entry, long ? 'buy' : 'sell', '', tip);
+        drawn += 1;
+    }
+    return drawn;
+}
+
 export class SignalsPanel implements Panel {
     id = 'signals';
     title = 'Live signals';
@@ -63,14 +86,21 @@ export class SignalsPanel implements Panel {
     private skipped: any[] = [];
     private selected: string | null = null;
     private layer: OverlayLayer;
+    private arrowLayer: OverlayLayer;
+    private arrowStatus = h('div', { class: 'gcx-item-sub' });
+    private arrowSeq = 0;
+    private loadFailed = false;
+    private store: StudyStore;
     private timer: ReturnType<typeof setInterval> | null = null;
     private seq = 0;
     private onDot: (tone: 'accent' | null) => void;
 
-    constructor(hub: ChartHub, data: MarketData, onDot: (tone: 'accent' | null) => void = () => {}) {
+    constructor(hub: ChartHub, data: MarketData, store: StudyStore, onDot: (tone: 'accent' | null) => void = () => {}) {
         this.hub = hub;
         this.data = data;
+        this.store = store;
         this.layer = new OverlayLayer(hub, 'signal');
+        this.arrowLayer = new OverlayLayer(hub, 'signal-arrows');
         this.onDot = onDot;
         hub.on('symbol', () => {
             this.selected = null;
@@ -95,7 +125,15 @@ export class SignalsPanel implements Panel {
                 },
             }, key === 'all' ? 'All' : 'Active')));
         head.setActions(h('button', { class: 'gcx-icon-btn', type: 'button', title: 'Refresh', 'aria-label': 'Refresh signals', onClick: () => this.load(true) }, icon(ICONS.refresh, 16)));
-        fill(body, h('div', { class: 'gcx-row is-between', style: { marginBottom: '10px' } }, seg, this.status), this.list);
+        if (!this.arrowStatus.textContent) this.arrowStatus.textContent = this.store.choices.arrows ? 'Waiting for the chart…' : 'Off';
+        fill(body,
+            toggleRow('Entry arrows', this.store.choices.arrows, (on) => {
+                this.store.choices.arrows = on;
+                this.store.save();
+                this.drawArrows();
+            }, { strong: true, sub: this.arrowStatus }),
+            h('div', { class: 'gcx-divider' }),
+            h('div', { class: 'gcx-row is-between', style: { marginBottom: '10px' } }, seg, this.status), this.list);
         this.render();
     }
 
@@ -124,7 +162,21 @@ export class SignalsPanel implements Panel {
         this.status.textContent = failed.length ? `Could not load ${failed.join(' and ')}` : `${this.hub.timeframe} · updated ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
         this.onDot(this.signals.some((s) => s.status === 'ACTIVE' && (num(s.bars_ago) ?? 99) <= 3) ? 'accent' : null);
         this.head?.setSub(String(this.signals.length || ''));
+        this.loadFailed = failed.length > 0;
         this.render();
+        this.drawArrows();
+    }
+
+    /** The entry arrows of the listed signals, or none when switched off. */
+    private async drawArrows(): Promise<void> {
+        const seq = ++this.arrowSeq;
+        const stale = () => seq !== this.arrowSeq;
+        this.arrowLayer.begin();
+        const n = this.store.choices.arrows ? drawSignalArrows(this.arrowLayer, this.signals, this.hub.decimals) : 0;
+        if (!(await this.arrowLayer.commit(stale))) return;
+        this.arrowStatus.textContent = this.store.choices.arrows
+            ? `${n} signal${n === 1 ? '' : 's'} on the chart${this.loadFailed ? ' · some signals not loaded' : ''}`
+            : 'Off';
     }
 
     private render(): void {
@@ -162,7 +214,7 @@ export class SignalsPanel implements Panel {
                 h('div', { class: 'gcx-row', style: { minWidth: '0' } },
                     h('span', { class: 'gcx-tag' }, long ? 'BUY' : 'SELL'),
                     h('span', { style: { fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, signalName(sig))),
-                h('span', { class: 'gcx-tag' }, 'skipped')),
+                h('span', { class: 'gcx-row', style: { gap: '4px' } }, this.learn(sig), h('span', { class: 'gcx-tag' }, 'skipped'))),
             h('div', { class: 'gcx-muted', style: { fontSize: '12px', margin: '4px 0 8px' } },
                 t !== null ? fmt.time(t) : '', num(sig.bars_ago) !== null ? ` · ${sig.bars_ago} bars ago` : '',
                 num(sig.quality) !== null ? ` · quality ${Math.round(sig.quality)}` : ''),
@@ -186,7 +238,9 @@ export class SignalsPanel implements Panel {
                 h('div', { class: 'gcx-row', style: { minWidth: '0' } },
                     h('span', { class: `gcx-tag ${long ? 'is-up' : 'is-down'}` }, long ? 'BUY' : 'SELL'),
                     h('span', { style: { fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, signalName(sig))),
-                h('span', { class: `gcx-tag ${STATUS_TAG[sig.status] || ''}` }, String(sig.status || '').replace(/_/g, ' ').toLowerCase())),
+                h('span', { class: 'gcx-row', style: { gap: '4px' } },
+                    this.learn(sig),
+                    h('span', { class: `gcx-tag ${STATUS_TAG[sig.status] || ''}` }, String(sig.status || '').replace(/_/g, ' ').toLowerCase()))),
             h('div', { class: 'gcx-muted', style: { fontSize: '12px', margin: '4px 0 8px' } },
                 t !== null ? fmt.time(t) : '', num(sig.bars_ago) !== null ? ` · ${sig.bars_ago} bars ago` : '', sig.timeframe ? ` · ${sig.timeframe}` : ''),
             h('dl', { class: 'gcx-kv is-3' },
@@ -202,6 +256,15 @@ export class SignalsPanel implements Panel {
                 h('span', { class: 'gcx-muted' }, `${wr.label}: ${wr.wins} of ${wr.decided} decided reached target 1`)) : null,
             sig.primary_reason ? h('div', { style: { marginTop: '8px', fontSize: '12px', color: 'var(--gcx-text-2)' } }, sig.primary_reason) : null);
         return card;
+    }
+
+    /** The /learn link of a signal's setup (a click on it opens the page, not the signal). */
+    private learn(sig: any): HTMLElement | null {
+        const href = learnForSignal(sig);
+        if (!href) return null;
+        const link = learnLink(href, signalName(sig));
+        link.addEventListener('click', (e) => e.stopPropagation());
+        return link;
     }
 
     /** Draw a signal's levels and bring its bar into view (click again to clear). */
@@ -247,5 +310,6 @@ export class SignalsPanel implements Panel {
     destroy(): void {
         this.hide();
         this.layer.clear();
+        this.arrowLayer.clear();
     }
 }

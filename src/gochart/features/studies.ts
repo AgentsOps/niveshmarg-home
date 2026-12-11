@@ -1,41 +1,30 @@
 /**
- * Studies: our own studies GoCharting does not have, drawn with GoCharting shapes (ported from
- * niveshmarg-edge's features/studies.ts; the engines behind the APIs are src/lib/quant).
+ * The studies' shared parts (ported from niveshmarg-edge's features/studies.ts; the engines behind
+ * the APIs are src/lib/quant): the saved choices, how each study is drawn with GoCharting shapes,
+ * and the rows the drawers are built from. The drawers themselves are features/studyDrawers.ts:
+ * Smart Money Concepts, Chart patterns, Key levels and Exchange sessions, each with its own rail
+ * icon; the entry arrows are switched in Live signals (features/signals.ts).
  * - Smart Money Concepts (/api/gochart/smc/): order blocks, fair value gaps, BOS / CHoCH,
  *   liquidity sweeps, the dealing range's equilibrium and the current setup's levels.
  * - Chart patterns (/api/gochart/patterns/): outlines and breakout lines, each pattern's name
- *   written along its breakout line at the line's angle (drawPatterns), with each family's
- *   win rate, backtested on the chart's history (levels only for a signal picked in Live signals).
- * - Entry arrows: a buy / sell arrow at each pattern and SMC signal's entry (the signals the
- *   Live signals panel lists), whether or not those studies are on.
+ *   written along its breakout line at the line's angle (drawPatterns). Pattern lines are faded
+ *   (Line opacity, 10–100 %, 20 % until changed) so the candles stay readable; the names along
+ *   them keep their full colour.
  * - Key levels (/api/gochart/levels/): the prior month, week, day and session highs and lows,
  *   the same on every interval, each a ray from the bar that printed it (drawLevels). Levels
  *   at one price share a line ("PDH · PSH"); one price has traded through since is dotted.
  * - Exchange sessions (features/sessions.ts): Sydney, Tokyo, India, London and New York trading
- *   hours as boxes over each session's range, in each exchange's own time zone (drawSessions),
- *   as TradingView's Trading Sessions study; read off the chart's bars, intraday intervals only.
- * Pattern lines are faded (Line opacity, 10–100 %, 20 % until changed) so the candles stay
- * readable; the names along them keep their full colour.
- * All but exchange sessions are on until switched off (as the chart workspace's saved layouts usually have them);
- * choices are kept per browser (localStorage) and redrawn when the symbol or interval changes and
- * after each bar the live feed closes ('studiesStale', features/data.ts).
- * A redraw only adds and removes the shapes that changed (OverlayLayer.begin / commit), a slice
- * at a time, so the chart stays responsive with both studies on.
+ *   hours as boxes over each session's range, in each exchange's own time zone (drawSessions).
+ * All but exchange sessions are on until switched off; choices are kept per browser (one
+ * localStorage entry, as before the split, so saved choices carry over).
  */
-import type { ChartHub } from '../hub';
 import { OverlayLayer, type Dash } from '../overlay';
-import { fill, fmt, h, num } from '../ui/dom';
-import type { Panel, PanelHead } from '../ui/shell';
-import type { MarketData } from './data';
-import {
-    DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MAX_SESSION_STEP, MIN_SESSION_DAYS,
-    ownSession, sessionBoxes, sessionClock, type SessionBox,
-} from './sessions';
-import { isLong, mergeSignals, signalName } from './signals';
+import { h, icon, num } from '../ui/dom';
+import { ICONS } from '../ui/icons';
+import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
 import { LEVEL_PARTS, SMC_PARTS } from './studyParts';
 
 const STORE_KEY = 'gcx.studies';
-const REFRESH_MS = 60_000;
 
 export { SMC_PARTS };
 
@@ -75,7 +64,7 @@ export const MIN_LEVEL_WIDTH = 1;
 export const MAX_LEVEL_WIDTH = 5;
 export const DEFAULT_LEVEL_WIDTH = 3;
 
-function clampWidth(v: unknown): number {
+export function clampWidth(v: unknown): number {
     const n = num(v);
     return n === null ? DEFAULT_LEVEL_WIDTH : Math.min(MAX_LEVEL_WIDTH, Math.max(MIN_LEVEL_WIDTH, Math.round(n)));
 }
@@ -83,12 +72,12 @@ function clampWidth(v: unknown): number {
 export const MIN_PATTERN_OPACITY = 0.1;
 export const DEFAULT_PATTERN_OPACITY = 0.2;
 
-function clampDays(v: unknown): number {
+export function clampDays(v: unknown): number {
     const n = num(v);
     return n === null ? DEFAULT_SESSION_DAYS : Math.min(MAX_SESSION_DAYS, Math.max(MIN_SESSION_DAYS, Math.round(n)));
 }
 
-function clampOpacity(v: unknown): number {
+export function clampOpacity(v: unknown): number {
     const n = num(v);
     return n === null ? 1 : Math.min(1, Math.max(MIN_PATTERN_OPACITY, n));
 }
@@ -118,7 +107,7 @@ export function defaultChoices(): StudyChoices {
     };
 }
 
-function loadChoices(): StudyChoices {
+export function loadChoices(): StudyChoices {
     const base = defaultChoices();
     try {
         const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
@@ -142,6 +131,19 @@ function loadChoices(): StudyChoices {
         /* unreadable: defaults */
     }
     return base;
+}
+
+/** The study choices every drawer reads and writes, saved as one entry. */
+export class StudyStore {
+    choices: StudyChoices = loadChoices();
+
+    save(): void {
+        try {
+            localStorage.setItem(STORE_KEY, JSON.stringify(this.choices));
+        } catch {
+            /* private mode: the choice lasts this visit */
+        }
+    }
 }
 
 const DASH: Record<string, Dash> = { dashed: 'Dashed', dotted: 'Dotted', solid: 'Solid' };
@@ -261,25 +263,6 @@ export function drawPatterns(layer: OverlayLayer, data: any, kinds: Record<strin
 }
 
 /**
- * A buy (up) or sell (down) arrow at each signal's bar and entry price, its setup and levels in
- * the tooltip. Signals without a time or an entry are skipped. Returns how many were drawn.
- */
-export function drawSignalArrows(layer: OverlayLayer, signals: any[], decimals = 2): number {
-    let drawn = 0;
-    const px = (v: unknown) => fmt.price(v, decimals);
-    for (const sig of Array.isArray(signals) ? signals : []) {
-        const t = num(sig?.signal_time) ?? num(sig?.time);
-        const entry = num(sig?.entry_price) ?? num(sig?.price);
-        if (t === null || entry === null) continue;
-        const long = isLong(sig);
-        const tip = `${long ? 'BUY' : 'SELL'} · ${signalName(sig)} · entry ${px(entry)} · SL ${px(sig.stop_loss)} · TP ${px(sig.tp1)}`;
-        layer.arrow(t, entry, long ? 'buy' : 'sell', '', tip);
-        drawn += 1;
-    }
-    return drawn;
-}
-
-/**
  * Prior-period highs and lows of the periods chosen, each a ray from the bar that printed it.
  * Levels at the same price (at the chart's decimals) share one line labelled with all their
  * names, in the colour of the longest period. A level price has traded through since its period
@@ -331,7 +314,16 @@ export function drawSessions(layer: OverlayLayer, boxes: SessionBox[]): number {
     return drawn;
 }
 
-function toggleRow(label: string, on: boolean, onChange: (on: boolean) => void, opts: { swatch?: string; sub?: Node | string | null; strong?: boolean } = {}): HTMLButtonElement {
+export interface ToggleOpts {
+    swatch?: string;
+    sub?: Node | string | null;
+    strong?: boolean;
+    /** A /learn page: a book link after the switch, opening it in a new tab. */
+    learn?: string | null;
+}
+
+/** A switch row; with `learn`, the row and a link to its /learn page side by side. */
+export function toggleRow(label: string, on: boolean, onChange: (on: boolean) => void, opts: ToggleOpts = {}): HTMLElement {
     const knob = h('span', { class: on ? 'gcx-toggle is-on' : 'gcx-toggle' });
     const btn = h('button', { class: 'gcx-item', type: 'button', role: 'switch', 'aria-checked': String(on) },
         opts.swatch ? h('span', { class: 'gcx-swatch', style: { background: opts.swatch } }) : null,
@@ -343,14 +335,20 @@ function toggleRow(label: string, on: boolean, onChange: (on: boolean) => void, 
         knob.className = next ? 'gcx-toggle is-on' : 'gcx-toggle';
         onChange(next);
     });
-    return btn;
+    if (!opts.learn) return btn;
+    return h('div', { class: 'gcx-item-wrap' }, btn, learnLink(opts.learn, label));
+}
+
+/** A book icon linking to a /learn page (new tab). */
+export function learnLink(href: string, what: string): HTMLAnchorElement {
+    return h('a', { class: 'gcx-learn', href, target: '_blank', rel: 'noopener', title: `Learn: ${what}`, 'aria-label': `Learn about ${what} (opens in a new tab)` }, icon(ICONS.glossary, 15));
 }
 
 /**
  * A labelled slider over `min`–`max` (the input's own units, shown with `unit`); `onChange`
  * gets `toValue(input)`, at most every 150 ms while dragging.
  */
-function rangeRow(label: string, opts: { min: number; max: number; step: number; value: number; unit: string; toValue: (v: number) => number }, onChange: (v: number) => void): HTMLElement {
+export function rangeRow(label: string, opts: { min: number; max: number; step: number; value: number; unit: string; toValue: (v: number) => number }, onChange: (v: number) => void): HTMLElement {
     const out = h('span', { class: 'gcx-range-value' }, `${opts.value}${opts.unit}`);
     const input = h('input', {
         class: 'gcx-range', type: 'range', min: String(opts.min), max: String(opts.max), step: String(opts.step),
@@ -372,358 +370,13 @@ function rangeRow(label: string, opts: { min: number; max: number; step: number;
 }
 
 /** A labelled 10–100 % slider; `onChange` gets 0.1–1. */
-function opacityRow(label: string, value: number, onChange: (v: number) => void): HTMLElement {
+export function opacityRow(label: string, value: number, onChange: (v: number) => void): HTMLElement {
     return rangeRow(label, { min: MIN_PATTERN_OPACITY * 100, max: 100, step: 5, value: Math.round(value * 100), unit: '%', toValue: (v) => clampOpacity(v / 100) }, onChange);
 }
 
 /** A labelled 1–5 px slider for line thickness. */
-function widthRow(label: string, value: number, onChange: (v: number) => void): HTMLElement {
+export function widthRow(label: string, value: number, onChange: (v: number) => void): HTMLElement {
     return rangeRow(label, { min: MIN_LEVEL_WIDTH, max: MAX_LEVEL_WIDTH, step: 1, value: clampWidth(value), unit: ' px', toValue: clampWidth }, onChange);
 }
 
-const TONE_TAG: Record<string, string> = { green: 'is-up', red: 'is-down', orange: 'is-accent', neutral: '' };
-
-export class StudiesPanel implements Panel {
-    id = 'studies';
-    title = 'Studies';
-    icon = 'studies';
-    private hub: ChartHub;
-    private data: MarketData;
-    private choices: StudyChoices;
-    private smcLayer: OverlayLayer;
-    private patternLayer: OverlayLayer;
-    private arrowLayer: OverlayLayer;
-    private levelLayer: OverlayLayer;
-    private sessionLayer: OverlayLayer;
-    private body: HTMLElement | null = null;
-    private head: PanelHead | null = null;
-    private smcStatus = h('div', { class: 'gcx-item-sub' });
-    private patternStatus = h('div', { class: 'gcx-item-sub' });
-    private arrowStatus = h('div', { class: 'gcx-item-sub' });
-    private levelStatus = h('div', { class: 'gcx-item-sub' });
-    private levelSubs: Record<string, HTMLElement> = Object.fromEntries(LEVEL_PARTS.map((p) => [p.key, h('span')]));
-    private sessionStatus = h('div', { class: 'gcx-item-sub' });
-    private sessionSubs: Record<string, HTMLElement> = Object.fromEntries(EXCHANGE_SESSIONS.map((s) => [s.key, h('span')]));
-    private trackBox = h('div');
-    private winRates: Record<string, any> = {};
-    private kindsBox = h('div', { class: 'gcx-list' });
-    private onActive: (on: boolean) => void;
-    private timer: ReturnType<typeof setInterval> | null = null;
-    private seq = 0;
-
-    constructor(hub: ChartHub, data: MarketData, onActive: (on: boolean) => void = () => {}) {
-        this.hub = hub;
-        this.data = data;
-        this.choices = loadChoices();
-        this.smcLayer = new OverlayLayer(hub, 'smc');
-        this.patternLayer = new OverlayLayer(hub, 'patterns');
-        this.arrowLayer = new OverlayLayer(hub, 'signal-arrows');
-        this.levelLayer = new OverlayLayer(hub, 'key-levels');
-        this.sessionLayer = new OverlayLayer(hub, 'sessions');
-        this.onActive = onActive;
-        hub.on('symbol', () => this.redraw());
-        hub.on('candles', () => {
-            if (this.active()) this.redraw(true);
-        });
-        // Studies stay on the chart with the panel closed: drawn from the saved choices once the
-        // chart has its candles ('ready')
-        hub.on('ready', () => {
-            if (this.active()) this.redraw();
-        });
-        // A bar closed: the shared cache was dropped, so this reloads (one fetch with Live signals)
-        hub.on('studiesStale', () => {
-            if (this.active()) this.redraw();
-        });
-        this.timer = setInterval(() => {
-            if (document.visibilityState === 'hidden') return;
-            if (this.active()) this.redraw(true);
-            else this.renderSessionSubs();
-        }, REFRESH_MS);
-    }
-
-    private active(): boolean {
-        return this.choices.smc || this.choices.patterns || this.choices.arrows || this.choices.levels || this.choices.sessions;
-    }
-
-    /** Turn a study on or off from outside (Ask Nimo's add_indicator smc). */
-    setStudy(which: 'smc' | 'patterns' | 'arrows' | 'levels' | 'sessions', on: boolean): Promise<void> {
-        this.choices[which] = on;
-        this.save();
-        if (this.body) this.render();
-        return this.redraw();
-    }
-
-    isOn(which: 'smc' | 'patterns' | 'levels' | 'sessions'): boolean {
-        return this.choices[which];
-    }
-
-    private save(): void {
-        try {
-            localStorage.setItem(STORE_KEY, JSON.stringify(this.choices));
-        } catch {
-            /* private mode */
-        }
-        this.onActive(this.active());
-    }
-
-    mount(body: HTMLElement, head: PanelHead): void {
-        this.body = body;
-        this.head = head;
-        this.render();
-    }
-
-    private render(): void {
-        if (!this.body) return;
-        const c = this.choices;
-        const smcParts = h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
-            SMC_PARTS.map((p) => toggleRow(p.label, c.smcParts[p.key] !== false, (on) => {
-                c.smcParts[p.key] = on;
-                this.save();
-                this.redraw();
-            }, { swatch: p.color })));
-        const levelParts = h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
-            LEVEL_PARTS.map((p) => toggleRow(p.label, c.levelParts[p.key] !== false, (on) => {
-                c.levelParts[p.key] = on;
-                this.save();
-                this.redraw();
-            }, { swatch: p.color, sub: this.levelSubs[p.key] })));
-        const sessionParts = h('div', { class: 'gcx-list', style: { paddingLeft: '8px' } },
-            EXCHANGE_SESSIONS.map((s) => toggleRow(s.label, c.sessionParts[s.key] !== false, (on) => {
-                c.sessionParts[s.key] = on;
-                this.save();
-                this.redraw();
-            }, { swatch: s.color, sub: this.sessionSubs[s.key] })));
-        this.renderKinds();
-        this.renderSessionSubs();
-        // Until the first redraw: "Off" for a study that is off, a wait note for one that is on.
-        if (!this.smcStatus.textContent) this.smcStatus.textContent = c.smc ? 'Waiting for the chart…' : 'Off';
-        if (!this.patternStatus.textContent) this.patternStatus.textContent = c.patterns ? 'Waiting for the chart…' : 'Off';
-        if (!this.arrowStatus.textContent) this.arrowStatus.textContent = c.arrows ? 'Waiting for the chart…' : 'Off';
-        if (!this.levelStatus.textContent) this.levelStatus.textContent = c.levels ? 'Waiting for the chart…' : 'Off';
-        if (!this.sessionStatus.textContent) this.sessionStatus.textContent = c.sessions ? 'Waiting for the chart…' : 'Off';
-        fill(this.body,
-            h('div', { class: 'gcx-label' }, 'Key levels'),
-            toggleRow('Prior period highs / lows', c.levels, (on) => this.setStudy('levels', on), { strong: true, sub: this.levelStatus }),
-            widthRow('Line thickness', c.levelWidth, (v) => {
-                if (v === c.levelWidth) return;
-                c.levelWidth = v;
-                this.save();
-                this.redraw();
-            }),
-            levelParts,
-            h('div', { class: 'gcx-label' }, 'Exchange sessions'),
-            toggleRow('Exchange sessions', c.sessions, (on) => this.setStudy('sessions', on), { strong: true, sub: this.sessionStatus }),
-            rangeRow('Sessions shown', { min: MIN_SESSION_DAYS, max: MAX_SESSION_DAYS, step: 1, value: c.sessionDays, unit: ' days', toValue: clampDays }, (v) => {
-                if (v === c.sessionDays) return;
-                c.sessionDays = v;
-                this.save();
-                this.redraw();
-            }),
-            sessionParts,
-            h('div', { class: 'gcx-label' }, 'Smart Money Concepts'),
-            toggleRow('Smart Money Concepts', c.smc, (on) => this.setStudy('smc', on), { strong: true, sub: this.smcStatus }),
-            smcParts,
-            this.trackBox,
-            h('div', { class: 'gcx-label' }, 'Chart patterns'),
-            toggleRow('Chart patterns', c.patterns, (on) => this.setStudy('patterns', on), { strong: true, sub: this.patternStatus }),
-            opacityRow('Line opacity', c.patternOpacity, (v) => {
-                if (v === c.patternOpacity) return;
-                c.patternOpacity = v;
-                this.save();
-                this.redraw();
-            }),
-            this.kindsBox,
-            h('div', { class: 'gcx-label' }, 'Signals'),
-            toggleRow('Entry arrows', c.arrows, (on) => this.setStudy('arrows', on), { strong: true, sub: this.arrowStatus }),
-            h('div', { class: 'gcx-divider' }),
-            h('div', { class: 'gcx-muted', style: { fontSize: '12px' } },
-                'Computed on this app’s server from the chart’s candles at its interval (key levels from daily and intraday candles, the same on every interval; a dotted level has been traded through since). Exchange sessions are each exchange’s regular weekday hours in its own time zone, daylight saving included; exchange holidays are not skipped. GoCharting’s own indicators stay in its Indicators menu.'),
-        );
-        this.head?.setSub(this.hub.timeframe);
-    }
-
-    private renderKinds(): void {
-        const c = this.choices;
-        fill(this.kindsBox, PATTERN_KINDS.map((k) => {
-            const wr = this.winRates[k.key];
-            const sub = wr && wr.decided ? h('span', null, h('span', { class: `gcx-tag ${TONE_TAG[wr.tone] || ''}` }, `${fmt.pct(wr.win_rate, 0)} win`), ` ${wr.wins}/${wr.decided} in backtest`) : null;
-            return toggleRow(k.label, c.kinds[k.key] !== false, (on) => {
-                c.kinds[k.key] = on;
-                this.save();
-                this.redraw();
-            }, { sub });
-        }));
-        this.kindsBox.style.paddingLeft = '8px';
-    }
-
-    private renderTrack(record: any): void {
-        if (!record || !record.trades) {
-            fill(this.trackBox);
-            return;
-        }
-        fill(this.trackBox, h('div', { class: 'gcx-card', style: { marginTop: '8px' } },
-            h('div', { class: 'gcx-row is-between', style: { marginBottom: '8px' } },
-                h('span', { style: { fontWeight: '500' } }, 'SMC setups on this chart'),
-                h('span', { class: 'gcx-muted', style: { fontSize: '11px' } }, `${record.bars} bars · ${record.basis || ''}`)),
-            h('dl', { class: 'gcx-kv is-3' },
-                h('div', null, h('dt', null, 'Trades'), h('dd', null, String(record.trades))),
-                h('div', null, h('dt', null, 'Win rate'), h('dd', null, fmt.pct(record.win_rate))),
-                h('div', null, h('dt', null, 'Expectancy'), h('dd', { class: (record.expectancy_r ?? 0) >= 0 ? 'gcx-up' : 'gcx-down' }, `${num(record.expectancy_r)?.toFixed(2) ?? '—'}R`)),
-                h('div', null, h('dt', null, 'Profit factor'), h('dd', null, num(record.profit_factor)?.toFixed(2) ?? '—')),
-                h('div', null, h('dt', null, 'Total'), h('dd', { class: (record.total_r ?? 0) >= 0 ? 'gcx-up' : 'gcx-down' }, `${num(record.total_r)?.toFixed(1) ?? '—'}R`)),
-                h('div', null, h('dt', null, 'Max DD'), h('dd', null, `${num(record.max_drawdown_r)?.toFixed(1) ?? '—'}R`)))));
-    }
-
-    /** Each exchange's hours (local and IST) and whether it is open now, under its toggle. */
-    private renderSessionSubs(): void {
-        const now = Math.floor(Date.now() / 1000);
-        const own = ownSession(this.hub.canonicalId);
-        for (const s of EXCHANGE_SESSIONS) {
-            const clock = sessionClock(s, now);
-            const city = s.zone.split('/').pop()!.replace(/_/g, ' ');
-            fill(this.sessionSubs[s.key],
-                h('span', { class: `gcx-tag ${clock.open ? 'is-up' : ''}` }, clock.open ? 'Open' : 'Closed'),
-                ` ${s.exchange} ${s.zone === 'Asia/Kolkata' ? clock.ist : `${s.open}–${s.close} ${city} · ${clock.ist}`}${clock.state ? ` · ${clock.state.replace(/^open · /, '')}` : ''}`,
-                own === s.key ? ' · this chart’s own hours, not boxed' : '');
-        }
-    }
-
-    /** Each period's high and low (or why it has none) under its toggle. */
-    private renderLevelSubs(data: any): void {
-        const px = (v: unknown) => fmt.price(v, this.hub.decimals);
-        for (const p of LEVEL_PARTS) {
-            const box = this.levelSubs[p.key];
-            const period = data?.periods?.[p.key];
-            const gap = (Array.isArray(data?.missing) ? data.missing : []).find((m: any) => m.period === p.key);
-            if (period) {
-                const mark = (side: 'high' | 'low') => `${px(period[side])}${period[`${side}_swept`] ? ' (swept)' : ''}`;
-                fill(box, `H ${mark('high')} · L ${mark('low')} · ${period.label}`);
-            } else {
-                fill(box, gap ? String(gap.reason) : '');
-            }
-        }
-    }
-
-    /** Fetch and draw what is switched on; clears what is off. */
-    async redraw(force = false): Promise<void> {
-        const seq = ++this.seq;
-        const bars = this.active() ? await this.hub.whenBars() : this.hub.bars();
-        if (seq !== this.seq) return;
-        const lastTime = bars.length ? Math.floor(bars[bars.length - 1].time / 1000) : null;
-        const step = Math.max(60, (bars.length > 1 ? (bars[bars.length - 1].time - bars[bars.length - 2].time) / 1000 : 0) || 900);
-        this.head?.setSub(this.hub.timeframe);
-
-        if (this.choices.levels) {
-            this.levelStatus.textContent = 'Loading…';
-            try {
-                const lv = await this.data.levels(force);
-                if (seq !== this.seq) return;
-                this.levelLayer.begin();
-                const n = drawLevels(this.levelLayer, lv, this.choices.levelParts, this.hub.decimals, this.choices.levelWidth);
-                if (!(await this.levelLayer.commit(() => seq !== this.seq))) return;
-                this.renderLevelSubs(lv);
-                const gaps = (Array.isArray(lv?.missing) ? lv.missing : []).filter((m: any) => this.choices.levelParts[m.period] !== false).length;
-                this.levelStatus.textContent = `${n} line${n === 1 ? '' : 's'} on the chart${gaps ? ` · ${gaps} period${gaps === 1 ? '' : 's'} without candles` : ''}`;
-            } catch (err: any) {
-                if (seq !== this.seq) return;
-                this.levelLayer.clear();
-                this.renderLevelSubs(null);
-                this.levelStatus.textContent = `Not loaded: ${err?.message || err}`;
-            }
-        } else {
-            this.levelLayer.begin();
-            if (!(await this.levelLayer.commit(() => seq !== this.seq))) return;
-            this.renderLevelSubs(null);
-            this.levelStatus.textContent = 'Off';
-        }
-
-        this.renderSessionSubs();
-        if (this.choices.sessions) {
-            const own = ownSession(this.hub.canonicalId);
-            const boxes = sessionBoxes(bars, this.choices.sessionParts, this.choices.sessionDays, own ? [own] : []);
-            this.sessionLayer.begin();
-            const n = drawSessions(this.sessionLayer, boxes);
-            if (!(await this.sessionLayer.commit(() => seq !== this.seq))) return;
-            const stepSec = bars.length > 1 ? (bars[bars.length - 1].time - bars[bars.length - 2].time) / 1000 : 0;
-            this.sessionStatus.textContent = stepSec > MAX_SESSION_STEP
-                ? `Shown on intervals up to 1 hour (this chart: ${this.hub.timeframe})`
-                : `${n} session${n === 1 ? '' : 's'} on the chart`;
-        } else {
-            this.sessionLayer.begin();
-            if (!(await this.sessionLayer.commit(() => seq !== this.seq))) return;
-            this.sessionStatus.textContent = 'Off';
-        }
-
-        if (this.choices.smc) {
-            this.smcStatus.textContent = 'Loading…';
-            try {
-                const smc = await this.data.smc(force);
-                if (seq !== this.seq) return;
-                this.smcLayer.begin();
-                const n = drawSmc(this.smcLayer, smc, this.choices.smcParts, lastTime, step);
-                if (!(await this.smcLayer.commit(() => seq !== this.seq))) return;
-                this.smcStatus.textContent = `${n} item${n === 1 ? '' : 's'} on the chart${smc?.message ? ` · ${smc.message}` : ''}`;
-                this.renderTrack(smc?.track_record);
-            } catch (err: any) {
-                if (seq !== this.seq) return;
-                this.smcLayer.clear();
-                this.smcStatus.textContent = `Not loaded: ${err?.message || err}`;
-            }
-        } else {
-            this.smcLayer.begin(); // nothing asked for: removes what is drawn, a slice at a time
-            if (!(await this.smcLayer.commit(() => seq !== this.seq))) return;
-            this.smcStatus.textContent = 'Off';
-            this.renderTrack(null);
-        }
-
-        if (this.choices.patterns) {
-            this.patternStatus.textContent = 'Loading…';
-            try {
-                const pat = await this.data.patterns(force);
-                if (seq !== this.seq) return;
-                this.patternLayer.begin();
-                const n = drawPatterns(this.patternLayer, pat, this.choices.kinds, this.choices.patternOpacity);
-                if (!(await this.patternLayer.commit(() => seq !== this.seq))) return;
-                this.winRates = pat?.win_rates || {};
-                this.renderKinds();
-                const detected = num(pat?.detected) ?? (pat?.patterns || []).length;
-                this.patternStatus.textContent = `${n} of ${detected} detected on the last ${pat?.bars ?? '—'} bars`;
-            } catch (err: any) {
-                if (seq !== this.seq) return;
-                this.patternLayer.clear();
-                this.patternStatus.textContent = `Not loaded: ${err?.message || err}`;
-            }
-        } else {
-            this.patternLayer.begin();
-            if (!(await this.patternLayer.commit(() => seq !== this.seq))) return;
-            this.patternStatus.textContent = 'Off';
-        }
-
-        if (this.choices.arrows) {
-            this.arrowStatus.textContent = 'Loading…';
-            // The same pattern and SMC signals the Live signals panel lists (shared cache)
-            const [pat, smc] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force)]);
-            if (seq !== this.seq) return;
-            const signals = mergeSignals(pat.status === 'fulfilled' ? pat.value : null, smc.status === 'fulfilled' ? smc.value : null);
-            this.arrowLayer.begin();
-            const n = drawSignalArrows(this.arrowLayer, signals, this.hub.decimals);
-            if (!(await this.arrowLayer.commit(() => seq !== this.seq))) return;
-            const failed = [pat, smc].filter((r) => r.status === 'rejected').length;
-            this.arrowStatus.textContent = `${n} signal${n === 1 ? '' : 's'} on the chart${failed ? ' · some signals not loaded' : ''}`;
-        } else {
-            this.arrowLayer.begin();
-            if (!(await this.arrowLayer.commit(() => seq !== this.seq))) return;
-            this.arrowStatus.textContent = 'Off';
-        }
-        this.onActive(this.active());
-    }
-
-    destroy(): void {
-        if (this.timer) clearInterval(this.timer);
-        this.smcLayer.clear();
-        this.patternLayer.clear();
-        this.arrowLayer.clear();
-        this.levelLayer.clear();
-        this.sessionLayer.clear();
-    }
-}
+export const TONE_TAG: Record<string, string> = { green: 'is-up', red: 'is-down', orange: 'is-accent', neutral: '' };

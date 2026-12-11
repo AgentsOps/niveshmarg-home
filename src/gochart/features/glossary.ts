@@ -1,7 +1,8 @@
 /**
  * Glossary: the short forms this page writes on the chart and in its panels (PDH, BSL, FVG, SL,
  * R:R …), each with its full form, a one-line meaning and a link to a Google search for more
- * ("<term> full form in trading"). Terms drawn on the chart carry the colour they are drawn in.
+ * ("<term> full form in trading"); a term with its own /learn page links there too (book icon).
+ * Terms drawn on the chart carry the colour they are drawn in.
  * A filter box narrows the list by short form, full form or meaning. Static content only.
  */
 import { fill, h, icon } from '../ui/dom';
@@ -9,6 +10,9 @@ import { ICONS } from '../ui/icons';
 import type { Panel, PanelHead } from '../ui/shell';
 import { LEVEL_PARTS, SMC_PARTS } from './studyParts';
 import { EXCHANGE_SESSIONS } from './sessions';
+import { learnLink } from './studies';
+
+const SMC_LEARN = '/learn/smart-money-concepts/';
 
 export interface Term {
     abbr: string;
@@ -18,6 +22,8 @@ export interface Term {
     color?: string;
     /** Google search text when "<abbr> full form in trading" would not find it. */
     search?: string;
+    /** Its /learn page, when it has one. */
+    learn?: string;
 }
 
 export interface TermGroup {
@@ -41,20 +47,20 @@ export const GLOSSARY: TermGroup[] = [
             { abbr: 'PDL', full: 'Prior Day Low', meaning: 'Lowest price of the last trading day.', color: levelColor('day') },
             { abbr: 'PSH', full: 'Prior Session High', meaning: 'Highest price of the last closed session (NSE day, or Asia / London / New York for crypto).', color: levelColor('session') },
             { abbr: 'PSL', full: 'Prior Session Low', meaning: 'Lowest price of the last closed session.', color: levelColor('session') },
-            { abbr: 'Swept', full: 'Level swept', meaning: 'Price has traded through the level since; drawn dotted.', search: 'liquidity sweep in trading' },
+            { abbr: 'Swept', full: 'Level swept', meaning: 'Price has traded through the level since; drawn dotted.', search: 'liquidity sweep in trading', learn: `${SMC_LEARN}liquidity-sweep` },
         ],
     },
     {
         title: 'Smart Money Concepts',
         terms: [
-            { abbr: 'SMC', full: 'Smart Money Concepts', meaning: 'Reading price through institutional order flow: zones, structure and liquidity.' },
-            { abbr: 'OB', full: 'Order Block', meaning: 'Last opposite candle before a strong move; a zone price often revisits.', color: smcColor('ob') },
-            { abbr: 'FVG', full: 'Fair Value Gap', meaning: 'Three-candle gap where price moved too fast to trade both ways.', color: smcColor('fvg') },
-            { abbr: 'BOS', full: 'Break of Structure', meaning: 'Close beyond a swing in the trend’s direction: the trend continues.', color: smcColor('structure') },
-            { abbr: 'CHoCH', full: 'Change of Character', meaning: 'First break against the trend: a possible reversal.', color: smcColor('structure') },
-            { abbr: 'BSL', full: 'Buy-Side Liquidity', meaning: 'Stops resting above swing highs; a sweep takes them out.', color: smcColor('liquidity') },
-            { abbr: 'SSL', full: 'Sell-Side Liquidity', meaning: 'Stops resting below swing lows.', color: smcColor('liquidity') },
-            { abbr: 'EQ', full: 'Equilibrium', meaning: 'Middle of the dealing range: above it premium, below it discount.', color: smcColor('range') },
+            { abbr: 'SMC', full: 'Smart Money Concepts', meaning: 'Reading price through institutional order flow: zones, structure and liquidity.', learn: '/learn/smart-money-concepts' },
+            { abbr: 'OB', full: 'Order Block', meaning: 'Last opposite candle before a strong move; a zone price often revisits.', color: smcColor('ob'), learn: `${SMC_LEARN}order-block` },
+            { abbr: 'FVG', full: 'Fair Value Gap', meaning: 'Three-candle gap where price moved too fast to trade both ways.', color: smcColor('fvg'), learn: `${SMC_LEARN}fair-value-gap` },
+            { abbr: 'BOS', full: 'Break of Structure', meaning: 'Close beyond a swing in the trend’s direction: the trend continues.', color: smcColor('structure'), learn: `${SMC_LEARN}break-of-structure` },
+            { abbr: 'CHoCH', full: 'Change of Character', meaning: 'First break against the trend: a possible reversal.', color: smcColor('structure'), learn: `${SMC_LEARN}change-of-character` },
+            { abbr: 'BSL', full: 'Buy-Side Liquidity', meaning: 'Stops resting above swing highs; a sweep takes them out.', color: smcColor('liquidity'), learn: `${SMC_LEARN}liquidity` },
+            { abbr: 'SSL', full: 'Sell-Side Liquidity', meaning: 'Stops resting below swing lows.', color: smcColor('liquidity'), learn: `${SMC_LEARN}liquidity` },
+            { abbr: 'EQ', full: 'Equilibrium', meaning: 'Middle of the dealing range: above it premium, below it discount.', color: smcColor('range'), learn: `${SMC_LEARN}premium-and-discount` },
         ],
     },
     {
@@ -88,7 +94,7 @@ export const GLOSSARY: TermGroup[] = [
             { abbr: 'MACD', full: 'Moving Average Convergence Divergence', meaning: 'Gap between two EMAs and its signal line.' },
             { abbr: 'VWAP', full: 'Volume Weighted Average Price', meaning: 'Average price of the session, weighted by volume.' },
             { abbr: 'ADX', full: 'Average Directional Index', meaning: 'Trend strength, not direction; above 25 is trending.' },
-            { abbr: 'H&S', full: 'Head and Shoulders', meaning: 'Three-peak reversal pattern; its neckline is the breakout line.' },
+            { abbr: 'H&S', full: 'Head and Shoulders', meaning: 'Three-peak reversal pattern; its neckline is the breakout line.', learn: '/learn/chart-patterns/head-and-shoulders' },
         ],
     },
 ];
@@ -136,6 +142,7 @@ export class GlossaryPanel implements Panel {
                 h('div', { class: 'gcx-grow' },
                     h('div', { class: 'gcx-term-full' }, t.full),
                     h('div', { class: 'gcx-item-sub' }, t.meaning)),
+                t.learn ? learnLink(t.learn, t.full) : null,
                 h('a', {
                     class: 'gcx-icon-btn', href: googleUrl(t.abbr, t.search), target: '_blank', rel: 'noopener noreferrer',
                     title: `Search “${t.search || `${t.abbr} full form in trading`}” on Google`, 'aria-label': `Search ${t.abbr} on Google`,

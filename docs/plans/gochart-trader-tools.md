@@ -1,0 +1,216 @@
+# /go/chart for traders: full pattern coverage, dedicated drawers and trader tools
+
+Status: Phase A built on 2026-12-11. The rail has its own drawers for Smart Money Concepts, Chart
+patterns, Key levels and Exchange sessions. The entry arrows moved to Live signals. The registry
+(`src/lib/quant/registry.ts`, checked by `tests/gochart/registry.test.ts`) covers all 201
+catalogue entries, 39 of them detected today. /learn links are in the drawers, signals and
+glossary. Phase B (must-haves) is next.
+
+Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
+free data only, no database, Binance prices straight from the browser, heavy maths on our
+server with the frame cache we already have.
+
+## 1. What we are adding
+
+1. **Every non-candlestick pattern in `docs/trading_pattern_catalogue.md` detected on the chart.**
+   That is 201 entries (313 minus 112 candlesticks), many of them aliases or bull and bear
+   twins of each other. Each detection links to its /learn page.
+2. **Dedicated drawers in the right rail**: Smart Money Concepts, Chart patterns, Key levels and
+   Exchange sessions each get their own icon. Today they share one Studies panel. The new
+   families (harmonics, Wyckoff, Elliott, price action and gaps) get drawers too (section 3).
+3. **Must-haves**: alerts, position size calculator, multi-timeframe trend strip, market context
+   bar.
+4. **Nice-to-haves**: economic calendar, anchored and session VWAP, watchlist, signal history on
+   the chart, correlation.
+
+**Later, not now:** liquidation heatmaps, paper trading, alerts that fire with every chart tab
+closed (those need storage and push or Telegram).
+
+## 2. Coverage today against the catalogue
+
+| Catalogue section | Entries | Detected today | New work |
+|---|---|---|---|
+| Classical chart patterns | 73 | about 28 (H&S, double, triple, rectangle, triangles, wedges, channels, flags and pennants, cup and handle, in their bull and bear forms) | 45: rounding, V, diamond, island, the four Adam/Eve variants, bump and run, broadening family, quasimodo, 1-2-3, swing failure, complex H&S, high tight flag, measured move, staircase, pipe, horizontal channel, the continuation-or-reversal label from the prior trend |
+| Harmonic patterns | 12 | 0 | all 12 (one XABCD engine, a ratio table for each pattern) |
+| SMC and ICT | 37 | about 10 (BOS, CHoCH, order blocks, FVGs, liquidity sweeps, buy- and sell-side liquidity, premium / discount) | 27: MSS, IFVG, BPR, breaker, mitigation, rejection and propulsion blocks, EQH / EQL, inducement, displacement, OTE, internal / external range liquidity, liquidity void, volume imbalance, Power of Three, Judas swing, turtle soup, Silver Bullet, Market Maker buy / sell models, Unicorn, CISD |
+| Wyckoff | 20 | 0 | all 20 (event detector plus schematic and phase labels) |
+| Elliott Wave | 18 | 0 | all 18 (rule-checked wave counter) |
+| Gaps | 11 | 0 | all 11 |
+| Price action | 30 | 0 (edge's failed-breakout detector was left out in Phase 2) | all 30 |
+
+Edge has no detectors for any of the new work (its `strategy_setups.py` only filters the SMC and
+pattern detectors we already ported), so there's no Python to match. Section 6 says how these are
+tested instead.
+
+### Honest limits to keep in the UI
+- **Subjective patterns** (Elliott counts, Wyckoff schematics, Adam/Eve shapes, Market Maker
+  models) are heuristic. They're drawn as "possible" with a quality score, never as certain.
+- **Gaps barely happen on crypto**, which trades 24/7 (the catalogue says so too). Gold and
+  silver have the weekend and the daily break, so gaps show up there. On crypto the detector
+  runs but will rarely fire.
+- **Volume on gold and silver is OANDA's tick count** (number of price changes), not traded
+  size. Wyckoff and volume-based rules use it as a proxy on metals and say so.
+
+## 3. The rail and its drawers
+
+Today's rail: Studies, Live signals, Glossary. Proposed rail, top to bottom:
+
+| Icon | Drawer | What's in it |
+|---|---|---|
+| Watchlist | Watchlist | The 5 instruments: last price, 24h %, a small trend line, the trend strip's verdict. Click switches the chart. |
+| Live signals | Live signals | Signals from every family, with sizing, alerts and the entry arrows switch (moved here from Studies). |
+| SMC | Smart Money Concepts | Structure, zones, liquidity, ICT setups. One switch per concept, with the track record. |
+| Chart patterns | Chart patterns | Two sections: Classical and Harmonic. |
+| Wyckoff & Elliott | Market cycles | Wyckoff events, schematic and phases; Elliott count and corrections. |
+| Price action | Price action & gaps | The 30 setups and 11 gap types. |
+| Key levels | Key levels | Prior month / week / day / session highs and lows (from Studies). |
+| Exchange time | Exchange sessions | Session boxes, plus open / closed and countdown for each exchange (from Studies). |
+| Calendar | Economic calendar | This week's events, with countdowns. |
+| Alerts | Alerts | Every alert, on or off, for all 5 instruments. |
+| Calculator | Position size | Standalone calculator; also opened from a signal. |
+| Glossary | Glossary | As today, plus links to /learn. |
+
+That's 12 icons, about 530 px of rail. It fits a 1080p screen; on shorter windows the rail scrolls.
+
+**Every pattern drawer works the same way:**
+- a master switch and a switch for each pattern;
+- a count, and a list of what's on the chart (click scrolls the chart to it);
+- a "Learn" link to `/learn/<category>/<slug>`;
+- a backtested win rate for each pattern that trades.
+
+Data loads only while a drawer's master switch is on. One route per drawer:
+`/api/gochart/smc`, `/patterns` (classical plus harmonic), `/cycles` (Wyckoff plus Elliott) and
+`/priceaction` (price action plus gaps). Each is cached per frame, as today.
+
+## 4. One pattern registry
+
+`src/lib/quant/registry.ts` holds one row per catalogue entry:
+- the catalogue name and its aliases;
+- the detector key and the variant (bull / bear);
+- the drawer;
+- the /learn slug (or the closest page);
+- whether it trades (gives entry / stop / target) or is context only.
+
+The catalogue says to keep detection apart from trade generation, so:
+- **Trades:** the classical patterns, harmonics, SMC setups (OB retest, FVG, turtle soup, Silver
+  Bullet, Unicorn, OTE), and the breakout and failure setups in price action (ORB, IB, Darvas,
+  VCP, traps, retests, compression, first pullback, second entry, three pushes, Wolfe, Ross hook).
+- **Context only (drawn, no signal):** Wyckoff events and phases, Elliott counts, HH/HL and
+  LH/LL labels, premium / discount, liquidity pools, NR4 / NR7, inside / outside days, gaps
+  except gap and go and gap fade.
+
+A test reads `docs/trading_pattern_catalogue.md` and fails if any non-candlestick entry has no
+registry row. That's how "we have all of them" stays true.
+
+**Mismatch with /learn:** some catalogue entries have no /learn page of their own. Examples are
+Alternate Bat, Deep Crab, Triple Zigzag, Barrier Triangle, UTAD, BUC, NR4 / NR7 and the Adam/Eve
+variants. For those I'd link to the closest page (Bat, Crab, Zigzag, Elliott triangle, Upthrust,
+Jump Across the Creek, Narrow range, Adam and Eve) rather than write new /learn pages now.
+
+## 5. Must-haves
+
+### 5.1 Alerts
+- **Kinds:**
+  - price crosses a value;
+  - price touches a key level or zone (right-click it on the chart);
+  - a new signal (any, or only some families or setups);
+  - a pattern detected;
+  - an economic event in 15 minutes.
+- **Delivery:** browser notification (permission asked on the first alert), a sound and a toast.
+- **Where they run:** stored in localStorage. They run in any open /go/chart tab, for all 5
+  instruments, not just the one on screen. The tab subscribes to the other crypto symbols'
+  `@aggTrade` on the connection it already has, and to the metals' SSE.
+- Before building, I'll check whether GoCharting has its own price alerts. If it does, ours
+  cover only what it can't (signals, patterns, levels, events).
+
+### 5.2 Position size calculator
+- **Inputs:** account size, risk % or a fixed amount, entry, stop and target. Entry, stop and
+  target can be typed, taken from a signal ("Size it") or dragged on the chart.
+- **Outputs:**
+  - quantity, rounded down to Binance's lot step (from `exchangeInfo`) or OANDA's units;
+  - notional value and margin at a chosen leverage;
+  - round-trip fees at our cost rule (0.07% a side for crypto, 0.05% for metals);
+  - money at risk, reward:risk after fees, and the break-even price.
+- Inputs are kept in localStorage.
+
+### 5.3 Multi-timeframe trend strip
+- A thin row over the chart for 5m, 15m, 1h, 4h and 1d. Each timeframe shows:
+  - its trend: the direction of the last BOS / CHoCH, plus EMA 50 / 200 alignment;
+  - where price sits in its dealing range (premium / discount).
+- Clicking a timeframe switches the chart to it.
+- Each signal gets an "agrees with N of 5" badge.
+- New route `/api/gochart/mtf/[id]`. It reuses the SMC engine and the history cache.
+
+### 5.4 Market context bar
+- **Crypto:**
+  - 24h change, high, low and volume (Binance `@ticker`, straight from the browser);
+  - funding rate and time to the next funding (futures `@markPrice` stream);
+  - open interest and its 24h change;
+  - long/short account ratio.
+  - The last two come from Binance's public futures REST, through our server with a 1 minute
+    cache.
+- **Metals:** spread, today's range against the 14-day ATR, and session open / closed.
+- **Risk:** Binance's futures API is blocked in some countries. I couldn't reach it from this
+  machine (spot timed out from here too, so that proves nothing either way). Each field hides
+  when its source is unreachable.
+
+## 6. Nice-to-haves
+
+- **Economic calendar.** Source: ForexFactory's weekly JSON
+  (`nfs.faireconomy.media/ff_calendar_thisweek.json`; it answered 200 with this week's events
+  and their impact).
+  - It's unofficial and its terms of use aren't stated, so I'll confirm before relying on it.
+  - Our server caches it for an hour.
+  - USD events (and others by impact) appear as vertical markers on the chart and as a list with
+    countdowns.
+  - Signals within 30 minutes of a high-impact event get a warning.
+- **Anchored and session VWAP.** First check GoCharting's Indicators menu. If it's missing,
+  build session VWAP (UTC day, London, New York) and anchored VWAP from a clicked bar or swing,
+  with ±1σ / ±2σ bands.
+- **Watchlist.** The drawer in section 3.
+- **Signal history on the chart.** Past signals from the backtest we already run, each marked
+  as reached target, stopped or still open, with the R result on hover. A switch in Live
+  signals.
+- **Correlation.** Rolling correlation (30-day daily returns and the last 500 bars) for BTC
+  against gold, ETH against BTC and so on, in a small panel. I'll also check whether GoCharting's
+  compare feature can overlay a second symbol.
+
+## 7. Testing the new detectors
+
+There's no edge output to match, so each detector gets three kinds of test:
+
+1. **Hand-built series.** Candles constructed so the pattern clearly forms, plus near-misses
+   that must not fire (the rule just broken).
+2. **The /learn diagrams.** Every /learn page carries a candle diagram of its pattern. Where a
+   diagram has enough bars for swing detection, its detector must find the pattern in it.
+3. **Recorded candles.** The six fixture sets from Phase 2. These check:
+   - causality: truncating the data never changes a past detection;
+   - no crashes;
+   - a time budget for each route (target under 1 s on 1500 bars, cold).
+
+The registry test from section 4 checks the catalogue coverage. The SMC and classical detectors
+we ported keep their parity tests; new rules go beside them, never inside them, so parity holds.
+
+## 8. Phases
+
+| Phase | What | Size |
+|---|---|---|
+| A | Rail and drawers: split Studies into SMC, Chart patterns, Key levels and Exchange sessions; entry arrows move to Live signals; registry and catalogue test; Learn links | S |
+| B | Must-haves: alerts, position size, trend strip, market context | M |
+| C1 | SMC / ICT additions (27) | M |
+| C2 | Classical additions (45) and harmonics (12) | L |
+| C3 | Price action (30) and gaps (11), including the failed-breakout detector edge has | M |
+| C4 | Wyckoff (20) | M |
+| C5 | Elliott Wave (18) | L |
+| D | Nice-to-haves: calendar, VWAP, watchlist, signal history, correlation | M |
+
+Order: A first (small, and every later phase builds on it). B and C can then run in either
+order. D last.
+
+## 9. Decisions needed
+
+1. **Rail grouping** (section 3): harmonics inside Chart patterns, Wyckoff with Elliott,
+   gaps with price action. The alternative is one drawer per family, which means 15 icons.
+2. **Catalogue entries without a /learn page:** link to the closest page (proposed), or write the
+   missing pages.
+3. **Phase order** after A: must-haves (B) first, or patterns (C) first.

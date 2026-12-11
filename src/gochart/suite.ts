@@ -1,7 +1,7 @@
 /**
  * The GoCharting page's own tools, mounted beside the chart once GoCharting is ready (ported from
- * niveshmarg-edge's suite.ts): the right rail with its panels (Studies, Live signals and the
- * Glossary), Fix candles in GoCharting's header, and the symbol search popup that GoCharting's own
+ * niveshmarg-edge's suite.ts): the right rail with its panels (Live signals; one drawer each for
+ * Smart Money Concepts, Chart patterns, Key levels and Exchange sessions; the Glossary), Fix candles in GoCharting's header, and the symbol search popup that GoCharting's own
  * search box opens. They share the chart state through ChartHub and draw only
  * through GoCharting's public API.
  *
@@ -13,7 +13,8 @@ import { MarketData } from './features/data';
 import { GlossaryPanel } from './features/glossary';
 import { CandleRepair } from './features/repair';
 import { SignalsPanel } from './features/signals';
-import { StudiesPanel } from './features/studies';
+import { StudyStore } from './features/studies';
+import { LevelsDrawer, PatternsDrawer, SessionsDrawer, SmcDrawer } from './features/studyDrawers';
 import { mountSymbolSearch, type SymbolSearch } from './features/symbolSearch';
 import { ChartHub } from './hub';
 import { purgeStaleOverlays } from './overlay';
@@ -27,7 +28,7 @@ export interface Suite {
     data: MarketData;
     repair: CandleRepair;
     search: SymbolSearch;
-    panels: { studies: StudiesPanel; signals: SignalsPanel; glossary: GlossaryPanel };
+    panels: { signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; levels: LevelsDrawer; sessions: SessionsDrawer; glossary: GlossaryPanel };
     destroy(): void;
 }
 
@@ -46,12 +47,17 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
     const hub = new ChartHub(cfg, chart, datafeed);
     const data = new MarketData(hub);
     let shell: Shell | null = null;
+    const store = new StudyStore();
+    const dot = (id: string) => (on: boolean) => shell?.setDot(id, on ? 'accent' : null);
     const panels = {
-        studies: new StudiesPanel(hub, data, (on) => shell?.setDot('studies', on ? 'accent' : null)),
-        signals: new SignalsPanel(hub, data, (tone) => shell?.setDot('signals', tone)),
+        signals: new SignalsPanel(hub, data, store, (tone) => shell?.setDot('signals', tone)),
+        smc: new SmcDrawer(hub, data, store, dot('smc')),
+        patterns: new PatternsDrawer(hub, data, store, dot('patterns')),
+        levels: new LevelsDrawer(hub, data, store, dot('levels')),
+        sessions: new SessionsDrawer(hub, data, store, dot('sessions')),
         glossary: new GlossaryPanel(),
     };
-    shell = new Shell(hub, [panels.studies, panels.signals, panels.glossary]);
+    shell = new Shell(hub, [panels.signals, panels.smc, panels.patterns, panels.levels, panels.sessions, panels.glossary]);
     const notify = (message: string, tone: 'up' | 'down' | 'info') => shell?.toast(message, tone);
     shell.attach();
     const repair = new CandleRepair(hub, notify);
@@ -99,8 +105,11 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         destroy() {
             timers.forEach(clearTimeout);
             search.destroy();
-            panels.studies.destroy();
             panels.signals.destroy();
+            panels.smc.destroy();
+            panels.patterns.destroy();
+            panels.levels.destroy();
+            panels.sessions.destroy();
             data.destroy();
             shell?.destroy();
             hub.destroy();
