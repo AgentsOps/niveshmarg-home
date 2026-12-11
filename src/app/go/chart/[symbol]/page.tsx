@@ -1,0 +1,53 @@
+/**
+ * /go/chart/<instrument>: the full-viewport GoCharting chart (ported from niveshmarg-edge's
+ * /go/chart/<canonical_id>/). Accepts the canonical id (BINANCE:BTCUSDT) or a short name (btc,
+ * xau), which redirects to the canonical URL. ?tf= picks the interval (it wins over the SDK's
+ * saved layout).
+ */
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { goChartingSettings } from "@/lib/gochart/config";
+import { findInstrument, GOCHARTING_INTERVALS, toGoChartingInterval } from "@/lib/gochart/instruments";
+import type { SuiteConfig } from "@/gochart/types";
+import GoChartClient from "./GoChartClient";
+
+export async function generateMetadata(props: PageProps<"/go/chart/[symbol]">): Promise<Metadata> {
+  const { symbol } = await props.params;
+  const inst = findInstrument(symbol);
+  return { title: { absolute: `${inst ? inst.symbol : "Chart"} · GoCharting — Niveshmarg Edge` }, robots: { index: false, follow: false } };
+}
+
+export default async function GoChartPage(props: PageProps<"/go/chart/[symbol]">) {
+  const settings = goChartingSettings();
+  if (!settings.enabled) notFound();
+  const { symbol } = await props.params;
+  const searchParams = await props.searchParams;
+  const inst = findInstrument(symbol);
+  if (!inst) notFound();
+
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (typeof value === "string") query.set(key, value);
+  }
+  if (decodeURIComponent(symbol) !== inst.id) {
+    const qs = query.toString();
+    redirect(`/go/chart/${inst.id}${qs ? `?${qs}` : ""}`);
+  }
+
+  const tf = typeof searchParams.tf === "string" ? searchParams.tf : "";
+  const config: SuiteConfig = {
+    canonicalId: inst.id,
+    symbol: inst.symbol,
+    name: inst.name,
+    venue: inst.venue,
+    assetClass: inst.assetClass,
+    tickSize: inst.tickSize,
+    interval: toGoChartingInterval(tf || "1d"),
+    intervalFromUrl: Boolean(tf),
+    intervals: GOCHARTING_INTERVALS,
+    session: { continuous: true },
+    themePref: "auto",
+    licenseKey: settings.licenseKey,
+  };
+  return <GoChartClient config={config} sdkUrl={settings.sdkUrl} />;
+}

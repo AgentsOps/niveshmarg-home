@@ -31,6 +31,35 @@ Old `/features/*` URLs from the previous site redirect permanently to the closes
   risk-gate loop, parallax). Pages opt in with `data-*` attributes; `MotionRoot` boots it per page.
 - `SiteNav`, `SiteFooter` and `BrandMark` are hand-written shared components.
 
+## GoCharting chart (`/go/chart`)
+
+A full-viewport live chart drawn by GoCharting's SDK, ported from niveshmarg-edge's `/go/chart/` page
+(plan and decisions: `docs/plans/gocharting-nextjs-port.md`). Instruments: BTC, ETH and SOL (Binance spot,
+USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/chart/BINANCE:BTCUSDT`;
+`?tf=1m|5m|15m|30m|1h|4h|1d` picks the interval.
+
+- `src/lib/gochart/instruments.ts`: the instrument registry (shared by server and page).
+- `src/server/market/`: history from Binance klines and OANDA candles (cached briefly), and the OANDA price
+  stream behind the metals live feed.
+- `src/app/api/gochart/`: `history/<id>`, `symbols`, `repair/<id>` (Fix candles) and `live/<id>` (metals,
+  Server-Sent Events).
+- `src/gochart/`: the page's client code, ported from edge's `src/gocharting/`. Crypto live prices go straight from
+  the browser to Binance's public market-data WebSocket (`live/binance.ts`, which follows Binance's connection
+  rules); metals come from `live/<id>`.
+
+Environment (all optional):
+
+| Variable                                        | Default           | What it does                                                   |
+| ----------------------------------------------- | ----------------- | -------------------------------------------------------------- |
+| `OANDA_API_TOKEN`                               | none              | Needed for gold and silver. A free OANDA practice token works. |
+| `OANDA_ENV`                                     | `practice`        | `live` for a live OANDA account's token.                       |
+| `OANDA_ACCOUNT_ID`                              | the token's first | Account the price stream runs under.                           |
+| `GOCHARTING_SDK_URL` / `GOCHARTING_LICENSE_KEY` | GoCharting's demo | A licensed GoCharting build and key.                           |
+| `GOCHARTING_ENABLED`                            | `true`            | `false` turns the page off (404).                              |
+
+The metals stream needs a long-running Node process (the standalone server or Docker), not serverless functions.
+Tests: `npm test` (vitest, `tests/gochart/`).
+
 ## SEO
 
 `src/lib/seo.ts` is the single source of truth. Each entry in `PAGES` sets a page's title, meta description, keywords,

@@ -1,0 +1,95 @@
+/**
+ * The GoCharting page's own tools, mounted beside the chart once GoCharting is ready (ported from
+ * niveshmarg-edge's suite.ts): the right rail with its panels (the Glossary now; Studies and Live
+ * signals come in Phase 2), Fix candles in GoCharting's header, and the symbol search popup that
+ * GoCharting's own search box opens. They share the chart state through ChartHub and draw only
+ * through GoCharting's public API.
+ *
+ * Left out on purpose (owner's call, 2026-12-11): Ask Nimo, the AI check, the strategy runner,
+ * paper trading (Trade, Positions, header Sell / Buy) and backtest results.
+ */
+import type { NiveshmargDatafeed } from './datafeed';
+import { GlossaryPanel } from './features/glossary';
+import { CandleRepair } from './features/repair';
+import { mountSymbolSearch, type SymbolSearch } from './features/symbolSearch';
+import { ChartHub } from './hub';
+import { purgeStaleOverlays } from './overlay';
+import type { SuiteConfig } from './types';
+import { Shell } from './ui/shell';
+import { injectStyles } from './ui/styles';
+
+export interface Suite {
+    hub: ChartHub;
+    shell: Shell;
+    repair: CandleRepair;
+    search: SymbolSearch;
+    panels: { glossary: GlossaryPanel };
+    destroy(): void;
+}
+
+/** /go/chart/<id>?…: the same query on another instrument's path. */
+export function pathFor(canonicalId: string, search: string): string {
+    const params = new URLSearchParams(search);
+    params.delete('markers');
+    const query = params.toString();
+    return `/go/chart/${canonicalId}${query ? `?${query}` : ''}`;
+}
+
+export const PAGE_TITLE_SUFFIX = 'GoCharting — Niveshmarg Edge';
+
+export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDatafeed): Suite {
+    injectStyles();
+    const hub = new ChartHub(cfg, chart, datafeed);
+    const panels = { glossary: new GlossaryPanel() };
+    const shell = new Shell(hub, [panels.glossary]);
+    const notify = (message: string, tone: 'up' | 'down' | 'info') => shell.toast(message, tone);
+    shell.attach();
+    const repair = new CandleRepair(hub, notify);
+    repair.mount();
+    const search = mountSymbolSearch(hub, notify);
+    hub.start();
+
+    // GoCharting restores its saved layout (our earlier overlays included) for a few seconds
+    // after start: remove the stale ones as it settles
+    const timers = [0, 1500, 3500, 6000].map((ms) => setTimeout(() => purgeStaleOverlays(hub), ms));
+
+    let readyFired = false;
+    const ready = () => {
+        if (readyFired) return;
+        readyFired = true;
+        hub.sync();
+        hub.emit('ready');
+    };
+    try {
+        hub.api()?.dataReady?.(() => setTimeout(ready, 300));
+    } catch {
+        /* older SDK builds */
+    }
+    hub.whenBars(15000).then(() => setTimeout(ready, 800));
+
+    // The URL follows the chart's symbol, so a reload or a shared link opens what is shown
+    hub.on('symbol', ({ canonicalId, symbolChanged }) => {
+        if (!symbolChanged || typeof history === 'undefined') return;
+        try {
+            history.replaceState(history.state, '', pathFor(canonicalId, location.search));
+            document.title = `${canonicalId.split(':').pop()} · ${PAGE_TITLE_SUFFIX}`;
+            document.cookie = `gochart_last=${encodeURIComponent(canonicalId)}; path=/; max-age=31536000; samesite=lax`;
+        } catch {
+            /* the URL stays */
+        }
+    });
+
+    return {
+        hub,
+        shell,
+        repair,
+        search,
+        panels,
+        destroy() {
+            timers.forEach(clearTimeout);
+            search.destroy();
+            shell.destroy();
+            hub.destroy();
+        },
+    };
+}

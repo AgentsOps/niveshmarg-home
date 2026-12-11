@@ -27,6 +27,18 @@ const nextConfig: NextConfig = {
       { source: "/stream", destination: "/live-stream", permanent: false },
       { source: "/watch", destination: "/live-stream", permanent: false },
       { source: "/features/:path*", destination: "/", permanent: true },
+      // GoCharting's SDK asks for IBM Plex Mono relative to the page URL (/go/chart/<id> has no
+      // trailing slash, so /go/chart/ibm-plex-mono/…), which nothing serves: it gets the same
+      // weight of JetBrains Mono instead (as on niveshmarg-edge)
+      ...Object.entries({ "400": "Regular", "500": "Medium", "600": "SemiBold" }).flatMap(([weight, name]) =>
+        ["woff2", "ttf"].flatMap((ext) =>
+          ["/go/chart", "/go/chart/:id"].map((base) => ({
+            source: `${base}/ibm-plex-mono/IBMPlexMono-${weight}.${ext}`,
+            destination: `/fonts/jetbrains-mono/JetBrainsMono-${name}.ttf`,
+            permanent: true,
+          })),
+        ),
+      ),
     ];
   },
 };
