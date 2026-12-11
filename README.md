@@ -59,6 +59,9 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
     and Exchange sessions.
   - The Smart Money Concepts drawer includes 23 ICT concepts (`src/lib/quant/ict.ts`): MSS, breakers, OTE,
     Judas swing, Silver Bullet and others.
+  - The Chart patterns drawer adds 18 more classical patterns (`src/lib/quant/classical.ts`) and 12 harmonic
+    patterns (`src/lib/quant/harmonics.ts`) to the nine classic families, each with its own switch and
+    win rate.
   - The rail also has Alerts, which are checked in the browser while a chart tab is open (price, signal and
     pattern), plus Position size and a Glossary.
   - Plan: `docs/plans/gochart-trader-tools.md`.

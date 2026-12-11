@@ -43,7 +43,39 @@ Still to know about C1:
   "possible".
 - Session concepts use New York time.
 
-C2 (classical and harmonics) is next.
+Phase C2 built on 2026-12-11:
+- All 58 classical and harmonic catalogue entries without a detector now have one: 17 classical
+  detectors in `src/lib/quant/classical.ts` and 12 harmonics in `src/lib/quant/harmonics.ts`.
+  - They run on their own causal engine, `src/lib/quant/patternScan.ts`, beside
+    chartPatterns.ts, which is unchanged, so parity holds.
+  - Adam & Eve name the shapes of the double tops and bottoms the classic engine finds. They
+    trade as those doubles, so they have no signals of their own.
+  - Horizontal Channel maps to the existing rectangle.
+- `src/lib/quant/morePatterns.ts` builds their chart items, signals and trade outcomes in the
+  classic shape.
+  - The patterns route merges them with the classic payload.
+  - Win rates are backtested on 1500 bars with the classic ones.
+  - Live signals lists them with their /learn pages.
+- The Chart patterns drawer has a switch per pattern in four groups (Reversals, Continuations,
+  Broadening and diamonds, Harmonics), each with its count and win rate.
+  - Common ones start off: swing failures, AB=CD, measured moves, 1-2-3s, staircases, pipes,
+    channel continuations and Adam & Eve.
+- Tests: `tests/gochart/morePatterns.test.ts` has hand-built cases with near-misses, causality on
+  four recorded sets, and the time budget (under 100 ms on 1500 bars).
+- The registry counts 124 of 201 entries detected.
+
+Still to know about C2:
+- The textbooks describe these patterns by eye, so each needed a concrete rule. Each rule is
+  written above its detector.
+- Heights are measured in ATRs. The high tight flag's pole is 8 ATR, not the textbook's 90% gain.
+- Island reversals need a market that gaps, so they show on gold and silver, not on 24/7 crypto.
+- Bats and Crabs are rare by design and did not appear on the recorded crypto candles.
+- Some detectors are weak edges: on BTC 15m, swing failures and AB=CD win under a quarter of
+  their backtested trades. The drawer shows this.
+- A pattern's last swing is confirmed 5 bars after it forms. A breakout that has run more than
+  half the pattern's height by then is skipped, as with the classic patterns.
+
+C3 (price action and gaps) is next.
 
 Follows the GoCharting port (docs/plans/gocharting-nextjs-port.md, Phases 0–2 done). Same rules:
 free data only, no database, Binance prices straight from the browser, heavy maths on our
