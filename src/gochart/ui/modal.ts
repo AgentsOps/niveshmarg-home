@@ -14,7 +14,7 @@ export interface ModalOptions {
     footer?: Child;
     /** Accessible description of what the dialog shows. */
     label?: string;
-    /** A fixed width in px instead of the default (half the window, 60% of its height). */
+    /** A fixed width in px, its height then fitting the content, instead of the default (half the window, 60% of its height). */
     width?: number;
     /** Called once when the dialog closes, however it closes. */
     onClose?: () => void;
@@ -32,7 +32,7 @@ export function openModal(opts: ModalOptions): Modal {
     current?.close();
     const returnTo = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
     const closeBtn = h('button', { class: 'gcx-icon-btn', type: 'button', title: 'Close', 'aria-label': 'Close', onClick: () => modal.close() }, icon(ICONS.close, 16));
-    const dialog = h('div', { class: 'gcx-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.label || opts.title, tabindex: '-1', style: opts.width ? { width: `${opts.width}px`, minWidth: '0' } : undefined },
+    const dialog = h('div', { class: 'gcx-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.label || opts.title, tabindex: '-1', style: opts.width ? { width: `${opts.width}px`, minWidth: '0', height: 'auto' } : undefined },
         h('header', { class: 'gcx-modal-head' }, h('h3', { class: 'gcx-modal-title' }, opts.title), closeBtn),
         h('div', { class: 'gcx-modal-body' }, opts.body),
         opts.footer ? h('footer', { class: 'gcx-modal-foot' }, opts.footer) : null);

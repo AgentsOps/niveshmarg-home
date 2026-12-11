@@ -3,6 +3,8 @@
  * drawing toolbar, mirrored) and one docked panel beside it. The chart container is narrowed
  * to make room, so GoCharting's autosize re-lays itself out; on a narrow window the panel
  * floats over the chart instead. Nothing is added inside GoCharting's own DOM.
+ * Panels marked `bottom` sit at the foot of the rail, after it the rail actions: buttons that
+ * do something at once and open no panel.
  */
 import type { ChartHub } from '../hub';
 import { fill, h, icon } from './dom';
@@ -24,10 +26,20 @@ export interface Panel {
     icon: string;
     /** No padding: the panel lays out its own scroll areas (the chat). */
     flush?: boolean;
+    /** At the foot of the rail instead of with the tools. */
+    bottom?: boolean;
     /** Built once, on first open. */
     mount(body: HTMLElement, head: PanelHead): void;
     show?(): void;
     hide?(): void;
+}
+
+/** A rail button that opens no panel: it acts when clicked. */
+export interface RailAction {
+    id: string;
+    title: string;
+    icon: string;
+    run(): void;
 }
 
 export class Shell {
@@ -49,7 +61,7 @@ export class Shell {
     private toastTimer: ReturnType<typeof setTimeout> | null = null;
     private onResize = () => this.layout();
 
-    constructor(hub: ChartHub, panels: Panel[]) {
+    constructor(hub: ChartHub, panels: Panel[], actions: RailAction[] = []) {
         this.hub = hub;
         this.panels = panels;
         this.rail = h('nav', { class: 'gcx-rail', 'aria-label': 'Niveshmarg tools' });
@@ -61,8 +73,11 @@ export class Shell {
             h('header', { class: 'gcx-dock-head' }, this.title, this.sub, this.actions, closeBtn));
         this.root = h('div', { class: 'gcx-root', 'data-gcx-theme': hub.theme }, this.dock, this.rail);
 
-        panels.forEach((panel, i) => {
-            if (i === 1) this.rail.appendChild(h('div', { class: 'gcx-rail-sep' }));
+        const top = panels.filter((p) => !p.bottom);
+        const foot = panels.filter((p) => p.bottom);
+        [...top, ...foot].forEach((panel, i) => {
+            if (i === 1 && top.length > 1) this.rail.appendChild(h('div', { class: 'gcx-rail-sep' }));
+            if (i === top.length) this.rail.appendChild(h('div', { class: 'gcx-rail-fill' }));
             const dot = h('span', { class: 'gcx-rail-dot', hidden: true });
             const btn = h('button', {
                 class: 'gcx-rail-btn',
@@ -77,6 +92,17 @@ export class Shell {
             this.dots.set(panel.id, dot);
             this.rail.appendChild(btn);
         });
+        if (actions.length && !foot.length) this.rail.appendChild(h('div', { class: 'gcx-rail-fill' }));
+        for (const action of actions) {
+            this.rail.appendChild(h('button', {
+                class: 'gcx-rail-btn',
+                type: 'button',
+                title: action.title,
+                'aria-label': action.title,
+                dataset: { action: action.id },
+                onClick: () => action.run(),
+            }, icon(ICONS[action.icon] || ICONS.spark, 20)));
+        }
 
         hub.on('theme', (theme) => this.root.setAttribute('data-gcx-theme', theme));
         window.addEventListener('resize', this.onResize);
@@ -112,8 +138,8 @@ export class Shell {
         const floating = this.floating();
         this.dock.classList.toggle('is-floating', floating);
         if (chart) chart.style.right = `${RAIL_WIDTH + (this.openId && !floating ? DOCK_WIDTH : 0)}px`;
-        // The status line and the trader bar (features/traderBar.ts) span the chart's width
-        for (const id of ['gochart-status', 'gcx-traderbar']) {
+        // The status line spans the chart's width
+        for (const id of ['gochart-status']) {
             const el = document.getElementById(id);
             if (el) el.style.right = `${RAIL_WIDTH + (this.openId && !floating ? DOCK_WIDTH : 0)}px`;
         }

@@ -11,7 +11,7 @@ import type { Bar } from "@/lib/quant/core";
 import { agreement, ema, trendRead } from "@/lib/quant/trend";
 import { dayStats, futuresStats, metalsOpen } from "@/server/market/context";
 import { crosses, describe as describeAlert, newPatterns, newSignals, type PatternAlert, type SignalAlert } from "@/gochart/features/alerts";
-import { countdown } from "@/gochart/features/traderBar";
+import { countdown } from "@/gochart/features/marketInfo";
 
 const candles = (key: string): Bar[] => JSON.parse(readFileSync(join(__dirname, "fixtures", `candles_${key}.json`), "utf8"));
 const btc = findInstrument("btc")!;

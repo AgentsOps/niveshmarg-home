@@ -273,7 +273,7 @@ export interface DatafeedHooks {
     onReconnected?: (canonicalId: string, timeframe: string) => void;
     /** The feed closed a (1m) bar: the studies and signals can have changed (as the workspace's onBarClosed). */
     onBarClosed?: (canonicalId: string, timeframe: string) => void;
-    /** A quoted market's tick carried its spread (OANDA metals): for the trader bar. */
+    /** A quoted market's tick carried its spread (OANDA metals): for Market info. */
     onQuote?: (canonicalId: string, spread: number) => void;
 }
 

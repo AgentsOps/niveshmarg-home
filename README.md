@@ -42,7 +42,7 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
 - `src/server/market/`: history from Binance klines and OANDA candles (cached briefly), and the OANDA price
   stream behind the metals live feed.
 - `src/app/api/gochart/`: `history/<id>`, `symbols`, `repair/<id>` (Fix candles), `live/<id>` (metals,
-  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>`, `cycles/<id>`, `priceaction/<id>` and `levels/<id>`, `calendar`, `correlation/<id>`, and the trader bar's
+  Server-Sent Events), the studies: `smc/<id>`, `patterns/<id>`, `cycles/<id>`, `priceaction/<id>` and `levels/<id>`, `calendar`, `correlation/<id>`, and Market info's
   `mtf/<id>` (trend on 5m–1D) and `context/<id>` (day range against the ATR; Binance futures funding, open
   interest and long/short ratio for crypto; market hours for metals).
 - `src/lib/quant/`: the study engines (Smart Money Concepts, chart patterns, key levels), ported line for line
@@ -54,7 +54,8 @@ USDT) and gold and silver (OANDA spot, USD). `/go/chart/btc` redirects to `/go/c
 - `src/gochart/`: the page's client code, ported from edge's `src/gocharting/`. Crypto live prices go straight from
   the browser to Binance's public market-data WebSocket (`live/binance.ts`, which follows Binance's connection
   rules); metals come from `live/<id>`.
-  - A trader bar above the chart holds the trend strip and the market context.
+  - At the foot of the rail, Market info holds the trend on 5m–1D and the market context, and Reset settings
+    (no drawer) puts every drawer back to its defaults after a confirmation; alerts are kept.
   - The right rail has Live signals and one drawer each for Smart Money Concepts, Chart patterns, Market
     cycles, Price action & gaps, Key levels and Exchange sessions.
   - The Smart Money Concepts drawer includes 23 ICT concepts (`src/lib/quant/ict.ts`): MSS, breakers, OTE,

@@ -1,5 +1,5 @@
 /**
- * What the trader bar above the chart shows (docs/plans/gochart-trader-tools.md §5.3–5.4):
+ * What the Market info drawer shows (docs/plans/gochart-trader-tools.md §5.3–5.4):
  *
  * - mtfPayload: the trend on 5m, 15m, 1h, 4h and 1d from each one's closed bars
  *   (src/lib/quant/trend.ts), read from the history cache.
@@ -153,7 +153,7 @@ export async function futuresStats(symbol: string): Promise<{ futures: Futures; 
   return { futures, error };
 }
 
-/** The trader bar's market context for one instrument. */
+/** Market info's market context for one instrument. */
 export function contextPayload(inst: Instrument, now = Date.now()): Promise<Record<string, any>> {
   return cached(`ctx|${inst.id}`, async () => {
     const [dailyRes, fut] = await Promise.allSettled([

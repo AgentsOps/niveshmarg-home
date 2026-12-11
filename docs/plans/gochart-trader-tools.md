@@ -209,6 +209,21 @@ signal history on the chart are left out.
   cases, period matching with offset opens and weekend gaps, the rolling window, and the
   correlation route's rows (with the metals' reason).
 
+After Phase D, on the owner's requests (2026-12-11):
+- The trader bar above the chart is gone: its trend and market context are a "Market info" drawer
+  behind an info icon at the foot of the rail (`src/gochart/features/marketInfo.ts`), one row
+  per timeframe with its reasons written out. It still loads with the drawer closed, as Live
+  signals use the trend. The chart has its full height back.
+- Below it, "Reset settings" opens no drawer: after a confirmation it forgets the saved
+  settings (what the study drawers draw, calendar filters, position size, alert sound, open
+  drawer) and reloads (`src/gochart/features/resetSettings.ts`). Alerts, their log, recent
+  symbols and GoCharting's own settings are kept.
+- The Glossary grew from 36 to 99 terms with groups for ICT concepts, price action & gaps,
+  chart & harmonic patterns, Wyckoff, Elliott wave, and market info & calendar, each term in
+  its chart colour with its /learn page where there is one.
+- New icons for Smart Money Concepts, Chart patterns, Price action & gaps and Position size;
+  drawer headings are uppercase.
+
 The plan's phases are done. Still kept for later: liquidation heatmaps, paper trading, alerts
 that fire with every chart tab closed; and from D, VWAP, the watchlist and signal history.
 

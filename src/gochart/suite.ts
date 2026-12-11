@@ -1,9 +1,9 @@
 /**
  * The GoCharting page's own tools, mounted beside the chart once GoCharting is ready (ported from
- * niveshmarg-edge's suite.ts): the trader bar above the chart (trend strip and market context),
- * the right rail with its panels (Live signals; one drawer each for Smart Money Concepts, Chart
- * patterns, Market cycles, Price action & gaps, Key levels and Exchange sessions; Economic
- * calendar; Correlation; Alerts; Position size; the Glossary), Fix candles in
+ * niveshmarg-edge's suite.ts): the right rail with its panels (Live signals; one drawer each for
+ * Smart Money Concepts, Chart patterns, Market cycles, Price action & gaps, Key levels and
+ * Exchange sessions; Economic calendar; Correlation; Alerts; Position size; the Glossary; at its
+ * foot Market info, with the trend and market context, and Reset settings), Fix candles in
  * GoCharting's header, and the symbol search popup that GoCharting's own search box opens. They share the chart state through ChartHub and draw only
  * through GoCharting's public API.
  *
@@ -16,13 +16,14 @@ import { CalendarPanel } from './features/calendar';
 import { CorrelationPanel } from './features/correlation';
 import { MarketData } from './features/data';
 import { GlossaryPanel } from './features/glossary';
+import { MarketInfoPanel } from './features/marketInfo';
 import { PositionSizePanel } from './features/positionSize';
 import { CandleRepair } from './features/repair';
+import { confirmReset } from './features/resetSettings';
 import { SignalsPanel } from './features/signals';
 import { StudyStore } from './features/studies';
 import { CyclesDrawer, LevelsDrawer, PatternsDrawer, PriceActionDrawer, SessionsDrawer, SmcDrawer } from './features/studyDrawers';
 import { mountSymbolSearch, type SymbolSearch } from './features/symbolSearch';
-import { TraderBar } from './features/traderBar';
 import { ChartHub } from './hub';
 import { purgeStaleOverlays } from './overlay';
 import type { SuiteConfig } from './types';
@@ -34,12 +35,11 @@ export interface Suite {
     shell: Shell;
     data: MarketData;
     alerts: AlertEngine;
-    traderBar: TraderBar;
     repair: CandleRepair;
     search: SymbolSearch;
     panels: {
         signals: SignalsPanel; smc: SmcDrawer; patterns: PatternsDrawer; cycles: CyclesDrawer; priceAction: PriceActionDrawer; levels: LevelsDrawer; sessions: SessionsDrawer;
-        calendar: CalendarPanel; correlation: CorrelationPanel; alerts: AlertsPanel; sizing: PositionSizePanel; glossary: GlossaryPanel;
+        calendar: CalendarPanel; correlation: CorrelationPanel; alerts: AlertsPanel; sizing: PositionSizePanel; glossary: GlossaryPanel; info: MarketInfoPanel;
     };
     destroy(): void;
 }
@@ -76,14 +76,13 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         alerts: new AlertsPanel(hub, data, alerts, dot('alerts')),
         sizing: new PositionSizePanel(hub),
         glossary: new GlossaryPanel(),
+        info: new MarketInfoPanel(hub),
     };
     shell = new Shell(hub, [
-        panels.signals, panels.smc, panels.patterns, panels.cycles, panels.priceAction, panels.levels, panels.sessions, panels.calendar, panels.correlation, panels.alerts, panels.sizing, panels.glossary,
-    ]);
+        panels.signals, panels.smc, panels.patterns, panels.cycles, panels.priceAction, panels.levels, panels.sessions, panels.calendar, panels.correlation, panels.alerts, panels.sizing, panels.glossary, panels.info,
+    ], [{ id: 'reset', title: 'Reset settings', icon: 'reset', run: () => void confirmReset() }]);
     shell.attach();
-    const traderBar = new TraderBar(hub);
-    traderBar.mount(shell.root);
-    shell.layout();
+    panels.info.start();
     hub.on('toast', (t: any) => t?.message && notify(String(t.message), t.tone || 'info'));
     // Live signals' card buttons
     const levelsOf = (sig: any) => ({
@@ -146,7 +145,6 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         shell,
         data,
         alerts,
-        traderBar,
         repair,
         search,
         panels,
@@ -163,7 +161,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
             panels.sessions.destroy();
             panels.sizing.destroy();
             alerts.destroy();
-            traderBar.destroy();
+            panels.info.destroy();
             data.destroy();
             shell?.destroy();
             hub.destroy();

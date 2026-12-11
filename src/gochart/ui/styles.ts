@@ -31,13 +31,14 @@ const CSS = `
 
 /* Right rail: mirrors GoCharting's 48px left drawing toolbar */
 .gcx-rail{position:fixed;top:0;right:0;bottom:0;width:48px;z-index:30;display:flex;flex-direction:column;align-items:center;
-  gap:4px;padding:6px 0;background:var(--gcx-bg);border-left:1px solid var(--gcx-border)}
+  gap:4px;padding:6px 0;background:var(--gcx-bg);border-left:1px solid var(--gcx-border);overflow-y:auto;scrollbar-width:none}
 .gcx-rail-btn{position:relative;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border:0;border-radius:6px;
   background:transparent;color:var(--gcx-text-2);cursor:pointer}
 .gcx-rail-btn:hover{background:var(--gcx-hover);color:var(--gcx-text)}
 .gcx-rail-btn.is-active{background:var(--gcx-accent-bg);color:var(--gcx-accent-ink)}
 .gcx-rail-btn:focus-visible{outline:2px solid var(--gcx-accent);outline-offset:1px}
 .gcx-rail-sep{width:24px;height:1px;background:var(--gcx-divider);margin:4px 0}
+.gcx-rail-fill{flex:1 1 auto;min-height:8px}
 .gcx-rail-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--gcx-accent);box-shadow:0 0 0 2px var(--gcx-bg)}
 .gcx-rail-dot.is-up{background:var(--gcx-up)}.gcx-rail-dot.is-down{background:var(--gcx-down)}
 
@@ -50,7 +51,7 @@ const CSS = `
 .gcx-root [hidden]{display:none!important}
 .gcx-dock.is-floating{box-shadow:var(--gcx-shadow)}
 .gcx-dock-head{display:flex;align-items:center;gap:8px;height:41px;padding:0 8px 0 14px;border-bottom:1px solid var(--gcx-border);flex:none}
-.gcx-dock-title{margin:0;font-size:14px;font-weight:500;color:var(--gcx-text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcx-dock-title{margin:0;font-size:12px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--gcx-text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gcx-dock-sub{font-size:12px;color:var(--gcx-muted);white-space:nowrap}
 .gcx-dock-body{flex:1;min-height:0;overflow:auto;padding:12px 14px 16px}
 .gcx-dock-body.is-flush{padding:0;display:flex;flex-direction:column;overflow:hidden}
@@ -98,29 +99,20 @@ const CSS = `
 .gcx-link-btn{border:0;background:none;padding:0;color:var(--gcx-accent-ink);font-size:12px;cursor:pointer}
 .gcx-link-btn:hover{text-decoration:underline}
 
-/* Trader bar above the chart: the trend strip and the market context */
-.gcx-traderbar{position:fixed;top:0;left:0;right:48px;height:32px;z-index:28;display:flex;align-items:center;gap:14px;padding:0 10px;
-  background:var(--gcx-bg);border-bottom:1px solid var(--gcx-border);font-size:12px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;
-  container-type:inline-size}
-.gcx-tb-strip,.gcx-tb-group{display:flex;align-items:center;gap:4px;flex:none}
-.gcx-tb-group{gap:14px}
-.gcx-traderbar .gcx-grow{flex:1 1 0;min-width:0}
-.gcx-traderbar>*:not(.gcx-grow){flex:none}
-/* Narrow chart (a drawer open): keep the trend and the headline numbers */
-@container (max-width:900px){.gcx-tb-opt{display:none!important}}
-@container (max-width:560px){.gcx-tb-opt2{display:none!important}}
-.gcx-tb-label{color:var(--gcx-muted);margin-right:5px}
-.gcx-tb-item{display:inline-flex;align-items:center;gap:2px}
-.gcx-tb-item b{font-weight:600}
-.gcx-tb-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border:1px solid var(--gcx-btn-border);border-radius:5px;
-  background:transparent;color:var(--gcx-text-2);font-size:12px;cursor:pointer}
-.gcx-tb-chip:hover{background:var(--gcx-hover)}
-.gcx-tb-chip.is-current{border-color:var(--gcx-accent);background:var(--gcx-accent-bg)}
-.gcx-tb-chip.is-up .gcx-tb-arrow{color:var(--gcx-up)}
-.gcx-tb-chip.is-down .gcx-tb-arrow{color:var(--gcx-down)}
-.gcx-tb-chip.is-mixed .gcx-tb-arrow{color:var(--gcx-accent-ink)}
-.gcx-tb-arrow{font-size:10px;color:var(--gcx-muted)}
-.gcx-tb-chip:focus-visible{outline:2px solid var(--gcx-accent);outline-offset:1px}
+/* Market info drawer (features/marketInfo.ts): the trend by timeframe */
+.gcx-mi-trend{display:flex;flex-direction:column;gap:4px}
+.gcx-mi-row{display:flex;align-items:flex-start;gap:10px;width:100%;padding:7px 9px;border:1px solid var(--gcx-btn-border);border-radius:6px;
+  background:transparent;color:var(--gcx-text);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.gcx-mi-row:hover{background:var(--gcx-hover)}
+.gcx-mi-row.is-current{border-color:var(--gcx-accent);background:var(--gcx-accent-bg)}
+.gcx-mi-row:focus-visible{outline:2px solid var(--gcx-accent);outline-offset:1px}
+.gcx-mi-row .gcx-grow{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gcx-mi-tf{width:30px;flex:none;font-weight:600;font-variant-numeric:tabular-nums}
+.gcx-mi-arrow{width:12px;flex:none;font-size:11px;line-height:19px;color:var(--gcx-muted)}
+.gcx-mi-row.is-up .gcx-mi-arrow{color:var(--gcx-up)}
+.gcx-mi-row.is-down .gcx-mi-arrow{color:var(--gcx-down)}
+.gcx-mi-row.is-mixed .gcx-mi-arrow{color:var(--gcx-accent-ink)}
+.gcx-mi-word{font-weight:500}
 .gcx-item-wrap>.gcx-item{flex:1;min-width:0}
 .gcx-learn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;border-radius:6px;color:var(--gcx-muted);text-decoration:none}
 .gcx-learn:hover{background:var(--gcx-hover);color:var(--gcx-accent)}

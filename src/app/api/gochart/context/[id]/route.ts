@@ -1,6 +1,6 @@
 /**
  * GET /api/gochart/context/<canonical id>
- * The trader bar's market context: today's range against the ATR for every instrument, futures
+ * Market info's market context (features/marketInfo.ts): today's range against the ATR for every instrument, futures
  * funding, open interest and long/short ratio for crypto, market hours for metals
  * (src/server/market/context.ts contextPayload).
  */
