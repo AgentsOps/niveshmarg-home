@@ -30,7 +30,7 @@ export default async function BrokersPage() {
   const db = await authDb();
   if (!db) throw new Error("No database configured.");
   const configured = brokerKey() !== null;
-  const [connections, summaries, ips] = await Promise.all([listConnections(db, user.id), syncSummaries(db, user.id), configured ? brokerIps() : { direct: null, delta: null }]);
+  const [connections, summaries, ips] = await Promise.all([listConnections(db, user.id), syncSummaries(db, user.id), configured ? brokerIps() : { direct: null, delta: null, shark: null, coindcx: null }]);
   const full = connections.length >= MAX_CONNECTIONS;
   const syncOn = brokerSyncRunning();
   const busy = syncOn && connections.some((c) => c.status === "active" && (summaries.get(c.id)?.running || summaries.get(c.id)?.due));
@@ -65,6 +65,7 @@ export default async function BrokersPage() {
         </ul>
         {configured ? <EgressIp ip={ips.direct} /> : null}
         {configured && ips.delta !== ips.direct ? <EgressIp ip={ips.delta} label="Outgoing IP for Delta" /> : null}
+        {configured && ips.shark !== ips.direct ? <EgressIp ip={ips.shark} label="Outgoing IP for Shark" /> : null}
       </Card>
     </>
   );

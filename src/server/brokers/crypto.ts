@@ -11,6 +11,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 export interface Credentials {
   apiKey: string;
   apiSecret: string;
+  proxyUrl?: string;
 }
 
 const VERSION = 1;
@@ -41,7 +42,7 @@ export function encryptCredentials(creds: Credentials, owner: { userId: number; 
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(aad(owner.userId, owner.broker));
   const body = Buffer.concat([
-    cipher.update(JSON.stringify({ k: creds.apiKey, s: creds.apiSecret }), "utf8"),
+    cipher.update(JSON.stringify({ k: creds.apiKey, s: creds.apiSecret, p: creds.proxyUrl }), "utf8"),
     cipher.final(),
   ]);
   return Buffer.concat([Buffer.from([VERSION]), iv, cipher.getAuthTag(), body]);
@@ -54,8 +55,8 @@ export function decryptCredentials(blob: Buffer, owner: { userId: number; broker
   decipher.setAAD(aad(owner.userId, owner.broker));
   decipher.setAuthTag(blob.subarray(13, 29));
   const json = Buffer.concat([decipher.update(blob.subarray(29)), decipher.final()]).toString("utf8");
-  const { k, s } = JSON.parse(json) as { k: string; s: string };
-  return { apiKey: k, apiSecret: s };
+  const { k, s, p } = JSON.parse(json) as { k: string; s: string; p?: string };
+  return { apiKey: k, apiSecret: s, ...(p ? { proxyUrl: p } : {}) };
 }
 
 /** sha256 of the API key: spots the same key added twice without storing it readably. */

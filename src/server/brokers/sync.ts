@@ -103,7 +103,7 @@ export async function syncConnection(db: Db, id: number, deps: SyncDeps): Promis
   const runId = await startRun(db, id);
   const adapter = (deps.adapters ?? ADAPTERS)[claimed.broker];
   const now = deps.ctx?.now ?? Date.now;
-  const ctx: SyncContext = { ...deps.ctx, backfillFrom: now() - deps.settings.backfillDays * 86_400_000 };
+  const ctx: SyncContext = { ...deps.ctx, proxyUrl: creds.proxyUrl, backfillFrom: now() - deps.settings.backfillDays * 86_400_000 };
   let state: SyncState = claimed.sync_state ?? {};
   let fills = 0;
   let orders = 0;

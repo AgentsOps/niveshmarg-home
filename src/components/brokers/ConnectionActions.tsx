@@ -12,8 +12,9 @@ import Notice from "@/components/ui/Notice";
 import btn from "@/components/ui/ui.module.css";
 import type { BrokerId, ConnectionStatus } from "@/lib/brokers/brokers";
 import { BROKERS } from "@/lib/brokers/brokers";
-import { removeBrokerAction, replaceKeyAction, setPausedAction, syncNowAction, type BrokerActionResult } from "@/server/brokers/actions";
-import KeySteps from "./KeySteps";
+import { changeBrokerProxyAction, removeBrokerAction, replaceKeyAction, setPausedAction, syncNowAction, type BrokerActionResult } from "@/server/brokers/actions";
+import KeySteps, { EgressIp } from "./KeySteps";
+import ProxyUrlField from "./ProxyUrlField";
 import s from "./brokers.module.css";
 
 export interface RowConnection {
@@ -61,7 +62,32 @@ function ReplaceKey({ conn, ip, onClose }: { conn: RowConnection; ip: string | n
   );
 }
 
-type Kind = "replace" | "pause" | "resume" | "remove";
+function ChangeProxy({ conn, ip, onClose }: { conn: RowConnection; ip: string | null; onClose: () => void }) {
+  const [state, run, pending] = useActionState(changeBrokerProxyAction, {});
+  return (
+    <Dialog open onClose={onClose} title={`Proxy for ${conn.label}`} description="The app checks your saved key through the selected route before applying it.">
+      {state.message ? (
+        <>
+          <Notice tone="good">{state.message}</Notice>
+          <div className={dialogActionsClass}><Button onClick={onClose} autoFocus>Done</Button></div>
+        </>
+      ) : (
+        <form onSubmit={keepTyped(run)} className={s.form}>
+          <input type="hidden" name="connectionId" value={conn.id} />
+          <EgressIp ip={ip} label="Default outgoing IP" />
+          <ProxyUrlField />
+          {state.error && <Notice tone="bad">{state.error}</Notice>}
+          <div className={dialogActionsClass}>
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button type="submit" busy={pending}>{pending ? "Checking…" : "Check & save"}</Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+type Kind = "replace" | "proxy" | "pause" | "resume" | "remove";
 
 export default function ConnectionActions({ conn, ip }: { conn: RowConnection; ip: string | null }) {
   const [open, setOpen] = useState<Kind | null>(null);
@@ -79,6 +105,7 @@ export default function ConnectionActions({ conn, ip }: { conn: RowConnection; i
   const items: { kind: Kind | "sync"; label: string; danger?: boolean }[] = [
     ...(conn.status === "active" ? [{ kind: "sync" as const, label: "Sync now" }] : []),
     { kind: "replace", label: "Replace key" },
+    { kind: "proxy", label: "Change proxy" },
     ...(adminOff ? [] : conn.status === "paused" ? [{ kind: "resume" as const, label: "Resume syncing" }] : [{ kind: "pause" as const, label: "Pause syncing" }]),
     { kind: "remove", label: "Remove", danger: true },
   ];
@@ -93,6 +120,7 @@ export default function ConnectionActions({ conn, ip }: { conn: RowConnection; i
         <Icon name="more" size={18} />
       </Menu>
       {open === "replace" ? <ReplaceKey conn={conn} ip={ip} onClose={() => setOpen(null)} /> : null}
+      {open === "proxy" ? <ChangeProxy conn={conn} ip={ip} onClose={() => setOpen(null)} /> : null}
       {note ? (
         <Dialog open onClose={() => setNote(null)} title={`Sync ${conn.label}`}>
           <Notice tone={note.error ? "bad" : "info"}>{note.error ?? note.message}</Notice>

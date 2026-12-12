@@ -2,15 +2,16 @@
 /**
  * Server Actions for /account/brokers (any signed-in user, their own connections only) and
  * /admin/brokers (admins). A key is checked with the exchange before it is saved; each check is
- * audited, and a user may make KEY_CHECKS_PER_HOUR of them an hour.
+ * audited. Trade history is synced in the background after a connection is saved.
  */
 import { refresh } from "next/cache";
 import { BROKERS, isBrokerId, MAX_CONNECTIONS, type BrokerId } from "@/lib/brokers/brokers";
 import { authDb, requestMeta, requireRole, requireUser } from "@/server/auth/dal";
-import { audit } from "@/server/auth/store";
+import { audit, type Db } from "@/server/auth/store";
 import { ADAPTERS } from "./adapters";
 import { brokerKey, type Credentials } from "./crypto";
 import { BrokerError } from "./http";
+import { validateBrokerProxy } from "./proxy";
 import { brokerSyncRunning, kickBrokerSync } from "./scheduler";
 import { queueSync } from "./syncStore";
 import {
@@ -19,12 +20,12 @@ import {
   createConnection,
   DuplicateKey,
   findConnection,
-  KEY_CHECKS_PER_HOUR,
   keyConnected,
-  recentKeyChecks,
+  loadCredentials,
   removeConnection,
   replaceKey,
   setPaused,
+  updateProxy,
 } from "./store";
 
 export interface BrokerActionResult {
@@ -50,15 +51,14 @@ function credsFrom(form: FormData): Credentials | string {
   return { apiKey, apiSecret };
 }
 
-/** Asks the exchange whether the key can read history; a refusal is audited and explained. */
-async function check(broker: BrokerId, creds: Credentials, userId: number, ip: string | null, label: string): Promise<BrokerActionResult | null> {
-  const db = await authDb();
+/** Makes one read-only authentication request and records a refusal. */
+async function check(db: Db, broker: BrokerId, creds: Credentials, userId: number, ip: string | null, label: string): Promise<BrokerActionResult | null> {
   try {
-    await ADAPTERS[broker].verify(creds);
+    await ADAPTERS[broker].verify(creds, { proxyUrl: creds.proxyUrl });
     return null;
   } catch (err) {
     const kind = err instanceof BrokerError ? err.kind : "error";
-    if (db) await audit(db, { action: "broker_key_rejected", actorId: userId, targetId: userId, ip, detail: { broker, label, kind } });
+    await audit(db, { action: "broker_key_rejected", actorId: userId, targetId: userId, ip, detail: { broker, label, kind } });
     if (err instanceof BrokerError) return { error: err.message };
     console.error(`[brokers] checking a ${broker} key failed:`, err instanceof Error ? err.message : err);
     return { error: `Couldn't check the key with ${BROKERS[broker].name}. Try again in a minute.` };
@@ -78,13 +78,18 @@ export async function addBrokerAction(_prev: BrokerActionResult, form: FormData)
   if (label.length > 60) return { error: "Keep the label to 60 characters." };
   const creds = credsFrom(form);
   if (typeof creds === "string") return { error: creds };
+  const proxyUrl = String(form.get("proxyUrl") ?? "").trim();
+  if (proxyUrl) {
+    const error = validateBrokerProxy(proxyUrl);
+    if (error) return { error };
+    creds.proxyUrl = proxyUrl;
+  }
 
   if ((await countConnections(db, user.id)) >= MAX_CONNECTIONS) return { error: `You can connect up to ${MAX_CONNECTIONS} accounts. Remove one first.` };
   if (await keyConnected(db, user.id, broker, creds.apiKey)) return { error: "This API key is already connected." };
-  if ((await recentKeyChecks(db, user.id)) >= KEY_CHECKS_PER_HOUR) return { error: "Too many keys checked in the last hour. Try again later." };
 
   const { ip } = await requestMeta();
-  const refused = await check(broker, creds, user.id, ip, label);
+  const refused = await check(db, broker, creds, user.id, ip, label);
   if (refused) return refused;
   try {
     const conn = await createConnection(db, { userId: user.id, broker, label, creds }, key);
@@ -109,13 +114,16 @@ export async function replaceKeyAction(_prev: BrokerActionResult, form: FormData
   if (!conn) return { error: "That connection no longer exists." };
   const creds = credsFrom(form);
   if (typeof creds === "string") return { error: creds };
-  if ((await recentKeyChecks(db, user.id)) >= KEY_CHECKS_PER_HOUR) return { error: "Too many keys checked in the last hour. Try again later." };
+  // If encryption keys were lost, replacing the broker key can still recover the connection.
+  const old = await loadCredentials(db, conn.id, key, user.id).catch(() => null);
+  creds.proxyUrl = old?.creds.proxyUrl;
 
   const { ip } = await requestMeta();
-  const refused = await check(conn.broker, creds, user.id, ip, conn.label);
+  const refused = await check(db, conn.broker, creds, user.id, ip, conn.label);
   if (refused) return refused;
   try {
-    await replaceKey(db, user.id, conn.id, creds, key);
+    const saved = await replaceKey(db, user.id, conn.id, creds, key, old?.encrypted);
+    if (!saved) return { error: "The connection changed while you were editing it. Reopen the form and try again." };
   } catch (err) {
     if (err instanceof DuplicateKey) return { error: "This API key is already connected." };
     throw err;
@@ -124,6 +132,35 @@ export async function replaceKeyAction(_prev: BrokerActionResult, form: FormData
   kickBrokerSync(); // sync it now rather than at the next 30-second pass
   refresh();
   return { message: `Saved the new key for ${conn.label}.` };
+}
+
+export async function changeBrokerProxyAction(_prev: BrokerActionResult, form: FormData): Promise<BrokerActionResult> {
+  const user = await requireUser();
+  const db = await authDb();
+  if (!db) return NO_DATABASE;
+  const key = brokerKey();
+  if (!key) return NO_KEY;
+  const id = idFrom(form);
+  if (!id) return { error: "That connection no longer exists." };
+  const proxyUrl = String(form.get("proxyUrl") ?? "").trim();
+  if (proxyUrl) {
+    const error = validateBrokerProxy(proxyUrl);
+    if (error) return { error };
+  }
+  const old = await loadCredentials(db, id, key, user.id).catch(() => null);
+  if (!old) return { error: "The connection or its saved key is unavailable. Replace the key if it can no longer be read." };
+  const { connection } = old;
+  const { ip } = await requestMeta();
+  const creds = { ...old.creds, proxyUrl: proxyUrl || undefined };
+  const refused = await check(db, connection.broker, creds, user.id, ip, connection.label);
+  if (refused) return refused;
+  if (!(await updateProxy(db, connection, creds, key, old.encrypted))) {
+    return { error: "The connection changed while you were editing it. Reopen the form and try again." };
+  }
+  await audit(db, { action: "broker_proxy_changed", actorId: user.id, targetId: user.id, ip, detail: { broker: connection.broker, connection: connection.id, custom: Boolean(proxyUrl) } });
+  kickBrokerSync();
+  refresh();
+  return { message: proxyUrl ? "Saved the connection's proxy." : "This connection now uses the server's default route." };
 }
 
 export async function setPausedAction(_prev: BrokerActionResult, form: FormData): Promise<BrokerActionResult> {

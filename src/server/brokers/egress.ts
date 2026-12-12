@@ -1,12 +1,12 @@
-/** Direct broker traffic and Delta's optional proxy can have different public addresses. */
+/** Broker defaults can use direct traffic or separate proxies with different public addresses. */
 import { isIP } from "node:net";
-import type { BrokerIps } from "@/lib/brokers/brokers";
-import { deltaProxyFetch } from "./deltaProxy";
+import type { BrokerId, BrokerIps } from "@/lib/brokers/brokers";
+import { brokerProxyFetch, defaultBrokerProxy } from "./proxy";
 import type { Env, FetchLike } from "./http";
 
 type Lookup = { ip: string | null; at: number };
 let directCache: Lookup | null = null;
-let deltaCache: (Lookup & { proxyUrl: string }) | null = null;
+const proxyCache = new Map<string, { ip: Promise<string | null>; at: number }>();
 const TTL = 3_600_000;
 
 async function lookup(url: string, fetchImpl: FetchLike): Promise<string | null> {
@@ -30,25 +30,28 @@ export async function egressIp(env: Env = process.env, fetchImpl: FetchLike = fe
 }
 
 export async function brokerIps(env: Env = process.env): Promise<BrokerIps> {
-  const proxyUrl = env.BROKER_DELTA_PROXY_URL?.trim();
-  const fetchDelta = deltaProxyFetch(env);
   const direct = egressIp(env);
-  if (!proxyUrl || !fetchDelta) {
-    const ip = await direct;
-    return { direct: ip, delta: ip };
-  }
   const now = Date.now();
-  const proxied = deltaCache?.proxyUrl === proxyUrl && now - deltaCache.at < TTL
-    ? Promise.resolve(deltaCache.ip)
-    : lookup("https://api64.ipify.org?format=json", fetchDelta).then((ip) => {
-        if (ip) deltaCache = { proxyUrl, ip, at: now };
-        return ip;
-      });
-  const [directIp, deltaIp] = await Promise.all([direct, proxied]);
-  return { direct: directIp, delta: deltaIp };
+  const outgoing = (broker: BrokerId) => {
+    const proxyUrl = defaultBrokerProxy(broker, env);
+    const fetchProxy = brokerProxyFetch(broker, env);
+    if (!proxyUrl || !fetchProxy) return direct;
+
+    const cached = proxyCache.get(proxyUrl);
+    if (cached && now - cached.at < TTL) return cached.ip;
+    const ip = lookup("https://api64.ipify.org?format=json", fetchProxy).then((result) => {
+      if (!result) proxyCache.delete(proxyUrl);
+      return result;
+    });
+    proxyCache.set(proxyUrl, { ip, at: now });
+    return ip;
+  };
+  const [directIp, delta, shark, coindcx] = await Promise.all([direct, outgoing("delta"), outgoing("shark"), outgoing("coindcx")]);
+  return { direct: directIp, delta, shark, coindcx };
 }
 
 /** For tests. */
 export function forgetEgressIp(): void {
-  directCache = deltaCache = null;
+  directCache = null;
+  proxyCache.clear();
 }

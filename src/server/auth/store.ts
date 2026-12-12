@@ -207,6 +207,7 @@ export type AuditAction =
   | "sessions_revoked"
   | "broker_connected"
   | "broker_key_replaced"
+  | "broker_proxy_changed"
   | "broker_key_rejected"
   | "broker_removed"
   | "broker_disabled"

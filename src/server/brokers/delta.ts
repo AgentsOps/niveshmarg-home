@@ -8,7 +8,7 @@ import { isIP } from "node:net";
 import type { AdapterContext, BrokerAdapter, Fill, Market, Order, SyncState } from "./adapter";
 import { baseFrom, pacer } from "./adapter";
 import type { Credentials } from "./crypto";
-import { deltaProxyFetch } from "./deltaProxy";
+import { brokerFetch } from "./proxy";
 import { BrokerError, retryAfter, safeMessage, send, type BrokerResponse } from "./http";
 import { absDec, dec, listOf, mulDec, parseTime, side, str, subDec } from "./numbers";
 
@@ -61,10 +61,6 @@ export function deltaError(res: BrokerResponse, creds: Credentials): BrokerError
   return new BrokerError("exchange", `Delta answered with an error (HTTP ${res.status}${code ? `, ${safeMessage(code, [creds.apiKey, creds.apiSecret])}` : ""}).`);
 }
 
-function deltaFetch(base: string, ctx: AdapterContext) {
-  return ctx.fetchImpl ?? (new URL(base).protocol === "https:" ? deltaProxyFetch(ctx.env) : undefined);
-}
-
 /** A signed GET; resolves with the body when Delta says success, else throws its BrokerError. */
 async function signedGet(base: string, creds: Credentials, path: string, query: string, ctx: AdapterContext): Promise<unknown> {
   const timestamp = String(Math.floor((ctx.now ?? Date.now)() / 1000));
@@ -74,7 +70,7 @@ async function signedGet(base: string, creds: Credentials, path: string, query: 
     path,
     query,
     headers: { "api-key": creds.apiKey, timestamp, signature: deltaSignature(creds.apiSecret, "GET", timestamp, path, query, "") },
-    fetchImpl: deltaFetch(base, ctx),
+    fetchImpl: brokerFetch("delta", base, ctx),
   });
   if (res.status !== 200 || (res.body as { success?: unknown } | null)?.success !== true) throw deltaError(res, creds);
   return res.body;
@@ -224,7 +220,7 @@ export const delta: BrokerAdapter = {
       const hit = products.get(symbol);
       if (hit?.p && now() - hit.at < PRODUCT_TTL) return hit.p;
       await pace();
-      const res = await send({ base, method: "GET", path: `/v2/products/${encodeURIComponent(symbol)}`, headers: {}, fetchImpl: deltaFetch(base, ctx) });
+      const res = await send({ base, method: "GET", path: `/v2/products/${encodeURIComponent(symbol)}`, headers: {}, fetchImpl: brokerFetch("delta", base, ctx) });
       const p = res.status === 200 ? ((res.body as { result?: DeltaProduct } | null)?.result ?? null) : null;
       if (!p) throw new BrokerError("exchange", `Couldn't read Delta's details for ${symbol}; the sync will retry.`);
       products.set(symbol, { p, at: now() });

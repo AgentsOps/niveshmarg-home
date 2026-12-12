@@ -7,6 +7,7 @@ import { createHmac } from "node:crypto";
 import type { AdapterContext, BrokerAdapter, Fill, Market, Order, SyncState } from "./adapter";
 import { baseFrom, pacer } from "./adapter";
 import type { Credentials } from "./crypto";
+import { brokerFetch } from "./proxy";
 import { BrokerError, retryAfter, safeMessage, send, type BrokerResponse } from "./http";
 import { dec, listOf, parseTime, side, str } from "./numbers";
 
@@ -25,30 +26,38 @@ export function sharkQuery(params: Record<string, string | number>, timestamp: n
 }
 
 function message(body: unknown): string {
-  const b = body as { message?: unknown; msg?: unknown; error?: unknown } | null;
-  return typeof b?.message === "string" ? b.message : typeof b?.msg === "string" ? b.msg : typeof b?.error === "string" ? b.error : "";
+  const b = body as { message?: unknown; msg?: unknown; error?: unknown; details?: unknown } | null;
+  const head = b?.message ?? b?.msg;
+  return [head, b?.details].filter((value): value is string => typeof value === "string").join(": ")
+    || (typeof b?.error === "string" ? b.error : "");
 }
 
 function code(body: unknown): number | null {
-  const c = Number((body as { code?: unknown } | null)?.code);
+  const payload = body as { code?: unknown; error?: unknown } | null;
+  const c = Number(payload?.code ?? payload?.error);
   return Number.isFinite(c) ? c : null;
 }
 
 export function sharkError(res: BrokerResponse, creds: Credentials): BrokerError {
   const said = safeMessage(message(res.body), [creds.apiKey, creds.apiSecret]);
   if (res.status === 429 || code(res.body) === 3020) return new BrokerError("rate_limit", "Shark's rate limit was hit; the sync will wait and retry.", retryAfter(res.headers));
-  if (/ip/i.test(said) && /whitelist|allow|not permitted/i.test(said)) return new BrokerError("ip", `Shark refused this server's IP: ${said}`);
+  if (/\bip(?:v[46])?\b/i.test(said) && /white[\s-]*list|allow|not permitted|denied|restrict/i.test(said)) {
+    return new BrokerError("ip", `Shark refused the outgoing IP: ${said}`);
+  }
   if (/timestamp|recv|expired/i.test(said)) return new BrokerError("clock", `Shark refused the request's time: ${said}. Ask the server admin to turn on time sync (NTP).`);
   if (/permission|not allowed|unauthori[sz]ed access/i.test(said)) return new BrokerError("permission", `Shark says the key may not read trade history${said ? `: ${said}` : ""}.`);
-  if (res.status === 401 || res.status === 403) return new BrokerError("auth", `Shark rejected the API key or secret${said ? `: ${said}` : ""}.`);
+  if (res.status === 401 || res.status === 403 || code(res.body) === 4002) {
+    return new BrokerError("auth", `Shark rejected the API key or secret${said ? `: ${said}` : ""}.`);
+  }
   return new BrokerError("exchange", `Shark answered with an error (HTTP ${res.status}${said ? `: ${said}` : ""}).`);
 }
 
 /** A signed GET; resolves with the body, or throws Shark's BrokerError. */
 async function signedGet(base: string, creds: Credentials, path: string, params: Record<string, string | number>, ctx: AdapterContext): Promise<unknown> {
   const query = sharkQuery(params, (ctx.now ?? Date.now)());
-  const res = await send({ base, method: "GET", path, query, headers: { "api-key": creds.apiKey, signature: sharkSignature(creds.apiSecret, query) }, fetchImpl: ctx.fetchImpl });
-  const failed = (res.body as { success?: unknown } | null)?.success === false;
+  const res = await send({ base, method: "GET", path, query, headers: { "api-key": creds.apiKey, signature: sharkSignature(creds.apiSecret, query) }, fetchImpl: brokerFetch("shark", base, ctx) });
+  const payload = res.body as { success?: unknown; error?: unknown } | null;
+  const failed = payload?.success === false || (typeof payload?.error === "string" && payload.error !== "");
   if (res.status !== 200 || failed) throw sharkError(res, creds);
   return res.body;
 }
@@ -131,7 +140,12 @@ export const shark: BrokerAdapter = {
   baseUrl: (env = process.env) => baseFrom(env, "BROKER_SHARK_URL", SHARK_BASE),
 
   async verify(creds, ctx = {}) {
-    await signedGet(this.baseUrl(ctx.env), creds, "/v1/user-data/trade-history", { pageSize: 1 }, ctx);
+    const body = await signedGet(this.baseUrl(ctx.env), creds, "/v1/wallet/futures-wallet/details", { marginAsset: "INR" }, ctx);
+    const envelope = body as { data?: unknown; result?: unknown } | null;
+    const wallet = (envelope?.data ?? envelope?.result ?? body) as { walletBalance?: unknown; marginBalance?: unknown } | null;
+    if (dec(wallet?.walletBalance) === null && dec(wallet?.marginBalance) === null) {
+      throw new BrokerError("exchange", "Shark didn't return its futures wallet details. Check that the key can read the futures account.");
+    }
   },
 
   async *sync(creds, state, ctx) {

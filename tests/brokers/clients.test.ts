@@ -11,6 +11,7 @@ import { brokerKey, brokerKeyProblem, decryptCredentials, encryptCredentials, ke
 import { delta, deltaSignature } from "@/server/brokers/delta";
 import { egressIp, forgetEgressIp } from "@/server/brokers/egress";
 import { allowedBase, BrokerError, safeMessage, send, type FetchLike } from "@/server/brokers/http";
+import { validateBrokerProxy } from "@/server/brokers/proxy";
 import { shark, sharkQuery, sharkSignature } from "@/server/brokers/shark";
 
 const CREDS = { apiKey: "AKdemo1234key5678", apiSecret: "S3cr3t-demo-secret-0000" };
@@ -33,7 +34,7 @@ function fakeFetch(status: number, body: unknown, headers: Record<string, string
 
 const header = (s: Seen, name: string) => (s.init.headers as Record<string, string>)[name];
 
-it("tunnels Delta verification and sync through its proxy and keeps the exchange key out of CONNECT", async () => {
+it("tunnels Delta and Shark history requests through the selected proxies without putting exchange keys in CONNECT", async () => {
   const connects: { url: string | undefined; proxyAuth: string | undefined; apiKey: string | string[] | undefined }[] = [];
   const proxy = createServer();
   proxy.on("connect", (request, socket) => {
@@ -46,14 +47,33 @@ it("tunnels Delta verification and sync through its proxy and keeps the exchange
     const address = proxy.address();
     if (!address || typeof address === "string") throw new Error("Expected a TCP proxy");
     const env = { BROKER_DELTA_PROXY_URL: `http://demo:p%40ss@127.0.0.1:${address.port}` };
-    await expect(delta.verify(CREDS, { env })).rejects.toMatchObject({ kind: "network", message: expect.stringContaining("configured proxy") });
+    await expect(delta.verify(CREDS, { env })).rejects.toMatchObject({ kind: "network", message: expect.stringMatching(/proxy/i) });
     await expect(delta.sync(CREDS, {}, { env, backfillFrom: NOW - 86_400_000 }).next()).rejects.toMatchObject({ kind: "network" });
     const expected = { url: "api.india.delta.exchange:443", proxyAuth: "Basic " + Buffer.from("demo:p@ss").toString("base64"), apiKey: undefined };
     expect(connects).toEqual([expected, expected]);
+    const sharkDefault = { BROKER_SHARK_PROXY_URL: env.BROKER_DELTA_PROXY_URL };
+    const custom = `http://custom:secret@127.0.0.1:${address.port}`;
+    await expect(shark.verify(CREDS, { env: sharkDefault })).rejects.toMatchObject({ kind: "network" });
+    await expect(shark.sync(CREDS, {}, { env: sharkDefault, proxyUrl: custom, backfillFrom: NOW - 86_400_000 }).next()).rejects.toMatchObject({ kind: "network" });
+    expect(connects.slice(2)).toEqual([
+      { ...expected, url: "api.sharkexchange.in:443" },
+      { ...expected, url: "api.sharkexchange.in:443", proxyAuth: "Basic " + Buffer.from("custom:secret").toString("base64") },
+    ]);
+    await expect(shark.verify(CREDS, { env: {}, proxyUrl: custom })).rejects.toMatchObject({ kind: "network", message: expect.stringContaining("approved") });
+    expect(connects).toHaveLength(4);
     await expect(delta.verify(CREDS, { env: { BROKER_DELTA_PROXY_URL: "bad proxy" } }))
       .rejects.toMatchObject({ kind: "network", message: expect.stringContaining("URL is invalid") });
   } finally {
     await new Promise<void>((resolve) => proxy.close(() => resolve()));
+  }
+});
+
+it("allows user-entered proxies only at approved origins, regardless of URL credentials", () => {
+  const env = { BROKER_SHARK_PROXY_URL: "http://default:secret@proxy.example:8080", BROKER_PROXY_ALLOWED_ORIGINS: "https://second.example:9000" };
+  expect(validateBrokerProxy("http://user:pass@proxy.example:8080", env)).toBeNull();
+  expect(validateBrokerProxy("https://second.example:9000", env)).toBeNull();
+  for (const denied of ["http://proxy.example:8081", "http://proxy.example:8080@127.0.0.1", "http://proxy.example:8080/path", "socks5://proxy.example:8080"]) {
+    expect(validateBrokerProxy(denied, env)).toBeTruthy();
   }
 });
 
@@ -149,13 +169,14 @@ describe("Delta Exchange India", () => {
 });
 
 describe("Shark Exchange", () => {
-  it("signs the exact query string it sends, timestamp (ms) last", async () => {
+  it("verifies a key with one signed futures-wallet read, timestamp (ms) last", async () => {
     expect(sharkQuery({ pageSize: 1, symbol: "BTCINR" }, NOW)).toBe(`pageSize=1&symbol=BTCINR&timestamp=${NOW}`);
-    const { fetchImpl, seen } = fakeFetch(200, { success: true, data: [] });
+    const { fetchImpl, seen } = fakeFetch(200, { walletBalance: "0", marginAsset: "INR" });
     await shark.verify(CREDS, { fetchImpl, now: () => NOW, env: {} });
+    expect(seen).toHaveLength(1);
     const [req] = seen;
-    const query = `pageSize=1&timestamp=${NOW}`;
-    expect(req.url).toBe(`https://api.sharkexchange.in/v1/user-data/trade-history?${query}`);
+    const query = `marginAsset=INR&timestamp=${NOW}`;
+    expect(req.url).toBe(`https://api.sharkexchange.in/v1/wallet/futures-wallet/details?${query}`);
     expect(header(req, "api-key")).toBe(CREDS.apiKey);
     expect(header(req, "signature")).toBe(sharkSignature(CREDS.apiSecret, query));
     expect(header(req, "signature")).toBe(createHmac("sha256", CREDS.apiSecret).update(query).digest("hex"));
@@ -169,8 +190,12 @@ describe("Shark Exchange", () => {
     expect((limit as BrokerError).kind).toBe("rate_limit");
     const stale = await shark.verify(CREDS, { ...fakeFetch(400, { message: "Timestamp outside recvWindow" }), now: () => NOW, env: {} }).catch((e: unknown) => e);
     expect((stale as BrokerError).kind).toBe("clock");
+    await expect(shark.verify(CREDS, { ...fakeFetch(403, { message: "Access denied", details: "IP 203.0.113.5 is not white listed" }), env: {} }))
+      .rejects.toMatchObject({ kind: "ip", message: expect.stringContaining("203.0.113.5") });
+    await expect(shark.verify(CREDS, { ...fakeFetch(200, { error: "4002", message: "Access denied" }), env: {} })).rejects.toMatchObject({ kind: "auth" });
     const refused = await shark.verify(CREDS, { ...fakeFetch(200, { success: false, message: "nope" }), now: () => NOW, env: {} }).catch((e: unknown) => e);
     expect((refused as BrokerError).kind).toBe("exchange");
+    await expect(shark.verify(CREDS, { ...fakeFetch(200, { message: "Unexpected response" }), env: {} })).rejects.toMatchObject({ kind: "exchange", message: expect.stringContaining("futures wallet") });
   });
 });
 

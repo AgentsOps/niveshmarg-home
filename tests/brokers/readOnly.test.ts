@@ -45,6 +45,6 @@ describe("broker clients are read-only", () => {
     for (const path of paths) expect(path).toMatch(/\/trade_history$|\/futures\/trades$|\/transactions$|\/futures\/positions$|\/futures\/orders$|\/balances$|\/markets_details$/);
     // and every Delta and Shark endpoint
     const reads = [...source("delta.ts").matchAll(/"(\/v2\/[^"]+)"/g), ...source("shark.ts").matchAll(/"(\/v1\/[^"]+)"/g)].map((m) => m[1]);
-    for (const path of reads) expect(path).toMatch(/^\/v2\/(fills|orders\/history|products\/?)$|^\/v1\/(user-data\/trade-history|order\/order-history)$/);
+    for (const path of reads) expect(path).toMatch(/^\/v2\/(fills|orders\/history|products\/?)$|^\/v1\/(user-data\/trade-history|order\/order-history|wallet\/futures-wallet\/details)$/);
   });
 });

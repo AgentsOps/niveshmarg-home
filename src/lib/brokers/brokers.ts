@@ -5,7 +5,8 @@
 
 export const BROKER_IDS = ["delta", "shark", "coindcx"] as const;
 export type BrokerId = (typeof BROKER_IDS)[number];
-export type BrokerIps = { direct: string | null; delta: string | null };
+export type BrokerIps = { direct: string | null } & Record<BrokerId, string | null>;
+export const MAX_BROKER_PROXY_URL = 2048;
 
 export interface BrokerInfo {
   id: BrokerId;
@@ -38,13 +39,14 @@ export const BROKERS: Record<BrokerId, BrokerInfo> = {
     id: "shark",
     name: "Shark Exchange",
     markets: "Perpetual futures (INR and USDT)",
-    keyPage: "https://sharkexchange.in",
+    keyPage: "https://sharkexchange.in/user/api-management",
     steps: [
       "On the Shark Exchange website (not the app), open API Management and create a key.",
       "Turn off trading and withdrawal permissions if Shark offers them.",
+      "If Shark requires whitelisted IPs, add the outgoing IP shown below.",
       "Copy the API key and secret. The secret is shown only once.",
     ],
-    ipWhitelist: "unknown",
+    ipWhitelist: "optional",
   },
   coindcx: {
     id: "coindcx",

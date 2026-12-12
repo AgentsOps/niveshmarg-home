@@ -10,7 +10,7 @@ export function EgressIp({ ip, label = "Direct outgoing IP" }: { ip: string | nu
   );
 }
 
-export default function KeySteps({ broker, ip }: { broker: BrokerId; ip: string | null }) {
+export default function KeySteps({ broker, ip, customProxy = false }: { broker: BrokerId; ip: string | null; customProxy?: boolean }) {
   const info = BROKERS[broker];
   return (
     <>
@@ -24,7 +24,11 @@ export default function KeySteps({ broker, ip }: { broker: BrokerId; ip: string 
           </a>
         </li>
       </ol>
-      {info.ipWhitelist !== "unknown" ? <EgressIp ip={ip} label={broker === "delta" ? "Outgoing IP for Delta" : undefined} /> : null}
+      {customProxy ? (
+        <p className={s.ip}>If the exchange requires an IP whitelist, use the outgoing IP of the proxy you enter.</p>
+      ) : info.ipWhitelist !== "unknown" ? (
+        <EgressIp ip={ip} label={`Default outgoing IP for ${info.name}`} />
+      ) : null}
     </>
   );
 }

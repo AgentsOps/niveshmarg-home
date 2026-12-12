@@ -65,8 +65,8 @@ We only ever need history, so the code has no way to trade:
 - **Removing a connection** deletes the encrypted key at once. The user chooses whether to keep or delete its synced
   fills and the trades built from them (default: keep).
 - **Audit log** entries: `broker_connected`, `broker_removed`, `broker_disabled` (by an admin) and `broker_key_replaced`.
-- **Rate limits:** adding or replacing a key costs one exchange call, so it's limited to 10 an hour per user. "Sync
-  now" is limited to once a minute per connection.
+- **Connect & save:** adding or replacing a key makes one read-only authentication request. History sync runs in
+  the background. The separate "Sync now" action has its own cooldown.
 
 ## 4. The exchanges
 
@@ -119,7 +119,7 @@ Each adapter turns its exchange's records into one normalised fill:
 - **Base URL:** `https://api.sharkexchange.in`.
 - **Signing:** headers `api-key` and `signature`, the hex HMAC-SHA256 of the exact query string sent, which must
   include `timestamp` in milliseconds.
-- **Verify:** a futures wallet or balance read.
+- **Verify:** `GET /v1/wallet/futures-wallet/details?marginAsset=INR`, matching the `niveshmarg-edge` connection check.
 - **Fills:** `GET /v1/user-data/trade-history?startTimestamp=…&endTimestamp=…&sortOrder=asc&pageSize=…`.
   - There's no cursor, so we walk forward in time windows. Each next window starts at the last fill's time, and
     duplicates are dropped by `external_id`.
@@ -312,7 +312,7 @@ annotated.
 - **Store tests** against the test database: upserts are idempotent, a removed connection keeps or deletes its fills
   as chosen, and one user can't read another's data.
 - **Routes:** the proxy covers the new pages, admin-only pages return 403 for traders, attachment ownership is
-  checked, and the add-key rate limit holds.
+  checked, and adding a key sends one authentication request before background sync.
 - **Browser:** adding a connection against a local fake exchange server. It answers like each exchange and checks the
   signature, so it also exercises the real HTTP client. The journal pages are checked with seeded fills.
 - **Live check:** the user adds read-only keys on the Brokers page. We confirm the "to confirm" items in section 4

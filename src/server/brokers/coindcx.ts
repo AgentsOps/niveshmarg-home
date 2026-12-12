@@ -7,6 +7,7 @@ import { createHash, createHmac } from "node:crypto";
 import type { AdapterContext, BrokerAdapter, Fill, Order, SyncState } from "./adapter";
 import { baseFrom, pacer } from "./adapter";
 import type { Credentials } from "./crypto";
+import { brokerFetch } from "./proxy";
 import { BrokerError, retryAfter, safeMessage, send, type BrokerResponse } from "./http";
 import { dec, listOf, parseTime, side, str } from "./numbers";
 
@@ -46,7 +47,7 @@ async function signedPost(base: string, creds: Credentials, path: string, params
     path,
     body,
     headers: { "content-type": "application/json", "x-auth-apikey": creds.apiKey, "x-auth-signature": coindcxSignature(creds.apiSecret, body) },
-    fetchImpl: ctx.fetchImpl,
+    fetchImpl: brokerFetch("coindcx", base, ctx),
   });
   const failed = res.body && typeof res.body === "object" && !Array.isArray(res.body) && (res.body as { status?: unknown }).status === "error";
   if (res.status !== 200 || failed) throw coindcxError(res, creds);
@@ -204,7 +205,7 @@ export const coindcx: BrokerAdapter = {
     // spot: oldest first, by trade id
     if (!markets || now() - markets.at > MARKETS_TTL) {
       await pace();
-      const res = await send({ base, method: "GET", path: "/exchange/v1/markets_details", headers: {}, fetchImpl: ctx.fetchImpl });
+      const res = await send({ base, method: "GET", path: "/exchange/v1/markets_details", headers: {}, fetchImpl: brokerFetch("coindcx", base, ctx) });
       const map = new Map<string, SpotMarket>();
       if (res.status === 200) for (const m of listOf(res.body)) if (str(m.symbol)) map.set(str(m.symbol)!, { base: str(m.target_currency_short_name), quote: str(m.base_currency_short_name) });
       if (map.size) markets = { map, at: now() };

@@ -203,19 +203,21 @@ journal comes next).
   stable: it decrypts every stored key, and if it is lost or changed each user must enter their keys again.
 - **Keys are encrypted** with AES-256-GCM (`src/server/brokers/crypto.ts`), bound to their owner and exchange. Only
   the key's last 4 characters are ever shown, to the user or to admins; the secret is never shown again.
-- **Checked before saving**: adding or replacing a key makes one read call to the exchange (the same trade-history
-  read the sync uses), so a key that saves is a key that can sync. A refusal says why: wrong key, Delta's India-only
-  keys, IP not whitelisted, missing read permission, or the server's clock being off (Delta allows 5 seconds; keep
-  NTP on). Each check is audited, and a user may make 10 an hour.
+- **Connect & save** makes one read-only request to verify the key. For Shark it reads the INR futures wallet.
+  On success the connection is saved and trade history is synced in the background. Connection attempts are
+  audited. Exchange refusals report the reason the exchange returned.
 - **Read-only by construction**: the clients in `src/server/brokers/` have no code to place orders or move funds,
   and a test fails if any exchange write endpoint appears there. Users are still told to create read-only keys.
 - **Whitelisting**: Delta requires whitelisted (Indian) IPs on trading keys, and CoinDCX can bind a key to an IP. The
   Brokers page shows the server's outgoing IP, looked up once an hour from `api.ipify.org`; set `BROKER_EGRESS_IP` to
   show a fixed address and skip the lookup.
-- **Delta proxy**: set `BROKER_DELTA_PROXY_URL` in the server's environment to route Delta HTTPS key checks and
-  sync through an HTTP(S) proxy. The Delta setup form displays the separately detected proxy IP. If Delta rejects
-  the whitelist, use the source address in Delta's error. To apply a changed proxy in Docker, recreate the app
-  container with `docker compose up -d --no-deps app`.
+- **Broker proxies**: `BROKER_DELTA_PROXY_URL`, `BROKER_SHARK_PROXY_URL` and `BROKER_COINDCX_PROXY_URL` set the
+  default HTTP(S) proxy for each exchange. The setup form shows the outgoing IP of that default route.
+  Use **Proxy URL** when adding a connection, or **Change proxy** on an existing one, to override it.
+  Custom URLs and their credentials are encrypted with the API key. Users can enter origins already configured
+  by the server admin or listed in `BROKER_PROXY_ALLOWED_ORIGINS` (comma-separated HTTP(S) origins with ports).
+  The same route is used to verify the key and sync. To apply a changed server proxy in Docker, recreate the
+  app container with `docker compose up -d --no-deps app`.
 - **Users** see and change only their own connections: replace the key, pause or resume, remove (which deletes the
   key at once). **Admins** see every connection's status on `/admin/brokers` and can turn one off, which the user
   can't undo; they never see keys.

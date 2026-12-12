@@ -109,7 +109,7 @@ export default function ConnectionsTable({ connections, ips, summaries, syncOn }
       srHeader: true,
       align: "right",
       width: 56,
-      cell: (c) => <ConnectionActions conn={{ id: c.id, broker: c.broker, label: c.label, status: c.status }} ip={c.broker === "delta" ? ips.delta : ips.direct} />,
+      cell: (c) => <ConnectionActions conn={{ id: c.id, broker: c.broker, label: c.label, status: c.status }} ip={ips[c.broker]} />,
     },
   ];
   return (

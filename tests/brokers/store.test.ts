@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { audit, createUser } from "@/server/auth/store";
+import { createUser } from "@/server/auth/store";
 import {
   adminSetDisabled,
   countConnections,
@@ -16,10 +16,10 @@ import {
   listAllConnections,
   listConnections,
   loadCredentials,
-  recentKeyChecks,
   removeConnection,
   replaceKey,
   setPaused,
+  updateProxy,
 } from "@/server/brokers/store";
 import { migrate } from "@/server/db/migrate";
 
@@ -115,16 +115,24 @@ describe.skipIf(!url)("broker connections (Postgres)", () => {
     expect(await loadCredentials(pool, sharkConn.id, KEY)).toBeNull();
   });
 
-  it("counts a user's key checks in the last hour for the limiter", async () => {
-    const now = new Date();
-    await audit(pool, { action: "broker_connected", actorId: tara, detail: {} });
-    await audit(pool, { action: "broker_key_rejected", actorId: tara, detail: {} });
-    await audit(pool, { action: "broker_key_replaced", actorId: tara, detail: {} });
-    await audit(pool, { action: "broker_removed", actorId: tara, detail: {} });
-    await audit(pool, { action: "broker_connected", actorId: omar, detail: {} });
-    await pool.query("INSERT INTO audit_log (action, actor_id, at) VALUES ('broker_connected', $1, now() - interval '2 hours')", [tara]);
-    expect(await recentKeyChecks(pool, tara, now)).toBe(3);
-    expect(await recentKeyChecks(pool, omar, now)).toBe(1);
+  it("encrypts a connection's proxy and replaces it without exposing credentials or resuming a paused connection", async () => {
+    const first = "http://proxy-owner:private-password@proxy.example:8080";
+    const conn = await createConnection(pool, { userId: tara, broker: "shark", label: "Proxy", creds: { ...CREDS, proxyUrl: first } }, KEY);
+    await setPaused(pool, tara, conn.id, true);
+    expect(await loadCredentials(pool, conn.id, KEY, omar)).toBeNull();
+    const old = (await loadCredentials(pool, conn.id, KEY, tara))!;
+    expect(old.creds.proxyUrl).toBe(first);
+    expect(old.encrypted.includes(Buffer.from("private-password"))).toBe(false);
+    expect(JSON.stringify(await listConnections(pool, tara))).not.toContain("proxy.example");
+
+    const replacement = { ...CREDS, proxyUrl: "https://other.example:9000" };
+    expect(await updateProxy(pool, old.connection, replacement, KEY, old.encrypted)).toBe(true);
+    expect(await updateProxy(pool, old.connection, old.creds, KEY, old.encrypted)).toBe(false);
+    const saved = (await loadCredentials(pool, conn.id, KEY, tara))!;
+    expect(saved.creds).toEqual(replacement);
+    expect(saved.connection.status).toBe("paused");
+    expect(await updateProxy(pool, saved.connection, CREDS, KEY, saved.encrypted)).toBe(true);
+    expect((await loadCredentials(pool, conn.id, KEY, tara))?.creds).toEqual(CREDS);
   });
 
   it("deletes a user's connections with the user", async () => {

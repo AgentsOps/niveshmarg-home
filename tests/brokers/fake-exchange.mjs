@@ -101,9 +101,10 @@ function respond(req, res) {
     }
 
     // Shark
-    if (req.method === "GET" && (p === "/v1/user-data/trade-history" || p === "/v1/order/order-history")) {
+    if (req.method === "GET" && (p === "/v1/wallet/futures-wallet/details" || p === "/v1/user-data/trade-history" || p === "/v1/order/order-history")) {
       if (key !== "FAKEKEY0001" || req.headers.signature !== hmac(query))
         return send(res, 401, { success: false, message: "Invalid API key or signature" });
+      if (p === "/v1/wallet/futures-wallet/details") return send(res, 200, { walletBalance: "0", marginAsset: "INR" });
       const from = Number(url.searchParams.get("startTimestamp") ?? 0);
       const to = Number(url.searchParams.get("endTimestamp") ?? NOW);
       if (p === "/v1/order/order-history") {

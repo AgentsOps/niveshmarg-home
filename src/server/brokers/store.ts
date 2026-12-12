@@ -108,7 +108,7 @@ export async function findConnection(db: Db, userId: number, id: number): Promis
 }
 
 /** A new key for the owner's connection; it becomes active again unless an admin disabled it. */
-export async function replaceKey(db: Db, userId: number, id: number, creds: Credentials, key: Buffer): Promise<Connection | null> {
+export async function replaceKey(db: Db, userId: number, id: number, creds: Credentials, key: Buffer, previous?: Buffer): Promise<Connection | null> {
   const current = await findConnection(db, userId, id);
   if (!current) return null;
   try {
@@ -117,14 +117,26 @@ export async function replaceKey(db: Db, userId: number, id: number, creds: Cred
           SET key_hint = $3, key_fingerprint = $4, secret_enc = $5, last_error = NULL, updated_at = now(), next_sync_at = now(),
               status = CASE WHEN c.status = 'disabled_by_admin' THEN c.status ELSE 'active' END,
               status_reason = CASE WHEN c.status = 'disabled_by_admin' THEN c.status_reason ELSE NULL END
-        WHERE c.id = $1 AND c.user_id = $2 RETURNING ${COLUMNS}`,
-      [id, userId, keyHint(creds.apiKey), keyFingerprint(creds.apiKey), encryptCredentials(creds, { userId, broker: current.broker }, key)],
+        WHERE c.id = $1 AND c.user_id = $2 AND ($6::bytea IS NULL OR c.secret_enc = $6) RETURNING ${COLUMNS}`,
+      [id, userId, keyHint(creds.apiKey), keyFingerprint(creds.apiKey), encryptCredentials(creds, { userId, broker: current.broker }, key), previous ?? null],
     );
     return rows[0] ? fromRow(rows[0]) : null;
   } catch (err) {
     if (isUniqueViolation(err)) throw new DuplicateKey();
     throw err;
   }
+}
+
+export async function updateProxy(db: Db, connection: Connection, creds: Credentials, key: Buffer, previous: Buffer): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE broker_connections
+        SET secret_enc = $3, last_error = NULL, failures = 0, updated_at = now(), next_sync_at = now(),
+            status = CASE WHEN status = 'needs_attention' THEN 'active' ELSE status END,
+            status_reason = CASE WHEN status = 'disabled_by_admin' THEN status_reason ELSE NULL END
+      WHERE id = $1 AND user_id = $2 AND secret_enc = $4`,
+    [connection.id, connection.userId, encryptCredentials(creds, connection, key), previous],
+  );
+  return rowCount === 1;
 }
 
 /** Pauses or resumes the owner's connection; refused (null) when an admin disabled it. */
@@ -144,11 +156,12 @@ export async function removeConnection(db: Db, userId: number, id: number): Prom
 }
 
 /** The decrypted key of one connection, for the sync and nothing else. */
-export async function loadCredentials(db: Db, id: number, key: Buffer): Promise<{ connection: Connection; creds: Credentials } | null> {
-  const { rows } = await db.query<Row & { secret_enc: Buffer }>(`SELECT ${COLUMNS}, c.secret_enc FROM broker_connections c WHERE c.id = $1`, [id]);
+export async function loadCredentials(db: Db, id: number, key: Buffer, userId?: number): Promise<{ connection: Connection; creds: Credentials; encrypted: Buffer } | null> {
+  const { rows } = await db.query<Row & { secret_enc: Buffer }>(`SELECT ${COLUMNS}, c.secret_enc FROM broker_connections c
+    WHERE c.id = $1 AND ($2::bigint IS NULL OR c.user_id = $2)`, [id, userId ?? null]);
   if (!rows[0]) return null;
   const connection = fromRow(rows[0]);
-  return { connection, creds: decryptCredentials(rows[0].secret_enc, { userId: connection.userId, broker: connection.broker }, key) };
+  return { connection, encrypted: rows[0].secret_enc, creds: decryptCredentials(rows[0].secret_enc, { userId: connection.userId, broker: connection.broker }, key) };
 }
 
 // ---- admin --------------------------------------------------------------------------------
@@ -174,19 +187,4 @@ export async function adminSetDisabled(db: Db, id: number, disabled: boolean): P
         [id],
       );
   return rows[0] ? fromRow(rows[0]) : null;
-}
-
-// ---- the key-check limiter ------------------------------------------------------------------
-
-/** Key checks (each one calls the exchange) a user may make per hour. */
-export const KEY_CHECKS_PER_HOUR = 10;
-
-/** Key checks this user made in the last hour: connected, replaced or rejected, as audited. */
-export async function recentKeyChecks(db: Db, userId: number, now = new Date()): Promise<number> {
-  const { rows } = await db.query<{ n: number }>(
-    `SELECT count(*)::int AS n FROM audit_log
-      WHERE actor_id = $1 AND action IN ('broker_connected', 'broker_key_replaced', 'broker_key_rejected') AND at > $2`,
-    [userId, new Date(now.getTime() - 3_600_000)],
-  );
-  return rows[0]?.n ?? 0;
 }

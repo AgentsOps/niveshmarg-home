@@ -8,6 +8,8 @@ import { allowedBase, type FetchLike, type Env } from "./http";
 
 export interface AdapterContext {
   fetchImpl?: FetchLike;
+  /** Optional owner-supplied proxy, decrypted with the broker key. */
+  proxyUrl?: string;
   /** The clock, in ms; requests are signed with it. */
   now?: () => number;
   env?: Env;
@@ -81,8 +83,8 @@ export interface BrokerAdapter {
   /** The exchange's API address (an override from the environment, for testnets or a local fake). */
   baseUrl(env?: Env): string;
   /**
-   * One cheap authenticated read of the same history the sync will fetch, so a key that saves is a
-   * key that can sync. Throws a BrokerError saying what is wrong.
+   * One authenticated read to verify the exchange credentials before saving.
+   * Throws a BrokerError saying what is wrong.
    */
   verify(creds: Credentials, ctx?: AdapterContext): Promise<void>;
   /**

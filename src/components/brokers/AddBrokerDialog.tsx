@@ -12,11 +12,13 @@ import Notice from "@/components/ui/Notice";
 import { BROKER_IDS, BROKERS, type BrokerId, type BrokerIps } from "@/lib/brokers/brokers";
 import { addBrokerAction, type BrokerActionResult } from "@/server/brokers/actions";
 import KeySteps from "./KeySteps";
+import ProxyUrlField from "./ProxyUrlField";
 import s from "./brokers.module.css";
 
 function AddBroker({ onDone, ips }: { onDone: () => void; ips: BrokerIps }) {
   const [state, run, pending] = useActionState<BrokerActionResult, FormData>(addBrokerAction, {});
   const [broker, setBroker] = useState<BrokerId>("delta");
+  const [customProxy, setCustomProxy] = useState(false);
 
   if (state.message) {
     return (
@@ -42,7 +44,7 @@ function AddBroker({ onDone, ips }: { onDone: () => void; ips: BrokerIps }) {
             ))}
           </Select>
         </Field>
-        <KeySteps broker={broker} ip={broker === "delta" ? ips.delta : ips.direct} />
+        <KeySteps broker={broker} ip={ips[broker]} customProxy={customProxy} />
         <Field label="Label" hint="To tell your accounts apart, e.g. “Main” or “Scalping”.">
           <Input name="label" maxLength={60} autoComplete="off" placeholder={BROKERS[broker].name} />
         </Field>
@@ -52,13 +54,14 @@ function AddBroker({ onDone, ips }: { onDone: () => void; ips: BrokerIps }) {
         <Field label="API secret" hint="Stored encrypted. It's never shown again, here or to admins.">
           <Input name="apiSecret" type="password" required autoComplete="new-password" spellCheck={false} />
         </Field>
+        <ProxyUrlField onChange={(event) => setCustomProxy(Boolean(event.currentTarget.value.trim()))} />
         {state.error ? <Notice tone="bad">{state.error}</Notice> : null}
         <div className={dialogActionsClass}>
           <Button variant="secondary" onClick={onDone}>
             Cancel
           </Button>
           <Button type="submit" busy={pending}>
-            {pending ? `Checking with ${BROKERS[broker].name}…` : "Check & save"}
+            {pending ? `Connecting to ${BROKERS[broker].name}…` : "Connect & save"}
           </Button>
         </div>
       </form>
