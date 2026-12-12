@@ -212,6 +212,10 @@ journal comes next).
 - **Whitelisting**: Delta requires whitelisted (Indian) IPs on trading keys, and CoinDCX can bind a key to an IP. The
   Brokers page shows the server's outgoing IP, looked up once an hour from `api.ipify.org`; set `BROKER_EGRESS_IP` to
   show a fixed address and skip the lookup.
+- **Delta proxy**: set `BROKER_DELTA_PROXY_URL` in the server's environment to route Delta HTTPS key checks and
+  sync through an HTTP(S) proxy. The Delta setup form displays the separately detected proxy IP. If Delta rejects
+  the whitelist, use the source address in Delta's error. To apply a changed proxy in Docker, recreate the app
+  container with `docker compose up -d --no-deps app`.
 - **Users** see and change only their own connections: replace the key, pause or resume, remove (which deletes the
   key at once). **Admins** see every connection's status on `/admin/brokers` and can turn one off, which the user
   can't undo; they never see keys.

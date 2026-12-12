@@ -15,7 +15,7 @@ import Notice from "@/components/ui/Notice";
 import { MAX_CONNECTIONS } from "@/lib/brokers/brokers";
 import { authDb, requireUser } from "@/server/auth/dal";
 import { brokerKey } from "@/server/brokers/crypto";
-import { egressIp } from "@/server/brokers/egress";
+import { brokerIps } from "@/server/brokers/egress";
 import { brokerSyncRunning } from "@/server/brokers/scheduler";
 import { listConnections } from "@/server/brokers/store";
 import { syncSummaries } from "@/server/brokers/syncStore";
@@ -30,7 +30,7 @@ export default async function BrokersPage() {
   const db = await authDb();
   if (!db) throw new Error("No database configured.");
   const configured = brokerKey() !== null;
-  const [connections, summaries, ip] = await Promise.all([listConnections(db, user.id), syncSummaries(db, user.id), configured ? egressIp() : Promise.resolve(null)]);
+  const [connections, summaries, ips] = await Promise.all([listConnections(db, user.id), syncSummaries(db, user.id), configured ? brokerIps() : { direct: null, delta: null }]);
   const full = connections.length >= MAX_CONNECTIONS;
   const syncOn = brokerSyncRunning();
   const busy = syncOn && connections.some((c) => c.status === "active" && (summaries.get(c.id)?.running || summaries.get(c.id)?.due));
@@ -41,7 +41,7 @@ export default async function BrokersPage() {
         eyebrow="Account"
         title="Brokers"
         lead="Connect your exchange accounts with an API key. Their trades are read every few minutes for your journal; the app never places orders or moves funds."
-        actions={<AddBrokerDialog ip={ip} disabled={!configured || full} />}
+        actions={<AddBrokerDialog ips={ips} disabled={!configured || full} />}
       />
       {!configured ? (
         <Notice tone="warn">Broker connections are turned off on this server: an admin needs to set BROKER_KEY_SECRET (see the README).</Notice>
@@ -51,7 +51,7 @@ export default async function BrokersPage() {
         <Notice tone="warn">The background sync isn&apos;t running on this server, so nothing new is read from your exchanges. An admin can see why on Admin → Brokers.</Notice>
       ) : null}
       <Card flush>
-        <ConnectionsTable connections={connections} ip={ip} summaries={summaries} syncOn={syncOn} />
+        <ConnectionsTable connections={connections} ips={ips} summaries={summaries} syncOn={syncOn} />
       </Card>
       <AutoRefresh active={busy} />
       <Card title="Keeping your account safe">
@@ -63,7 +63,8 @@ export default async function BrokersPage() {
           <li>Your secret is encrypted on this server and never shown again, to you or to admins. Admins can see that a connection exists and whether it works.</li>
           <li>Removing a connection deletes its key here at once. Delete it on the exchange too when you stop using it.</li>
         </ul>
-        {configured ? <EgressIp ip={ip} /> : null}
+        {configured ? <EgressIp ip={ips.direct} /> : null}
+        {configured && ips.delta !== ips.direct ? <EgressIp ip={ips.delta} label="Outgoing IP for Delta" /> : null}
       </Card>
     </>
   );

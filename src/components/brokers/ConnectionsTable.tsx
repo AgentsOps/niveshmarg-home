@@ -3,7 +3,7 @@ import Badge, { type Tone } from "@/components/ui/Badge";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/States";
 import { formatAgo, formatDateTime } from "@/lib/auth/format";
-import { BROKERS, STATUS_LABELS, type ConnectionStatus } from "@/lib/brokers/brokers";
+import { BROKERS, STATUS_LABELS, type ConnectionStatus, type BrokerIps } from "@/lib/brokers/brokers";
 import type { AdminConnection, Connection } from "@/server/brokers/store";
 import type { SyncSummary } from "@/server/brokers/syncStore";
 import AdminConnectionActions from "./AdminConnectionActions";
@@ -95,7 +95,7 @@ const added: Column<Connection> = {
   cell: (c) => <span className={`${s.muted} ${s.nowrap}`}>{formatDateTime(c.createdAt).replace(/,.*$/, "")}</span>,
 };
 
-export default function ConnectionsTable({ connections, ip, summaries, syncOn }: { connections: Connection[]; ip: string | null; summaries: Summaries; syncOn: boolean }) {
+export default function ConnectionsTable({ connections, ips, summaries, syncOn }: { connections: Connection[]; ips: BrokerIps; summaries: Summaries; syncOn: boolean }) {
   const columns: Column<Connection>[] = [
     exchange,
     key,
@@ -109,7 +109,7 @@ export default function ConnectionsTable({ connections, ip, summaries, syncOn }:
       srHeader: true,
       align: "right",
       width: 56,
-      cell: (c) => <ConnectionActions conn={{ id: c.id, broker: c.broker, label: c.label, status: c.status }} ip={ip} />,
+      cell: (c) => <ConnectionActions conn={{ id: c.id, broker: c.broker, label: c.label, status: c.status }} ip={c.broker === "delta" ? ips.delta : ips.direct} />,
     },
   ];
   return (

@@ -4,9 +4,11 @@
  * the hex HMAC-SHA256 of METHOD + timestamp + path + "?query" + body, valid for 5 seconds.
  */
 import { createHmac } from "node:crypto";
+import { isIP } from "node:net";
 import type { AdapterContext, BrokerAdapter, Fill, Market, Order, SyncState } from "./adapter";
 import { baseFrom, pacer } from "./adapter";
 import type { Credentials } from "./crypto";
+import { deltaProxyFetch } from "./deltaProxy";
 import { BrokerError, retryAfter, safeMessage, send, type BrokerResponse } from "./http";
 import { absDec, dec, listOf, mulDec, parseTime, side, str, subDec } from "./numbers";
 
@@ -28,7 +30,7 @@ function errorCode(body: unknown): string {
 
 function clientIp(body: unknown): string | null {
   const ip = (body as { error?: { context?: { client_ip?: unknown } } } | null)?.error?.context?.client_ip;
-  return typeof ip === "string" ? ip : null;
+  return typeof ip === "string" && isIP(ip) ? ip : null;
 }
 
 /** Turns a failed response into a BrokerError the user can act on. */
@@ -40,7 +42,9 @@ export function deltaError(res: BrokerResponse, creds: Credentials): BrokerError
       return new BrokerError("auth", "Delta rejected the API key. It must be a Delta Exchange India key (keys from the global site don't work), and not deleted or regenerated.");
     case "ip_not_whitelisted_for_api_key": {
       const ip = clientIp(res.body);
-      return new BrokerError("ip", `Delta needs this server's IP${ip ? ` (${ip})` : ""} added to the key's whitelisted IPs.`);
+      return new BrokerError("ip", ip
+        ? `Delta saw source IP ${ip}. Add this exact address to the API key's whitelist.`
+        : "Delta refused the request because its source IP isn't on the API key's whitelist.");
     }
     case "SignatureExpired":
       return new BrokerError("clock", "Delta says the request had expired: this server's clock is more than 5 seconds out. Ask the server admin to turn on time sync (NTP).");
@@ -57,6 +61,10 @@ export function deltaError(res: BrokerResponse, creds: Credentials): BrokerError
   return new BrokerError("exchange", `Delta answered with an error (HTTP ${res.status}${code ? `, ${safeMessage(code, [creds.apiKey, creds.apiSecret])}` : ""}).`);
 }
 
+function deltaFetch(base: string, ctx: AdapterContext) {
+  return ctx.fetchImpl ?? (new URL(base).protocol === "https:" ? deltaProxyFetch(ctx.env) : undefined);
+}
+
 /** A signed GET; resolves with the body when Delta says success, else throws its BrokerError. */
 async function signedGet(base: string, creds: Credentials, path: string, query: string, ctx: AdapterContext): Promise<unknown> {
   const timestamp = String(Math.floor((ctx.now ?? Date.now)() / 1000));
@@ -66,7 +74,7 @@ async function signedGet(base: string, creds: Credentials, path: string, query: 
     path,
     query,
     headers: { "api-key": creds.apiKey, timestamp, signature: deltaSignature(creds.apiSecret, "GET", timestamp, path, query, "") },
-    fetchImpl: ctx.fetchImpl,
+    fetchImpl: deltaFetch(base, ctx),
   });
   if (res.status !== 200 || (res.body as { success?: unknown } | null)?.success !== true) throw deltaError(res, creds);
   return res.body;
@@ -216,7 +224,7 @@ export const delta: BrokerAdapter = {
       const hit = products.get(symbol);
       if (hit?.p && now() - hit.at < PRODUCT_TTL) return hit.p;
       await pace();
-      const res = await send({ base, method: "GET", path: `/v2/products/${encodeURIComponent(symbol)}`, headers: {}, fetchImpl: ctx.fetchImpl });
+      const res = await send({ base, method: "GET", path: `/v2/products/${encodeURIComponent(symbol)}`, headers: {}, fetchImpl: deltaFetch(base, ctx) });
       const p = res.status === 200 ? ((res.body as { result?: DeltaProduct } | null)?.result ?? null) : null;
       if (!p) throw new BrokerError("exchange", `Couldn't read Delta's details for ${symbol}; the sync will retry.`);
       products.set(symbol, { p, at: now() });

@@ -91,6 +91,7 @@ export async function send(spec: RequestSpec): Promise<BrokerResponse> {
       signal: AbortSignal.timeout(spec.timeoutMs ?? 15_000),
     });
   } catch (err) {
+    if (err instanceof BrokerError) throw err;
     const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
     throw new BrokerError("network", timedOut ? "The exchange didn't answer within 15 seconds." : "Couldn't reach the exchange.");
   }

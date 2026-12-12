@@ -5,6 +5,7 @@
 
 export const BROKER_IDS = ["delta", "shark", "coindcx"] as const;
 export type BrokerId = (typeof BROKER_IDS)[number];
+export type BrokerIps = { direct: string | null; delta: string | null };
 
 export interface BrokerInfo {
   id: BrokerId;
@@ -28,7 +29,7 @@ export const BROKERS: Record<BrokerId, BrokerInfo> = {
     steps: [
       "On Delta Exchange India, open Account → API Keys and create a new key.",
       "Tick Read Data only. Leave Trading unticked.",
-      "If Delta asks for whitelisted IPs, add this server's IP (shown below).",
+      "If Delta asks for whitelisted IPs, use the outgoing IP shown below.",
       "Copy the API key and secret. The secret is shown only once.",
     ],
     ipWhitelist: "required",

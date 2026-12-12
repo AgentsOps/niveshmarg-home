@@ -9,12 +9,12 @@ import Button from "@/components/ui/Button";
 import Dialog, { dialogActionsClass } from "@/components/ui/Dialog";
 import { Field, Input, Select } from "@/components/ui/Field";
 import Notice from "@/components/ui/Notice";
-import { BROKER_IDS, BROKERS, type BrokerId } from "@/lib/brokers/brokers";
+import { BROKER_IDS, BROKERS, type BrokerId, type BrokerIps } from "@/lib/brokers/brokers";
 import { addBrokerAction, type BrokerActionResult } from "@/server/brokers/actions";
 import KeySteps from "./KeySteps";
 import s from "./brokers.module.css";
 
-function AddBroker({ onDone, ip }: { onDone: () => void; ip: string | null }) {
+function AddBroker({ onDone, ips }: { onDone: () => void; ips: BrokerIps }) {
   const [state, run, pending] = useActionState<BrokerActionResult, FormData>(addBrokerAction, {});
   const [broker, setBroker] = useState<BrokerId>("delta");
 
@@ -42,7 +42,7 @@ function AddBroker({ onDone, ip }: { onDone: () => void; ip: string | null }) {
             ))}
           </Select>
         </Field>
-        <KeySteps broker={broker} ip={ip} />
+        <KeySteps broker={broker} ip={broker === "delta" ? ips.delta : ips.direct} />
         <Field label="Label" hint="To tell your accounts apart, e.g. “Main” or “Scalping”.">
           <Input name="label" maxLength={60} autoComplete="off" placeholder={BROKERS[broker].name} />
         </Field>
@@ -66,7 +66,7 @@ function AddBroker({ onDone, ip }: { onDone: () => void; ip: string | null }) {
   );
 }
 
-export default function AddBrokerDialog({ ip, disabled }: { ip: string | null; disabled?: boolean }) {
+export default function AddBrokerDialog({ ips, disabled }: { ips: BrokerIps; disabled?: boolean }) {
   const [round, setRound] = useState(0);
   const [open, setOpen] = useState(false);
   return (
@@ -81,7 +81,7 @@ export default function AddBrokerDialog({ ip, disabled }: { ip: string | null; d
       >
         Add broker
       </Button>
-      {open ? <AddBroker key={round} ip={ip} onDone={() => setOpen(false)} /> : null}
+      {open ? <AddBroker key={round} ips={ips} onDone={() => setOpen(false)} /> : null}
     </>
   );
 }

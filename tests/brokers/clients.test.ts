@@ -3,6 +3,8 @@
  * and key check (against a fake fetch), error mapping, and the HTTP client's guard rails.
  */
 import { createHmac, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
 import { coindcx, coindcxBody, coindcxSignature } from "@/server/brokers/coindcx";
 import { brokerKey, brokerKeyProblem, decryptCredentials, encryptCredentials, keyFingerprint, keyHint } from "@/server/brokers/crypto";
@@ -30,6 +32,30 @@ function fakeFetch(status: number, body: unknown, headers: Record<string, string
 }
 
 const header = (s: Seen, name: string) => (s.init.headers as Record<string, string>)[name];
+
+it("tunnels Delta verification and sync through its proxy and keeps the exchange key out of CONNECT", async () => {
+  const connects: { url: string | undefined; proxyAuth: string | undefined; apiKey: string | string[] | undefined }[] = [];
+  const proxy = createServer();
+  proxy.on("connect", (request, socket) => {
+    connects.push({ url: request.url, proxyAuth: request.headers["proxy-authorization"], apiKey: request.headers["api-key"] });
+    socket.end("HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n");
+  });
+  proxy.listen(0, "127.0.0.1");
+  try {
+    await once(proxy, "listening");
+    const address = proxy.address();
+    if (!address || typeof address === "string") throw new Error("Expected a TCP proxy");
+    const env = { BROKER_DELTA_PROXY_URL: `http://demo:p%40ss@127.0.0.1:${address.port}` };
+    await expect(delta.verify(CREDS, { env })).rejects.toMatchObject({ kind: "network", message: expect.stringContaining("configured proxy") });
+    await expect(delta.sync(CREDS, {}, { env, backfillFrom: NOW - 86_400_000 }).next()).rejects.toMatchObject({ kind: "network" });
+    const expected = { url: "api.india.delta.exchange:443", proxyAuth: "Basic " + Buffer.from("demo:p@ss").toString("base64"), apiKey: undefined };
+    expect(connects).toEqual([expected, expected]);
+    await expect(delta.verify(CREDS, { env: { BROKER_DELTA_PROXY_URL: "bad proxy" } }))
+      .rejects.toMatchObject({ kind: "network", message: expect.stringContaining("URL is invalid") });
+  } finally {
+    await new Promise<void>((resolve) => proxy.close(() => resolve()));
+  }
+});
 
 describe("key encryption", () => {
   const key = randomBytes(32);
