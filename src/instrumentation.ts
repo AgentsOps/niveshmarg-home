@@ -13,7 +13,11 @@ export async function register(): Promise<void> {
     const { bootstrapAdmin } = await import("./server/auth/bootstrap");
     const { getPool } = await import("./server/db/pool");
     const pool = getPool();
-    if (pool) await bootstrapAdmin(pool);
+    if (pool) {
+      await bootstrapAdmin(pool);
+      const { cleanupAttachments } = await import("./server/journal/attachments");
+      await cleanupAttachments(pool);
+    }
   } catch (err) {
     // the site still serves; the recorder retries the migrations on each pass
     console.error("[db] start-up failed:", (err as Error).message);

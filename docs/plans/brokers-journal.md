@@ -1,7 +1,7 @@
 # Broker connections, order sync and a trading journal
 
-Status: broker connections, background sync and journal core are implemented. Editable annotations, screenshots
-and live exchange checks are pending. Decided with the user on 2026-12-12:
+Status: broker connections, background sync, journal core, editable annotations and screenshots are implemented.
+Live exchange checks are pending. Decided with the user on 2026-12-12:
 
 - each user connects their **own** broker accounts with their own API keys;
 - synced trades feed the **journal only**, never the hand-entered Portfolio;
@@ -210,7 +210,8 @@ Migration `007_journal` adds:
 - **`journal_trade_fills`**: (trade_id, fill_id).
 - **`journal_tags`**: (user_id, name), plus **`journal_trade_tags`**: (trade_id, tag_id).
 
-Phase 4 adds **`journal_attachments`**: id, trade_id, user_id, file name, mime type, bytes, stored name, created_at.
+Migration `008_journal_attachments` adds **`journal_attachments`**: id, trade_id, user_id, file name, mime type,
+bytes, stored name and created_at. It also queues files for deletion when their metadata is removed.
 
 ### 6.2 Trades from fills
 
@@ -258,6 +259,9 @@ annotated.
 - **Serving:** only through `/api/journal/attachments/[id]`, after checking the owner, with `nosniff`, the stored MIME
   type and `Content-Disposition: inline`.
 - **Deleting:** removing a trade or an attachment deletes the file.
+- **R:** one R is the distance from the average entry to the planned stop. Planned reward/risk uses the planned
+  target. Realised R divides net P&L by that stop distance times the closed quantity when both amounts use the
+  same currency. Long and short trades use opposite stop directions.
 
 ## 7. Pages
 

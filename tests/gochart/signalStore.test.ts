@@ -126,7 +126,8 @@ describe.skipIf(!url)("Postgres", () => {
   afterAll(() => pool.end());
 
   it("migrates once, then records and closes a signal with its history", async () => {
-    await pool.query("DROP TABLE IF EXISTS journal_trade_tags, journal_tags, journal_trade_fills, journal_trades, broker_sync_runs, broker_orders, broker_fills, broker_connections, gochart_signal_events, gochart_signals, watchlist, transactions, audit_log, sessions, users, schema_migrations CASCADE");
+    await pool.query("DROP FUNCTION IF EXISTS enqueue_journal_attachment_cleanup() CASCADE");
+    await pool.query("DROP TABLE IF EXISTS journal_attachments, journal_attachment_cleanup, journal_trade_tags, journal_tags, journal_trade_fills, journal_trades, broker_sync_runs, broker_orders, broker_fills, broker_connections, gochart_signal_events, gochart_signals, watchlist, transactions, audit_log, sessions, users, schema_migrations CASCADE");
     expect(await migrate(pool)).toEqual(MIGRATIONS.map((m) => m.id));
     expect(await migrate(pool)).toEqual([]);
     forgetWrittenSignals();

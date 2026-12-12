@@ -272,6 +272,14 @@ together. Other currencies remain separate. Trades with an unknown entry or fees
 P&L currency stay visible but do not count toward stats. The calendar and date filters use IST, and CSV timestamps
 are in UTC.
 
+Open a trade to edit its notes, setup, tags, rating, mistakes checklist, and planned stop and target. The trade
+shows planned reward/risk and realised net P&L in R when the corresponding prices and P&L are available.
+
+Each trade accepts six PNG, JPEG or WebP screenshots, up to 5 MB per file. Screenshots are private to the
+trade owner. Docker Compose stores them in the `journal_uploads` named volume. Back up that volume alongside
+Postgres. For a standalone server, set `UPLOADS_DIR` to a persistent writable directory. It defaults to
+`./data/uploads`.
+
 ## Dashboard
 
 `/dashboard` is where sign-in lands. Each widget loads on its own, with a skeleton meanwhile and "Try again" if its

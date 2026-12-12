@@ -47,7 +47,7 @@ describe.skipIf(!url)("journal persistence (Postgres)", () => {
     await admin.query(`CREATE SCHEMA ${schema}`);
     await migrate(
       db,
-      MIGRATIONS.filter((migration) => migration.id !== "007_journal"),
+      MIGRATIONS.filter((migration) => migration.id < "007_journal"),
     );
     const make = (email: string) =>
       createUser(db, {

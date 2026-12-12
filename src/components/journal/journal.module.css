@@ -111,3 +111,82 @@ a.day:hover {
   cursor: pointer;
   color: var(--nm-down);
 }
+
+.notesInput {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--nm-border-strong);
+  border-radius: 10px;
+  color: var(--nm-text);
+  background: var(--nm-surface);
+  font: inherit;
+  resize: vertical;
+}
+.checklist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.checklist legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: var(--nm-text-sm);
+  font-weight: 600;
+}
+.checklist label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--nm-text-sm);
+}
+.screenshots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 190px));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.screenshots li {
+  min-inline-size: 0;
+  border: 1px solid var(--nm-border);
+  border-radius: 10px;
+  padding: 8px;
+}
+.screenshotLink {
+  display: grid;
+  gap: 5px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.screenshotImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 5px;
+  background: var(--nm-hover);
+}
+.screenshotUpload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+}
+.screenshotUpload button {
+  margin-top: 23px;
+}
+.screenshotFile {
+  padding-block: 8px;
+  font-size: var(--nm-text-sm);
+}
+.screenshotHint {
+  color: var(--nm-text-2);
+  margin: 0;
+}

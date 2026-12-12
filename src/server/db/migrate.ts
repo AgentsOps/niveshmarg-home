@@ -307,6 +307,35 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "008_journal_attachments",
+    sql: `
+      CREATE TABLE journal_attachments (
+        id          bigserial PRIMARY KEY,
+        trade_id    bigint NOT NULL REFERENCES journal_trades (id) ON DELETE CASCADE,
+        user_id     bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        file_name   text NOT NULL,
+        mime_type   text NOT NULL CHECK (mime_type IN ('image/png', 'image/jpeg', 'image/webp')),
+        bytes       integer NOT NULL CHECK (bytes BETWEEN 1 AND 5242880),
+        stored_name uuid NOT NULL UNIQUE,
+        created_at  timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX journal_attachments_trade ON journal_attachments (trade_id, id);
+      CREATE INDEX journal_attachments_owner ON journal_attachments (user_id);
+
+      CREATE TABLE journal_attachment_cleanup (
+        stored_name uuid PRIMARY KEY
+      );
+      CREATE FUNCTION enqueue_journal_attachment_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        INSERT INTO journal_attachment_cleanup (stored_name) VALUES (OLD.stored_name) ON CONFLICT DO NOTHING;
+        RETURN OLD;
+      END;
+      $$;
+      CREATE TRIGGER journal_attachment_cleanup_after_delete AFTER DELETE ON journal_attachments
+        FOR EACH ROW EXECUTE FUNCTION enqueue_journal_attachment_cleanup();
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

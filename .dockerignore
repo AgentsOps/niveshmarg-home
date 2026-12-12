@@ -8,3 +8,4 @@ compose.yaml
 # secrets stay out of the image: the container gets them from its environment
 .env*
 !.env.example
+data/uploads

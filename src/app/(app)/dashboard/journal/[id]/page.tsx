@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import ManualTradeForm, { DeleteManualTrade } from "@/components/journal/ManualTradeForm";
 import { money } from "@/components/journal/JournalOverview";
+import TradeAnnotations from "@/components/journal/TradeAnnotations";
+import TradeScreenshots from "@/components/journal/TradeScreenshots";
 import PageHeader from "@/components/shell/PageHeader";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -16,6 +18,8 @@ import { formatQuantity } from "@/lib/format/numbers";
 import { findInstrument } from "@/lib/gochart/instruments";
 import { JOURNAL_PATH, journalId } from "@/lib/journal/filters";
 import { authDb, requireUser } from "@/server/auth/dal";
+import { tradeRisk } from "@/server/journal/annotations";
+import { listAttachments } from "@/server/journal/attachments";
 import { refreshPendingJournals } from "@/server/journal/rebuild";
 import {
   findJournalTrade,
@@ -90,7 +94,10 @@ export default async function JournalTradePage({ params }: PageProps<"/dashboard
   await refreshPendingJournals(db, user.id);
   const trade = await findJournalTrade(db, user.id, id);
   if (!trade) notFound();
-  const { fills, orders } = await tradeExecutions(db, user.id, id);
+  const [{ fills, orders }, screenshots] = await Promise.all([
+    tradeExecutions(db, user.id, id),
+    listAttachments(db, user.id, id),
+  ]);
   const instrument =
     findInstrument(encodeURIComponent(trade.symbol)) ??
     (trade.base ? findInstrument(encodeURIComponent(trade.base + (trade.quote ?? ""))) : null);
@@ -103,24 +110,16 @@ export default async function JournalTradePage({ params }: PageProps<"/dashboard
     trade.openEntryAvg !== null
       ? instrument.sourceSymbol
       : null;
-  const stop = trade.plannedStop ?? orders.find((order) => order.stop !== null)?.stop ?? null;
-  const target = trade.plannedTarget ?? orders.find((order) => order.target !== null)?.target ?? null;
-  const riskPerUnit =
-    trade.plannedStop === null || trade.entryAvg === null
-      ? 0
-      : (Number(trade.entryAvg) - Number(trade.plannedStop)) * (trade.direction === "long" ? 1 : -1);
-  const initialRisk = riskPerUnit * Number(trade.closedQuantity);
-  const r =
-    initialRisk > 0 && trade.netPnl !== null && trade.currency === (trade.quote?.toUpperCase() ?? trade.currency)
-      ? `${(Number(trade.netPnl) / initialRisk).toFixed(2)}R`
-      : "—";
+  const stop = orders.find((order) => order.stop !== null)?.stop ?? null;
+  const target = orders.find((order) => order.target !== null)?.target ?? null;
+  const risk = tradeRisk(trade);
+  const multiple = (value: string | null) => (value === null ? "—" : `${Number(value).toFixed(2)}R`);
   const exchangeDiff =
     trade.exchangePnl !== null &&
     trade.grossPnl !== null &&
     trade.currency === (trade.settle?.toUpperCase() ?? trade.currency) &&
     Math.abs(Number(trade.exchangePnl) - Number(trade.grossPnl)) >
       Math.max(Math.abs(Number(trade.exchangePnl)) * 0.005, 1e-12);
-  const hasAnnotations = trade.notes || trade.setup || trade.tags.length || trade.rating || trade.mistakes.length;
   return (
     <>
       <PageHeader
@@ -177,9 +176,12 @@ export default async function JournalTradePage({ params }: PageProps<"/dashboard
               ["Gross P&L", money(trade.grossPnl, trade.currency)],
               ["Net P&L", money(trade.netPnl, trade.currency)],
               ["Exchange-reported P&L", money(trade.exchangePnl, trade.settle ?? trade.currency)],
-              ["Stop", price(stop)],
-              ["Target", price(target)],
-              ["R-multiple", r],
+              ["Planned stop", price(trade.plannedStop)],
+              ["Planned target", price(trade.plannedTarget)],
+              ["Planned reward / risk", multiple(risk.planned)],
+              ["Realised R-multiple", multiple(risk.realized)],
+              ...(stop !== null ? [["Order stop", price(stop)] as [string, string]] : []),
+              ...(target !== null ? [["Order target", price(target)] as [string, string]] : []),
             ]}
           />
           {trade.fees === null && <Muted>Fees could not be expressed in the trade’s P&L currency.</Muted>}
@@ -190,19 +192,12 @@ export default async function JournalTradePage({ params }: PageProps<"/dashboard
           )}
         </Card>
       </Grid>
-      {hasAnnotations && (
-        <Card title="Annotations">
-          <KeyValue
-            items={[
-              ["Setup", trade.setup ?? "—"],
-              ["Tags", trade.tags.join(", ") || "—"],
-              ["Rating", trade.rating ?? "—"],
-              ["Mistakes", trade.mistakes.join(", ") || "—"],
-              ["Notes", trade.notes ?? "—"],
-            ]}
-          />
-        </Card>
-      )}
+      <Card title="Annotations">
+        <TradeAnnotations trade={trade} />
+      </Card>
+      <Card title="Screenshots">
+        <TradeScreenshots tradeId={id} files={screenshots} />
+      </Card>
       {trade.source === "broker" ? (
         <>
           <Card title="Fills" flush>

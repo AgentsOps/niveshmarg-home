@@ -46,6 +46,9 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-niveshmarg}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-niveshmarg}
+      UPLOADS_DIR: /app/data/uploads
+    volumes:
+      - journal_uploads:/app/data/uploads
     # up once it answers; `docker compose ps` shows healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/robots.txt || exit 1"]
@@ -56,3 +59,4 @@ services:
 
 volumes:
   pgdata:
+  journal_uploads:
