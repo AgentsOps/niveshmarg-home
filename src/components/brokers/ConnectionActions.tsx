@@ -1,6 +1,6 @@
 "use client";
 /** The ⋯ menu on one of the user's connections: replace key, pause or resume, remove. */
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { keepTyped } from "./keepTyped";
 import ActionDialog from "@/components/admin/ActionDialog";
 import Button from "@/components/ui/Button";
@@ -12,7 +12,7 @@ import Notice from "@/components/ui/Notice";
 import btn from "@/components/ui/ui.module.css";
 import type { BrokerId, ConnectionStatus } from "@/lib/brokers/brokers";
 import { BROKERS } from "@/lib/brokers/brokers";
-import { removeBrokerAction, replaceKeyAction, setPausedAction, type BrokerActionResult } from "@/server/brokers/actions";
+import { removeBrokerAction, replaceKeyAction, setPausedAction, syncNowAction, type BrokerActionResult } from "@/server/brokers/actions";
 import KeySteps from "./KeySteps";
 import s from "./brokers.module.css";
 
@@ -65,8 +65,19 @@ type Kind = "replace" | "pause" | "resume" | "remove";
 
 export default function ConnectionActions({ conn, ip }: { conn: RowConnection; ip: string | null }) {
   const [open, setOpen] = useState<Kind | null>(null);
+  const [note, setNote] = useState<BrokerActionResult | null>(null);
+  const [, startSync] = useTransition();
   const adminOff = conn.status === "disabled_by_admin";
-  const items: { kind: Kind; label: string; danger?: boolean }[] = [
+  const syncNow = () =>
+    startSync(async () => {
+      const form = new FormData();
+      form.set("connectionId", String(conn.id));
+      const result = await syncNowAction({}, form);
+      // "Syncing now" shows in the row itself; anything else is said in a dialog
+      if (result.error || !result.message?.startsWith("Syncing ")) setNote(result);
+    });
+  const items: { kind: Kind | "sync"; label: string; danger?: boolean }[] = [
+    ...(conn.status === "active" ? [{ kind: "sync" as const, label: "Sync now" }] : []),
     { kind: "replace", label: "Replace key" },
     ...(adminOff ? [] : conn.status === "paused" ? [{ kind: "resume" as const, label: "Resume syncing" }] : [{ kind: "pause" as const, label: "Pause syncing" }]),
     { kind: "remove", label: "Remove", danger: true },
@@ -77,11 +88,21 @@ export default function ConnectionActions({ conn, ip }: { conn: RowConnection; i
       <Menu
         label={`Actions for ${conn.label}`}
         className={`${btn.iconBtn} ${btn.iconBtnPlain}`}
-        items={items.map((i) => ({ label: i.label, danger: i.danger, onSelect: () => setOpen(i.kind) }))}
+        items={items.map((i) => ({ label: i.label, danger: i.danger, onSelect: () => (i.kind === "sync" ? syncNow() : setOpen(i.kind)) }))}
       >
         <Icon name="more" size={18} />
       </Menu>
       {open === "replace" ? <ReplaceKey conn={conn} ip={ip} onClose={() => setOpen(null)} /> : null}
+      {note ? (
+        <Dialog open onClose={() => setNote(null)} title={`Sync ${conn.label}`}>
+          <Notice tone={note.error ? "bad" : "info"}>{note.error ?? note.message}</Notice>
+          <div className={dialogActionsClass}>
+            <Button onClick={() => setNote(null)} autoFocus>
+              Done
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
       {open === "pause" || open === "resume" ? (
         <ActionDialog
           action={setPausedAction}

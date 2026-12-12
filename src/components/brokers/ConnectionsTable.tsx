@@ -5,28 +5,61 @@ import { EmptyState } from "@/components/ui/States";
 import { formatAgo, formatDateTime } from "@/lib/auth/format";
 import { BROKERS, STATUS_LABELS, type ConnectionStatus } from "@/lib/brokers/brokers";
 import type { AdminConnection, Connection } from "@/server/brokers/store";
+import type { SyncSummary } from "@/server/brokers/syncStore";
 import AdminConnectionActions from "./AdminConnectionActions";
 import ConnectionActions from "./ConnectionActions";
 import s from "./brokers.module.css";
 
 const TONES: Record<ConnectionStatus, Tone> = { active: "good", needs_attention: "bad", paused: "neutral", disabled_by_admin: "warn" };
 
-export function StatusCell({ conn }: { conn: Connection }) {
+/** Per connection: what the sync has stored and done (empty for a connection never synced). */
+export type Summaries = Map<number, SyncSummary>;
+
+const NUM = new Intl.NumberFormat("en-IN");
+
+/** "in 12 min", "in 2 h" */
+function formatIn(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60_000));
+  return min < 60 ? `in ${min} min` : `in ${Math.round(min / 60)} h`;
+}
+
+export function StatusCell({ conn, summary }: { conn: Connection; summary?: SyncSummary }) {
+  const retry = summary && summary.nextInMs > 0 ? ` Next try ${formatIn(summary.nextInMs)}.` : "";
   return (
     <>
       <Badge tone={TONES[conn.status]}>{STATUS_LABELS[conn.status]}</Badge>
       {conn.status !== "active" && conn.statusReason ? <span className={s.reason}>{conn.statusReason}</span> : null}
-      {conn.status === "active" && conn.lastError ? <span className={s.reason}>Last try: {conn.lastError}</span> : null}
+      {conn.status === "active" && conn.lastError ? (
+        <span className={s.reason}>
+          Last try failed: {conn.lastError}
+          {retry}
+        </span>
+      ) : null}
     </>
   );
 }
 
-function LastSync({ conn }: { conn: Connection }) {
-  if (!conn.lastSyncAt) return <span className={s.muted}>Not yet</span>;
+function LastSync({ conn, summary, syncOn }: { conn: Connection; summary?: SyncSummary; syncOn: boolean }) {
+  if (summary?.running) return <span className={s.syncing}>Syncing…</span>;
+  const waiting = syncOn && summary?.due && conn.status === "active";
+  if (!conn.lastSyncAt) return <span className={waiting ? s.syncing : s.muted}>{waiting ? "Waiting to sync" : "Not yet"}</span>;
+  const run = summary?.lastRun;
+  const note = waiting
+    ? "Waiting to sync"
+    : !run || run.ok === false
+      ? null
+      : run.more
+        ? `${NUM.format(run.fillsAdded)} new fills, more to fetch`
+        : run.fillsAdded
+          ? `${NUM.format(run.fillsAdded)} new ${run.fillsAdded === 1 ? "fill" : "fills"}`
+          : "Up to date";
   return (
-    <span className={s.nowrap} title={formatDateTime(conn.lastSyncAt)}>
-      {formatAgo(conn.lastSyncAt)}
-    </span>
+    <div className={s.who}>
+      <span className={`${s.nowrap} ${s.strong}`} title={formatDateTime(conn.lastSyncAt)}>
+        {formatAgo(conn.lastSyncAt)}
+      </span>
+      {note ? <span>{note}</span> : null}
+    </div>
   );
 }
 
@@ -41,8 +74,20 @@ const exchange: Column<Connection> = {
   ),
 };
 const key: Column<Connection> = { key: "key", header: "Key", hideBelow: "md", cell: (c) => <span className={s.mono}>…{c.keyHint}</span> };
-const status: Column<Connection> = { key: "status", header: "Status", cell: (c) => <StatusCell conn={c} /> };
-const synced: Column<Connection> = { key: "synced", header: "Last sync", hideBelow: "md", cell: (c) => <LastSync conn={c} /> };
+const statusCol = (sum: Summaries): Column<Connection> => ({ key: "status", header: "Status", cell: (c) => <StatusCell conn={c} summary={sum.get(c.id)} /> });
+const syncedCol = (sum: Summaries, syncOn: boolean): Column<Connection> => ({
+  key: "synced",
+  header: "Last sync",
+  hideBelow: "md",
+  cell: (c) => <LastSync conn={c} summary={sum.get(c.id)} syncOn={syncOn} />,
+});
+const fillsCol = (sum: Summaries): Column<Connection> => ({
+  key: "fills",
+  header: "Fills",
+  align: "right",
+  hideBelow: "lg",
+  cell: (c) => <span className={s.num}>{NUM.format(sum.get(c.id)?.fills ?? 0)}</span>,
+});
 const added: Column<Connection> = {
   key: "added",
   header: "Added",
@@ -50,12 +95,13 @@ const added: Column<Connection> = {
   cell: (c) => <span className={`${s.muted} ${s.nowrap}`}>{formatDateTime(c.createdAt).replace(/,.*$/, "")}</span>,
 };
 
-export default function ConnectionsTable({ connections, ip }: { connections: Connection[]; ip: string | null }) {
+export default function ConnectionsTable({ connections, ip, summaries, syncOn }: { connections: Connection[]; ip: string | null; summaries: Summaries; syncOn: boolean }) {
   const columns: Column<Connection>[] = [
     exchange,
     key,
-    status,
-    synced,
+    statusCol(summaries),
+    syncedCol(summaries, syncOn),
+    fillsCol(summaries),
     added,
     {
       key: "actions",
@@ -82,7 +128,7 @@ export default function ConnectionsTable({ connections, ip }: { connections: Con
   );
 }
 
-export function AdminConnectionsTable({ connections }: { connections: AdminConnection[] }) {
+export function AdminConnectionsTable({ connections, summaries, syncOn }: { connections: AdminConnection[]; summaries: Summaries; syncOn: boolean }) {
   const columns: Column<AdminConnection>[] = [
     {
       key: "user",
@@ -95,8 +141,9 @@ export function AdminConnectionsTable({ connections }: { connections: AdminConne
       ),
     },
     exchange as Column<AdminConnection>,
-    status as Column<AdminConnection>,
-    synced as Column<AdminConnection>,
+    statusCol(summaries) as Column<AdminConnection>,
+    syncedCol(summaries, syncOn) as Column<AdminConnection>,
+    fillsCol(summaries) as Column<AdminConnection>,
     added as Column<AdminConnection>,
     {
       key: "actions",

@@ -1,8 +1,8 @@
 /**
  * Runs once when a Next.js server starts: on the Node.js runtime, with a database configured,
  * apply its migrations, create the first admin when there are no accounts yet
- * (src/server/auth/bootstrap.ts), and start recording /go/chart's signals
- * (src/server/signals/recorder.ts).
+ * (src/server/auth/bootstrap.ts), start recording /go/chart's signals
+ * (src/server/signals/recorder.ts) and syncing broker connections (src/server/brokers/scheduler.ts).
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs" || !process.env.DATABASE_URL?.trim()) return;
@@ -19,4 +19,6 @@ export async function register(): Promise<void> {
     console.error("[db] start-up failed:", (err as Error).message);
   }
   startSignalRecorder();
+  const { startBrokerSync } = await import("./server/brokers/scheduler");
+  startBrokerSync();
 }

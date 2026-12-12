@@ -752,6 +752,17 @@ a.tick:hover {
   background: color-mix(in srgb, var(--nm-down) 12%, transparent);
 }
 
+.bellDir[data-dir="ALERT"] {
+  color: var(--nm-warn);
+  background: color-mix(in srgb, var(--nm-warn) 14%, transparent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bellItem[data-alert] {
+  background: color-mix(in srgb, var(--nm-warn) 8%, transparent);
+}
+
 .bellText {
   display: grid;
   min-width: 0;

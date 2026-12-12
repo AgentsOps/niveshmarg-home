@@ -159,7 +159,9 @@ Each adapter turns its exchange's records into one normalised fill:
 - **Where it runs:** started from `src/instrumentation.ts` beside the signal recorder, on the Node runtime only.
 - **When it runs:** a pass every `BROKER_SYNC_INTERVAL`, default 5 minutes.
   - Each pass takes the connections that are due, oldest `last_sync_at` first, at most 2 at a time.
-  - It takes a Postgres advisory lock per connection, so two app instances never sync the same connection at once.
+  - It claims each connection by moving its `next_sync_at` 15 minutes ahead in one UPDATE, so two app instances
+    never sync the same connection at once, and a sync cut short by a restart is retried later. (Built this way
+    rather than with an advisory lock, which would hold one of the pool's few connections for the whole sync.)
 - **What a sync does:**
   - It fetches fills, then orders, from where the last sync stopped. The resume point (cursor, last id or time) is
     stored in `broker_connections.sync_state`, and the first sync starts 90 days back (`BROKER_BACKFILL_DAYS`).
@@ -322,6 +324,19 @@ annotated.
    volume.
 5. **Live check:** with the user's keys, fix whatever the docs got wrong, then optionally add funding payments
    (Delta `meta_data`, Shark transaction history, CoinDCX `stage: funding`) to net P&L.
+
+**Decided while building Phase 2:**
+
+- Shark's trade `id` may be an order id, so a Shark fill's identity is its id with its time, quantity and price:
+  partial fills of one order can't be mistaken for repeats.
+- CoinDCX futures fills need a pair. The pairs come from the user's futures positions, their newest orders (3 pages
+  per side and margin currency each sync) and the pairs seen before. The futures start only moves on once every
+  pair has been read.
+- Fills an exchange can't fully describe stop the sync with a retryable error instead of being dropped (a Delta
+  product that can't be read). Records missing a field a fill needs (side, price, quantity, time) are skipped.
+- Realised P&L per fill is kept only where the exchange reports it per fill (Shark). Delta's `meta_data` figures are
+  per position, and CoinDCX's come from a separate endpoint; both wait for the live check.
+- One sync makes at most 200 requests; a longer backfill continues a minute later.
 
 **Later, not planned:** converting P&L between currencies, more exchanges, CSV import from exchanges that aren't
 connected.

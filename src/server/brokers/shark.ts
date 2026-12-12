@@ -4,10 +4,11 @@
  * Its error bodies and key permissions aren't documented, so errors are mapped by HTTP status.
  */
 import { createHmac } from "node:crypto";
-import type { BrokerAdapter } from "./adapter";
-import { baseFrom } from "./adapter";
+import type { AdapterContext, BrokerAdapter, Fill, Market, Order, SyncState } from "./adapter";
+import { baseFrom, pacer } from "./adapter";
 import type { Credentials } from "./crypto";
 import { BrokerError, retryAfter, safeMessage, send, type BrokerResponse } from "./http";
+import { dec, listOf, parseTime, side, str } from "./numbers";
 
 export const SHARK_BASE = "https://api.sharkexchange.in";
 
@@ -43,21 +44,126 @@ export function sharkError(res: BrokerResponse, creds: Credentials): BrokerError
   return new BrokerError("exchange", `Shark answered with an error (HTTP ${res.status}${said ? `: ${said}` : ""}).`);
 }
 
+/** A signed GET; resolves with the body, or throws Shark's BrokerError. */
+async function signedGet(base: string, creds: Credentials, path: string, params: Record<string, string | number>, ctx: AdapterContext): Promise<unknown> {
+  const query = sharkQuery(params, (ctx.now ?? Date.now)());
+  const res = await send({ base, method: "GET", path, query, headers: { "api-key": creds.apiKey, signature: sharkSignature(creds.apiSecret, query) }, fetchImpl: ctx.fetchImpl });
+  const failed = (res.body as { success?: unknown } | null)?.success === false;
+  if (res.status !== 200 || failed) throw sharkError(res, creds);
+  return res.body;
+}
+
+// ---- normalising ------------------------------------------------------------------------------
+
+function market(contractType: unknown): Market {
+  return /future|delivery/i.test(String(contractType ?? "")) && !/perp/i.test(String(contractType)) ? "future" : "perpetual";
+}
+
+/**
+ * One record of GET /v1/user-data/trade-history. Shark's docs call its `id` an order id, so the
+ * fill's identity adds its time, quantity and price: partial fills of one order stay apart.
+ */
+export function sharkFill(r: Record<string, unknown>): Fill | null {
+  const id = str(r.id);
+  const s = side(r.side);
+  const price = dec(r.price);
+  const quantity = dec(r.quantity);
+  const at = parseTime(r.time ?? r.createdAt ?? r.timestamp);
+  const symbol = str(r.symbol);
+  if (!id || !s || !price || !quantity || !at || !symbol) return null;
+  const role = String(r.role ?? "").toLowerCase();
+  const margin = str(r.marginAsset);
+  return {
+    externalId: `${id}|${at.getTime()}|${quantity}|${price}`,
+    orderId: str(r.clientOrderId) ?? str(r.orderId),
+    symbol,
+    base: str(r.baseAsset),
+    quote: str(r.quoteAsset),
+    settle: margin ?? str(r.quoteAsset),
+    market: market(r.contractType),
+    side: s,
+    quantity: quantity.replace(/^-/, ""),
+    price,
+    fee: dec(r.fee) ?? "0",
+    feeAsset: margin ?? str(r.quoteAsset),
+    realizedPnl: dec(r.realizedProfit),
+    liquidity: role === "maker" || role === "taker" ? role : null,
+    kind: /liquidat/i.test(String(r.type ?? "")) ? "liquidation" : "trade",
+    executedAt: at,
+    raw: r,
+  };
+}
+
+/** One record of GET /v1/order/order-history (which has no order id; clientOrderId stands in). */
+export function sharkOrder(r: Record<string, unknown>): Order | null {
+  const symbol = str(r.symbol);
+  const updated = parseTime(r.updatedAt ?? r.time);
+  const id = str(r.clientOrderId) ?? str(r.orderId) ?? (symbol && updated ? `${symbol}|${updated.getTime()}|${str(r.side) ?? ""}|${str(r.origQty) ?? ""}` : null);
+  if (!id || !symbol) return null;
+  return {
+    externalId: id,
+    symbol,
+    side: side(r.side),
+    type: str(r.type),
+    status: str(r.status),
+    // the docs describe origQty as an INR amount before conversion; settled after a live check (plan, Phase 5)
+    quantity: dec(r.origQty),
+    filled: dec(r.executedQty) ?? dec(r.cumQty),
+    avgPrice: dec(r.avgPrice),
+    limitPrice: dec(r.price),
+    stopPrice: dec(r.stopPrice),
+    takeProfitPrice: null,
+    createdAt: parseTime(r.createdAt),
+    updatedAt: updated,
+    raw: r,
+  };
+}
+
+// ---- the sync ---------------------------------------------------------------------------------
+
+const PAGE = 100;
+const WINDOW_MS = 7 * 86_400_000; // date-range limits aren't documented; a week per request is safe
+const OVERLAP_MS = 5 * 60_000;
+
+/** Shark has no cursor: each feed walks forward in time windows, oldest first. */
 export const shark: BrokerAdapter = {
   id: "shark",
   baseUrl: (env = process.env) => baseFrom(env, "BROKER_SHARK_URL", SHARK_BASE),
 
   async verify(creds, ctx = {}) {
-    const query = sharkQuery({ pageSize: 1 }, (ctx.now ?? Date.now)());
-    const res = await send({
-      base: this.baseUrl(ctx.env),
-      method: "GET",
-      path: "/v1/user-data/trade-history",
-      query,
-      headers: { "api-key": creds.apiKey, signature: sharkSignature(creds.apiSecret, query) },
-      fetchImpl: ctx.fetchImpl,
-    });
-    const failed = (res.body as { success?: unknown; status?: unknown } | null)?.success === false;
-    if (res.status !== 200 || failed) throw sharkError(res, creds);
+    await signedGet(this.baseUrl(ctx.env), creds, "/v1/user-data/trade-history", { pageSize: 1 }, ctx);
+  },
+
+  async *sync(creds, state, ctx) {
+    const pace = pacer(ctx, 3_000); // Shark allows 60 requests a minute; one sync uses at most 20
+    const base = this.baseUrl(ctx.env);
+    const now = ctx.now ?? Date.now;
+    let s: SyncState = { ...state };
+    const feeds = [
+      { key: "fills", path: "/v1/user-data/trade-history", time: (r: Record<string, unknown>) => parseTime(r.time ?? r.createdAt ?? r.timestamp) },
+      { key: "orders", path: "/v1/order/order-history", time: (r: Record<string, unknown>) => parseTime(r.updatedAt ?? r.time) },
+    ] as const;
+    for (const feed of feeds) {
+      const end = now();
+      let from = typeof s[feed.key] === "number" ? (s[feed.key] as number) : ctx.backfillFrom;
+      while (from < end) {
+        const to = Math.min(from + WINDOW_MS, end);
+        await pace();
+        const rows = listOf(await signedGet(base, creds, feed.path, { startTimestamp: from, endTimestamp: to, sortOrder: "asc", pageSize: PAGE }, ctx));
+        let next = to;
+        if (rows.length >= PAGE) {
+          // a full page: carry on from the last record's time (repeats at that instant are dropped)
+          const last = rows.reduce((m, r) => Math.max(m, feed.time(r)?.getTime() ?? 0), 0);
+          next = last > from ? last : from + 1;
+        }
+        from = next;
+        s = { ...s, [feed.key]: from >= end ? Math.max(ctx.backfillFrom, end - OVERLAP_MS) : from };
+        yield {
+          fills: feed.key === "fills" ? rows.map(sharkFill).filter((f): f is Fill => f !== null) : [],
+          orders: feed.key === "orders" ? rows.map(sharkOrder).filter((o): o is Order => o !== null) : [],
+          state: s,
+        };
+      }
+    }
   },
 };

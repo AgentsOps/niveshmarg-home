@@ -11,6 +11,8 @@ import { audit } from "@/server/auth/store";
 import { ADAPTERS } from "./adapters";
 import { brokerKey, type Credentials } from "./crypto";
 import { BrokerError } from "./http";
+import { brokerSyncRunning, kickBrokerSync } from "./scheduler";
+import { queueSync } from "./syncStore";
 import {
   adminSetDisabled,
   countConnections,
@@ -91,6 +93,7 @@ export async function addBrokerAction(_prev: BrokerActionResult, form: FormData)
     if (err instanceof DuplicateKey) return { error: err.message };
     throw err;
   }
+  kickBrokerSync(); // sync it now rather than at the next 30-second pass
   refresh();
   return { message: `Connected ${BROKERS[broker].name}. Its trades will sync in the background.` };
 }
@@ -118,6 +121,7 @@ export async function replaceKeyAction(_prev: BrokerActionResult, form: FormData
     throw err;
   }
   await audit(db, { action: "broker_key_replaced", actorId: user.id, targetId: user.id, ip, detail: { broker: conn.broker, label: conn.label, connection: conn.id } });
+  kickBrokerSync(); // sync it now rather than at the next 30-second pass
   refresh();
   return { message: `Saved the new key for ${conn.label}.` };
 }
@@ -130,8 +134,31 @@ export async function setPausedAction(_prev: BrokerActionResult, form: FormData)
   const paused = form.get("paused") === "true";
   const conn = id ? await setPaused(db, user.id, id, paused) : null;
   if (!conn) return { error: "That connection can't be changed: it was removed or an admin turned it off." };
+  kickBrokerSync(); // sync it now rather than at the next 30-second pass
   refresh();
   return { message: paused ? `Paused ${conn.label}. Nothing syncs until you resume it.` : `Resumed ${conn.label}.` };
+}
+
+export async function syncNowAction(_prev: BrokerActionResult, form: FormData): Promise<BrokerActionResult> {
+  const user = await requireUser();
+  const db = await authDb();
+  if (!db) return NO_DATABASE;
+  if (!brokerSyncRunning()) return { error: "The background sync isn't running on this server; ask an admin to check Admin → Brokers." };
+  const id = idFrom(form);
+  const { result, label } = id ? await queueSync(db, user.id, id) : { result: "missing" as const, label: null };
+  switch (result) {
+    case "missing":
+      return { error: "That connection no longer exists." };
+    case "inactive":
+      return { error: `${label} isn't syncing: resume it, or replace its key if it needs attention.` };
+    case "running":
+      return { message: `${label} is already syncing.` };
+    case "recent":
+      return { message: `${label} synced moments ago.` };
+  }
+  kickBrokerSync();
+  refresh();
+  return { message: `Syncing ${label} now.` };
 }
 
 export async function removeBrokerAction(_prev: BrokerActionResult, form: FormData): Promise<BrokerActionResult> {
@@ -161,6 +188,7 @@ export async function adminSetBrokerDisabledAction(_prev: BrokerActionResult, fo
     ip: (await requestMeta()).ip,
     detail: { broker: conn.broker, label: conn.label, connection: conn.id },
   });
+  kickBrokerSync(); // sync it now rather than at the next 30-second pass
   refresh();
   return { message: disabled ? `Turned off ${conn.label}. It won't sync until an admin turns it back on.` : `Turned ${conn.label} back on.` };
 }

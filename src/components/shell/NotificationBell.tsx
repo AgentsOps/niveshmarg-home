@@ -2,13 +2,15 @@
 /**
  * The bell: how many chart signals were recorded since the user last looked, and the newest ones
  * in a panel. Opening the panel marks them seen (users.signals_seen_at); the ones that were new
- * stay highlighted until it closes.
+ * stay highlighted until it closes. Broker connections whose key was refused are listed first and
+ * counted until they are fixed.
  */
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/Button";
 import { instrumentName } from "@/lib/signals/digest";
 import { markSignalsSeenAction } from "@/server/signals/actions";
+import type { BrokerAlert } from "@/server/brokers/syncStore";
 import type { SignalFeed } from "@/server/signals/digest";
 import s from "./shell.module.css";
 
@@ -21,7 +23,7 @@ function ago(ms: number, now: number): string {
   return h > -24 ? AGO.format(h, "hour") : AGO.format(Math.round(h / 24), "day");
 }
 
-export default function NotificationBell({ feed }: { feed: SignalFeed | null }) {
+export default function NotificationBell({ feed, alerts = [] }: { feed: SignalFeed | null; alerts?: BrokerAlert[] }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -58,8 +60,8 @@ export default function NotificationBell({ feed }: { feed: SignalFeed | null }) 
       <IconButton
         ref={button}
         icon="bell"
-        label="Signals"
-        count={unseen || undefined}
+        label={alerts.length ? `Signals and ${alerts.length} broker ${alerts.length === 1 ? "alert" : "alerts"}` : "Signals"}
+        count={unseen + alerts.length || undefined}
         plain
         onClick={toggle}
         aria-expanded={Boolean(open)}
@@ -67,6 +69,23 @@ export default function NotificationBell({ feed }: { feed: SignalFeed | null }) 
       />
       {open ? (
         <div ref={panel} id={id} className={s.bellPanel} role="dialog" aria-label="Latest signals" tabIndex={-1}>
+          {alerts.length ? (
+            <ul className={s.bellList} aria-label="Broker connections needing attention">
+              {alerts.map((a) => (
+                <li key={a.id}>
+                  <Link href="/account/brokers" className={s.bellItem} data-alert onClick={() => setOpen(null)}>
+                    <span className={s.bellDir} data-dir="ALERT">
+                      !
+                    </span>
+                    <span className={s.bellText}>
+                      <strong>{a.label} needs attention</strong>
+                      <small title={a.reason ?? undefined}>{a.reason ?? "Its key was refused. Replace it to carry on syncing."}</small>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <div className={s.bellHead}>
             <strong>Latest signals</strong>
             <span>{open.fresh.size ? `${open.fresh.size} new` : "All seen"}</span>

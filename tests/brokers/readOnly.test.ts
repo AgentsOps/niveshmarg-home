@@ -39,7 +39,12 @@ describe("broker clients are read-only", () => {
       const allowed = file === "coindcx.ts" ? ["GET", "POST"] : ["GET"];
       for (const m of methods) expect(allowed, `${file} uses ${m}`).toContain(m);
     }
-    const posts = [...source("coindcx.ts").matchAll(/path:\s*"([^"]+)"/g)].map((m) => m[1]);
-    for (const path of posts) expect(path).toMatch(/trade_history|\/trades$|\/transactions$|\/positions$|\/orders$|balances$/);
+    // every CoinDCX endpoint named anywhere in its client is a read
+    const paths = [...source("coindcx.ts").matchAll(/"(\/exchange\/[^"]+)"/g)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(3);
+    for (const path of paths) expect(path).toMatch(/\/trade_history$|\/futures\/trades$|\/transactions$|\/futures\/positions$|\/futures\/orders$|\/balances$|\/markets_details$/);
+    // and every Delta and Shark endpoint
+    const reads = [...source("delta.ts").matchAll(/"(\/v2\/[^"]+)"/g), ...source("shark.ts").matchAll(/"(\/v1\/[^"]+)"/g)].map((m) => m[1]);
+    for (const path of reads) expect(path).toMatch(/^\/v2\/(fills|orders\/history|products\/?)$|^\/v1\/(user-data\/trade-history|order\/order-history)$/);
   });
 });

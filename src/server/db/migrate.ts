@@ -168,6 +168,78 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX broker_connections_due ON broker_connections (next_sync_at) WHERE status = 'active';
     `,
   },
+  {
+    id: "006_broker_sync",
+    sql: `
+      -- What the background sync reads from each connection (src/server/brokers/sync.ts): fills and
+      -- orders, normalised across exchanges, and a record of every sync run.
+      ALTER TABLE broker_connections ADD COLUMN failures integer NOT NULL DEFAULT 0; -- in a row, for backoff
+
+      CREATE TABLE broker_fills (
+        id             bigserial PRIMARY KEY,
+        connection_id  bigint NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+        user_id        bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        external_id    text NOT NULL,                     -- the exchange's fill id (or a stable hash)
+        order_id       text,
+        symbol         text NOT NULL,                     -- as the exchange names it
+        base           text,
+        quote          text,
+        settle         text,                              -- the asset P&L and margin are in
+        market         text NOT NULL CHECK (market IN ('spot', 'perpetual', 'future', 'option')),
+        side           text NOT NULL CHECK (side IN ('buy', 'sell')),
+        quantity       numeric(38, 18) NOT NULL,          -- in base units (coins), positive
+        price          numeric(38, 18) NOT NULL,
+        fee            numeric(38, 18) NOT NULL DEFAULT 0, -- negative for a rebate
+        fee_asset      text,
+        realized_pnl   numeric(38, 18),                   -- as the exchange reports it, when it does
+        liquidity      text CHECK (liquidity IN ('maker', 'taker')),
+        kind           text NOT NULL DEFAULT 'trade' CHECK (kind IN ('trade', 'liquidation', 'adl', 'settlement')),
+        executed_at    timestamptz NOT NULL,
+        raw            jsonb NOT NULL DEFAULT '{}',
+        created_at     timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (connection_id, external_id)
+      );
+      CREATE INDEX broker_fills_user_time ON broker_fills (user_id, executed_at);
+      CREATE INDEX broker_fills_connection_time ON broker_fills (connection_id, executed_at);
+
+      CREATE TABLE broker_orders (
+        id                 bigserial PRIMARY KEY,
+        connection_id      bigint NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+        user_id            bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        external_id        text NOT NULL,
+        symbol             text NOT NULL,
+        side               text CHECK (side IN ('buy', 'sell')),
+        type               text,
+        status             text,
+        quantity           numeric(38, 18),
+        filled             numeric(38, 18),
+        avg_price          numeric(38, 18),
+        limit_price        numeric(38, 18),
+        stop_price         numeric(38, 18),
+        take_profit_price  numeric(38, 18),
+        created_at_ex      timestamptz,
+        updated_at_ex      timestamptz,
+        raw                jsonb NOT NULL DEFAULT '{}',
+        synced_at          timestamptz NOT NULL DEFAULT now(),
+        UNIQUE (connection_id, external_id)
+      );
+      CREATE INDEX broker_orders_user ON broker_orders (user_id, created_at_ex);
+
+      CREATE TABLE broker_sync_runs (
+        id             bigserial PRIMARY KEY,
+        connection_id  bigint NOT NULL REFERENCES broker_connections (id) ON DELETE CASCADE,
+        started_at     timestamptz NOT NULL DEFAULT now(),
+        finished_at    timestamptz,
+        ok             boolean,
+        more           boolean NOT NULL DEFAULT false,    -- stopped at its request budget; the next run carries on
+        fills_added    integer NOT NULL DEFAULT 0,
+        orders_added   integer NOT NULL DEFAULT 0,
+        error          text
+      );
+      CREATE INDEX broker_sync_runs_connection ON broker_sync_runs (connection_id, started_at DESC);
+      CREATE INDEX broker_sync_runs_started ON broker_sync_runs (started_at DESC);
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

@@ -194,9 +194,9 @@ Portfolio is worked out from that list and live Binance prices, in US dollars. T
 ## Broker connections
 
 Each user connects their own exchange accounts on **Account → Brokers** with an API key: Delta Exchange India,
-Shark Exchange and CoinDCX. Their trades will be read in the background for the trading journal; the plan is
-`docs/plans/brokers-journal.md`. So far: connections, key checks and the admin view (the sync and the journal come
-next).
+Shark Exchange and CoinDCX. Their fills and orders are read in the background for the trading journal; the plan is
+`docs/plans/brokers-journal.md`. So far: connections, key checks, the background sync and the admin view (the
+journal comes next).
 
 - **Turning it on**: set `BROKER_KEY_SECRET` to 32 random bytes in base64 (`openssl rand -base64 32`) in `.env` or
   the Docker environment, and restart. Without it the Brokers page says connections are off. Keep the value safe and
@@ -219,7 +219,34 @@ next).
   elsewhere (https, or http to localhost only), e.g. Delta's testnet `https://cdn-ind.testnet.deltaex.org` with a
   testnet key.
 
-The table is `broker_connections` (migration `005_brokers`).
+**The background sync** (`src/server/brokers/scheduler.ts`, started with the server):
+
+- Every 30 seconds it syncs the connections that are due, two at a time. After a sync the next is due
+  `BROKER_SYNC_INTERVAL` later (default `5m`). A new connection's first sync reads `BROKER_BACKFILL_DAYS` back
+  (default 90). `BROKER_SYNC=off` turns it off; it is also off without `BROKER_KEY_SECRET`.
+- Each sync reads new fills, then orders, a page at a time, saving each page and where to carry on. Fills are stored
+  once each (by the exchange's id), so re-reading a window adds nothing. A sync makes at most 200 requests; a long
+  first backfill carries on a minute later.
+  - **Delta**: fills and order history with Delta's cursor; contracts are converted to coins with each product's
+    contract value (`/v2/products`, cached for an hour).
+  - **Shark**: trade and order history in week-long windows, oldest first, at most one request every 3 seconds.
+  - **CoinDCX**: spot fills by trade id; futures fills pair by pair (pairs come from the user's positions and recent
+    orders), in USDT and INR margin.
+- A sync claims its connection by moving its next sync 15 minutes ahead, so two app instances never sync it at
+  once, and one cut short by a restart is simply retried.
+- **When it fails**: a refused key (or IP, or permission) marks the connection **needs attention**; it stops syncing
+  until the key is replaced, and the bell shows it. A rate limit waits as long as the exchange asks (at least a
+  minute). Anything else retries after 10 minutes, 30 minutes, then hourly.
+- **Sync now** in a connection's ⋯ menu syncs it straight away (not while it is syncing, or in the 30 seconds after a
+  sync). The Brokers page shows each connection's fills, its last sync and what it found, and refreshes itself while
+  a sync is running. `/admin/brokers` shows whether the sync is running, its last pass, and the latest 20 runs.
+- Every run is recorded (the latest 200 per connection are kept). Removing a connection deletes its fills, orders
+  and runs.
+- Some details aren't in the exchanges' docs (CoinDCX's futures fee currency, Shark's order quantities, how Delta
+  reports P&L per fill) and are settled with real keys (plan, Phase 5). The raw record of every fill is kept for that.
+
+The tables are `broker_connections` (migration `005_brokers`), and `broker_fills`, `broker_orders` and
+`broker_sync_runs` (migration `006_broker_sync`).
 
 ## Dashboard
 
