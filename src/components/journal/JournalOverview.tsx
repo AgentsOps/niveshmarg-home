@@ -1,7 +1,8 @@
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import { BROKERS, BROKER_IDS } from "@/lib/brokers/brokers";
 import { formatPrice } from "@/lib/format/numbers";
 import { JOURNAL_PATH, journalHref, type JournalFilters } from "@/lib/journal/filters";
+import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { COMBINED_CURRENCY } from "@/lib/journal/trades";
 import Button, { ButtonLink } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -27,6 +28,7 @@ export function money(value: string | number | null, code: string | null, decima
 export function JournalFilterForm({ filter, currencies }: { filter: JournalFilters; currencies: string[] }) {
   return (
     <form action={JOURNAL_PATH} className={s.filter}>
+      {filter.size !== TABLE_PAGE_SIZE && <input type="hidden" name="size" value={filter.size} />}
       {filter.month && <input type="hidden" name="month" value={filter.month} />}
       <Field label="Stats currency">
         <Select name="currency" defaultValue={filter.currency}>

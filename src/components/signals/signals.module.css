@@ -46,10 +46,6 @@
   color: var(--nm-text-muted);
 }
 
-.pagerLinks {
-  display: flex;
-  gap: var(--nm-2);
-}
 
 .narrowOnly {
   display: none;

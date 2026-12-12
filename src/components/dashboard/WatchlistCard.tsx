@@ -4,8 +4,7 @@
  * held are marked. Rows of coins the chart has open it. "Add coin" lists the coins not watched;
  * the × on a row removes it.
  */
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/shell/NavigationLink";
 import { useState, useTransition } from "react";
 import Badge from "@/components/ui/Badge";
 import Button, { buttonClass, IconButton } from "@/components/ui/Button";
@@ -29,7 +28,6 @@ export type WatchRow = CoinRow;
 const STARTERS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
 
 export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
-  const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -161,7 +159,7 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
           caption="Watchlist"
           onRowClick={(r) => {
             const href = chartHref(r.pair);
-            if (href) router.push(href);
+            if (href) window.open(href, "_blank", "noopener,noreferrer");
           }}
           rowClassName={(r) => (chartHref(r.pair) ? undefined : s.noClick)}
         />

@@ -336,6 +336,16 @@ export const MIGRATIONS: Migration[] = [
         FOR EACH ROW EXECUTE FUNCTION enqueue_journal_attachment_cleanup();
     `,
   },
+  {
+    id: "009_chart_study_settings",
+    sql: `
+      CREATE TABLE chart_study_settings (
+        user_id  bigint PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        choices  jsonb NOT NULL,
+        revision uuid NOT NULL
+      );
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

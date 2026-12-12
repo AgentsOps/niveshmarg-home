@@ -6,6 +6,8 @@ const PATHS = {
   portfolio: "M4 8h16v11H4zM9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 13h16",
   watchlist: "M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4l-4.8 2.5.9-5.4L4.2 9.7l5.4-.8z",
   performance: "M4 19h16M6 15l4-4 3 3 5-6M15 8h3v3",
+  journal: "M6 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 4v16M11 8h5M11 12h5M11 16h3",
+  settings: "M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4",
   transactions: "M7 7h12l-3-3M17 17H5l3 3",
   markets: "M4 20V10M9 20V4M14 20v-7M19 20V8",
   signals: "M3 12h4l3-7 4 14 3-7h4",

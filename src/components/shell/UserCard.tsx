@@ -17,6 +17,7 @@ export default function UserCard({ user }: { user: ShellUser }) {
         { label: "Account", icon: "account", href: "/account" },
         { label: "Brokers", icon: "link", href: "/account/brokers" },
         { label: "Change password", icon: "eye", href: "/account/password?next=%2Faccount" },
+        ...(user.role === "admin" ? [{ label: "Components", icon: "components" as const, href: "/admin/ui" }] : []),
         "separator",
         { label: "Sign out", icon: "logout", onSelect: () => void logout() },
       ]}

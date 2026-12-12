@@ -1,5 +1,5 @@
 /** Buttons and button-looking links, in one set of variants and sizes. */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
 import Icon, { type IconName } from "./Icon";
 import s from "./ui.module.css";

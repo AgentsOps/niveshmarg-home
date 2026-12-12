@@ -43,8 +43,6 @@ function where(userId: number, filter: JournalFilters, stats = false) {
   return { clause: terms.join(" AND "), params };
 }
 
-export const JOURNAL_PAGE_SIZE = 50;
-
 export async function listJournal(
   db: Db,
   userId: number,
@@ -54,7 +52,7 @@ export async function listJournal(
   const { clause, params } = where(userId, filter);
   const pagination = exportAll
     ? ""
-    : `LIMIT $${params.push(JOURNAL_PAGE_SIZE + 1)} OFFSET $${params.push((filter.page - 1) * JOURNAL_PAGE_SIZE)}`;
+    : `LIMIT $${params.push(filter.size + 1)} OFFSET $${params.push((filter.page - 1) * filter.size)}`;
   const { rows } = await db.query<JournalTrade>(
     `SELECT ${COLUMNS} FROM journal_trades t WHERE ${clause}
        ORDER BY COALESCE(t.closed_at, t.opened_at) DESC NULLS LAST, t.id DESC ${pagination}`,

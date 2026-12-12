@@ -59,7 +59,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
     const hub = new ChartHub(cfg, chart, datafeed);
     const data = new MarketData(hub);
     let shell: Shell | null = null;
-    const store = new StudyStore();
+    const store = new StudyStore(cfg.studyDefaults);
     const dot = (id: string) => (on: boolean) => shell?.setDot(id, on ? 'accent' : null);
     const notify = (message: string, tone: 'up' | 'down' | 'info') => shell?.toast(message, tone);
     const alerts = new AlertEngine(hub, notify);

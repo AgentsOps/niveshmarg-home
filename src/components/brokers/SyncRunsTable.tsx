@@ -59,6 +59,7 @@ export default function SyncRunsTable({ runs }: { runs: AdminRun[] }) {
   ];
   return (
     <DataTable
+      paginate={false}
       caption="Recent sync runs"
       columns={columns}
       rows={runs}

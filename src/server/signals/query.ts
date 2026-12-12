@@ -1,6 +1,6 @@
 /** The recorded signals (gochart_signals) as the Signals page lists and sums them up. */
 import type { Db } from "@/server/auth/store";
-import { PAGE_SIZE, type SignalFilter } from "@/lib/signals/filters";
+import type { SignalFilter } from "@/lib/signals/filters";
 
 function where(f: SignalFilter): { sql: string; args: unknown[] } {
   const parts: string[] = [];
@@ -60,7 +60,7 @@ export async function listSignals(db: Db, f: SignalFilter): Promise<{ rows: Sign
       `SELECT id, canonical_id, timeframe, source, setup_label, direction, signal_time, entry_price, stop_loss, tp1, tp2, reward_risk, status, closed_at
          FROM gochart_signals ${w.sql}
         ORDER BY signal_time DESC, id DESC
-        LIMIT ${PAGE_SIZE} OFFSET ${(f.page - 1) * PAGE_SIZE}`,
+        LIMIT ${f.size} OFFSET ${(f.page - 1) * f.size}`,
       w.args,
     ),
   ]);

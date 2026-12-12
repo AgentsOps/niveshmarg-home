@@ -3,6 +3,7 @@
  * Dates are whole days in India time on the signal's bar time; "to" includes its day.
  */
 import { INSTRUMENTS, TIMEFRAMES } from "@/lib/gochart/instruments";
+import { parsePageSize, TABLE_PAGE_SIZE, type TablePageSize } from "@/lib/pagination";
 import { istDayStart } from "@/lib/portfolio/filters";
 
 export const SOURCES = ["SMC", "ICT", "PATTERN", "PRICE_ACTION"] as const;
@@ -15,8 +16,6 @@ export const STATUS_CHOICES = [
   { value: "STOPPED", label: "Stopped", statuses: ["STOPPED"] },
   { value: "EXPIRED", label: "Expired", statuses: ["EXPIRED"] },
 ] as const;
-
-export const PAGE_SIZE = 50;
 
 export interface SignalFilterValues {
   inst: string;
@@ -39,6 +38,7 @@ export interface SignalFilter {
   to?: number;
   /** 1-based. */
   page: number;
+  size: TablePageSize;
 }
 
 type Params = Record<string, string | string[] | undefined> | URLSearchParams;
@@ -74,13 +74,15 @@ export function parseSignalFilter(params: Params): SignalFilter {
     from,
     to: toStart !== undefined ? toStart + 86_400_000 : undefined,
     page,
+    size: parsePageSize(get(params, "size")),
   };
 }
 
 /** The filter as a query string ("" when empty, else starting with "?"), with an optional page. */
-export function signalQuery(values: SignalFilterValues, page = 1): string {
+export function signalQuery(values: SignalFilterValues, page = 1, size: TablePageSize = TABLE_PAGE_SIZE): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(values)) if (v) q.set(k, v);
+  if (size !== TABLE_PAGE_SIZE) q.set("size", String(size));
   if (page > 1) q.set("page", String(page));
   const s = q.toString();
   return s ? `?${s}` : "";

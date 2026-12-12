@@ -1,4 +1,5 @@
 import { BROKER_IDS } from "@/lib/brokers/brokers";
+import { parsePageSize, TABLE_PAGE_SIZE } from "@/lib/pagination";
 
 type Params = Record<string, string | string[] | undefined>;
 const IST_DAY = new Intl.DateTimeFormat("sv-SE", {
@@ -40,6 +41,7 @@ export function parseJournalFilters(params: Params) {
     day: date("day"),
     month: /^\d{4}-\d{2}$/.test(month) && validDay(month + "-01") ? month : "",
     currency: /^[A-Z0-9+_-]{1,24}$/.test(currency) ? currency : "",
+    size: parsePageSize(read("size")),
     page: /^\d{1,5}$/.test(page) ? Math.max(1, Number(page)) : 1,
   };
 }
@@ -48,7 +50,7 @@ export type JournalFilters = ReturnType<typeof parseJournalFilters>;
 
 export function journalQuery(filters: JournalFilters, overrides: Partial<JournalFilters> = {}): string {
   const params = Object.entries({ ...filters, ...overrides }).filter(
-    ([key, value]) => value && !(key === "page" && value === 1),
+    ([key, value]) => value && !(key === "page" && value === 1) && !(key === "size" && value === TABLE_PAGE_SIZE),
   );
   return new URLSearchParams(params.map(([key, value]) => [key, String(value)])).toString();
 }

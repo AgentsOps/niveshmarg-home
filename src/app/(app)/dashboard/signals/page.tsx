@@ -1,3 +1,4 @@
+import Pagination from "@/components/ui/Pagination";
 /**
  * /dashboard/signals: every signal the chart's studies have recorded, filtered by chart,
  * timeframe, source, status and dates, and how each setup's signals have turned out.
@@ -13,7 +14,8 @@ import Card from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { EmptyState } from "@/components/ui/States";
 import { INSTRUMENTS } from "@/lib/gochart/instruments";
-import { PAGE_SIZE, parseSignalFilter, signalQuery, SOURCE_LABELS, SOURCES, STATUS_CHOICES, type SignalFilter } from "@/lib/signals/filters";
+import { pageSizeLinks, TABLE_PAGE_SIZE, type TablePageSize } from "@/lib/pagination";
+import { parseSignalFilter, signalQuery, SOURCE_LABELS, SOURCES, STATUS_CHOICES, type SignalFilter } from "@/lib/signals/filters";
 import { authDb, requireUser } from "@/server/auth/dal";
 import { listSignals, setupOutcomes, type SetupOutcome, type SignalListRow } from "@/server/signals/query";
 import { recorderConfig } from "@/server/signals/recorder";
@@ -52,8 +54,8 @@ export default async function SignalsPage({ searchParams }: PageProps<"/dashboar
   const data = await load(filter);
   const v = filter.values;
   const filtered = Object.values(v).some(Boolean);
-  const pages = data ? Math.max(1, Math.ceil(data.list.total / PAGE_SIZE)) : 1;
-  const first = (filter.page - 1) * PAGE_SIZE + 1;
+  const pages = data ? Math.max(1, Math.ceil(data.list.total / filter.size)) : 1;
+  const pageHref = (page: number, size: TablePageSize = filter.size) => `/dashboard/signals${withSetups(signalQuery(v, page, size), allSetups)}`;
 
   return (
     <>
@@ -68,6 +70,7 @@ export default async function SignalsPage({ searchParams }: PageProps<"/dashboar
       />
       <Card>
         <form method="get" className={s.filters} role="search" aria-label="Filter signals">
+          {filter.size !== TABLE_PAGE_SIZE && <input type="hidden" name="size" value={filter.size} />}
           <Field label="Chart">
             <Select name="inst" defaultValue={v.inst}>
               <option value="">All charts</option>
@@ -138,7 +141,7 @@ export default async function SignalsPage({ searchParams }: PageProps<"/dashboar
                 {data.outcomes.length > TOP_SETUPS ? (
                   <nav className={t.pager} aria-label="Setups">
                     <span>{allSetups ? `All ${data.outcomes.length} setups` : `The ${TOP_SETUPS} setups with the most signals, of ${data.outcomes.length}`}</span>
-                    <ButtonLink href={`/dashboard/signals${withSetups(signalQuery(v, filter.page), !allSetups)}`} variant="secondary" size="sm" scroll={false}>
+                    <ButtonLink href={`/dashboard/signals${withSetups(signalQuery(v, filter.page, filter.size), !allSetups)}`} variant="secondary" size="sm" scroll={false}>
                       {allSetups ? "Show fewer" : `Show all ${data.outcomes.length}`}
                     </ButtonLink>
                   </nav>
@@ -151,34 +154,20 @@ export default async function SignalsPage({ searchParams }: PageProps<"/dashboar
             )}
           </Card>
           <Card title="Signals" subtitle={data.list.total ? `${data.list.total.toLocaleString("en-IN")} ${data.list.total === 1 ? "signal" : "signals"}, newest first` : undefined} flush>
-            {data.list.rows.length ? (
-              <>
-                <SignalsTable rows={data.list.rows} />
-                {pages > 1 ? (
-                  <nav className={t.pager} aria-label="Pages">
-                    <span>
-                      {first}–{first + data.list.rows.length - 1} of {data.list.total.toLocaleString("en-IN")}
-                    </span>
-                    <span className={t.pagerLinks}>
-                      {filter.page > 1 ? (
-                        <ButtonLink href={`/dashboard/signals${withSetups(signalQuery(v, filter.page - 1), allSetups)}`} variant="secondary" size="sm" icon="collapse">
-                          Newer
-                        </ButtonLink>
-                      ) : null}
-                      {filter.page < pages ? (
-                        <ButtonLink href={`/dashboard/signals${withSetups(signalQuery(v, filter.page + 1), allSetups)}`} variant="secondary" size="sm" iconRight="expand">
-                          Older
-                        </ButtonLink>
-                      ) : null}
-                    </span>
-                  </nav>
-                ) : null}
-              </>
-            ) : (
+            {data.list.rows.length ? <SignalsTable rows={data.list.rows} /> : (
               <EmptyState icon="search" title={filter.page > 1 ? "No more signals" : "No signals match"}>
                 {filtered ? "Try another chart, timeframe, source, status or dates." : "Signals appear as the chart's studies find them."}
               </EmptyState>
             )}
+            <Pagination
+              label="Signal pages"
+              page={filter.page}
+              size={filter.size}
+              sizeLinks={pageSizeLinks((size) => pageHref(1, size))}
+              total={data.list.total}
+              previous={filter.page > 1 ? pageHref(filter.page - 1) : undefined}
+              next={filter.page < pages ? pageHref(filter.page + 1) : undefined}
+            />
           </Card>
         </>
       )}

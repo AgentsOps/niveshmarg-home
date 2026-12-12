@@ -81,7 +81,11 @@ describe("signal filters", () => {
     const f = parseSignalFilter({ inst: "BTC", status: "STOPPED" });
     expect(signalQuery(f.values)).toBe("?inst=BTC&status=STOPPED");
     expect(signalQuery(f.values, 2)).toBe("?inst=BTC&status=STOPPED&page=2");
-    expect(signalQuery(parseSignalFilter({}).values)).toBe("");
+    const largerPage = parseSignalFilter({ inst: "BTC", size: "50" });
+    expect(signalQuery(largerPage.values, 2, largerPage.size)).toBe("?inst=BTC&size=50&page=2");
+    const defaultPage = parseSignalFilter({ size: "25.0" });
+    expect(defaultPage.size).toBe(25);
+    expect(signalQuery(defaultPage.values, 1, defaultPage.size)).toBe("");
   });
 });
 

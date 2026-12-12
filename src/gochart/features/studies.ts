@@ -15,80 +15,25 @@
  *   at one price share a line ("PDH · PSH"); one price has traded through since is dotted.
  * - Exchange sessions (features/sessions.ts): Sydney, Tokyo, India, London and New York trading
  *   hours as boxes over each session's range, in each exchange's own time zone (drawSessions).
- * All but exchange sessions are on until switched off; choices are kept per browser (one
- * localStorage entry, as before the split, so saved choices carry over).
+ * Account defaults are loaded with the chart. Drawer changes are kept in the browser.
  */
 import { OverlayLayer, type Dash } from '../overlay';
 import { h, icon, num } from '../ui/dom';
 import { ICONS } from '../ui/icons';
-import { DEFAULT_SESSION_DAYS, EXCHANGE_SESSIONS, MAX_SESSION_DAYS, MIN_SESSION_DAYS, type SessionBox } from './sessions';
-import { EW_PARTS, ICT_PARTS, LEVEL_PARTS, MORE_PATTERN_PARTS, PA_PARTS, SMC_PARTS, WY_PARTS } from './studyParts';
+import type { SessionBox } from './sessions';
+import { EW_PARTS, ICT_PARTS, LEVEL_PARTS, PA_PARTS, WY_PARTS } from './studyParts';
+import {
+    clampOpacity, clampWidth, defaultChoices, DEFAULT_LEVEL_WIDTH, MAX_LEVEL_WIDTH, MIN_LEVEL_WIDTH,
+    MIN_PATTERN_OPACITY, normalizeStudyChoices, type StudyChoices, type StudyDefaults,
+} from './studyChoices';
+
+export { LEVEL_PARTS, SMC_PARTS } from './studyParts';
+export {
+    clampDays, clampOpacity, clampWidth, defaultChoices, DEFAULT_LEVEL_WIDTH, DEFAULT_PATTERN_OPACITY,
+    MAX_LEVEL_WIDTH, MIN_LEVEL_WIDTH, MIN_PATTERN_OPACITY, PATTERN_KINDS, type StudyChoices,
+} from './studyChoices';
 
 const STORE_KEY = 'gcx.studies';
-
-export { SMC_PARTS };
-
-export const PATTERN_KINDS = [
-    { key: 'head_shoulders', label: 'Head & shoulders' },
-    { key: 'double', label: 'Double top / bottom' },
-    { key: 'triple', label: 'Triple top / bottom' },
-    { key: 'rectangle', label: 'Rectangle' },
-    { key: 'triangle', label: 'Triangles' },
-    { key: 'wedge', label: 'Wedges' },
-    { key: 'channel', label: 'Channels' },
-    { key: 'flag', label: 'Flags & pennants' },
-    { key: 'cup_handle', label: 'Cup & handle' },
-] as const;
-
-export { LEVEL_PARTS };
-
-export interface StudyChoices {
-    smc: boolean;
-    smcParts: Record<string, boolean>;
-    /** The ICT concepts drawn with Smart Money Concepts (studyParts ICT_PARTS) */
-    ictParts: Record<string, boolean>;
-    patterns: boolean;
-    kinds: Record<string, boolean>;
-    /** The Price action & gaps drawer, and which of its setups are drawn (studyParts PA_PARTS) */
-    priceAction: boolean;
-    paParts: Record<string, boolean>;
-    /** The Market cycles drawer, and which Wyckoff structures and events and Elliott counts are drawn (studyParts WY_PARTS, EW_PARTS) */
-    cycles: boolean;
-    cycleParts: Record<string, boolean>;
-    /** Opacity of the pattern lines, 0.1–1 (their names stay opaque) */
-    patternOpacity: number;
-    arrows: boolean;
-    levels: boolean;
-    levelParts: Record<string, boolean>;
-    /** Line width of the key levels, 1–5 px (3 until changed) */
-    levelWidth: number;
-    sessions: boolean;
-    sessionParts: Record<string, boolean>;
-    /** Sessions of each exchange drawn, newest first (10 until changed) */
-    sessionDays: number;
-}
-
-export const MIN_LEVEL_WIDTH = 1;
-export const MAX_LEVEL_WIDTH = 5;
-export const DEFAULT_LEVEL_WIDTH = 3;
-
-export function clampWidth(v: unknown): number {
-    const n = num(v);
-    return n === null ? DEFAULT_LEVEL_WIDTH : Math.min(MAX_LEVEL_WIDTH, Math.max(MIN_LEVEL_WIDTH, Math.round(n)));
-}
-
-export const MIN_PATTERN_OPACITY = 0.1;
-export const DEFAULT_PATTERN_OPACITY = 0.2;
-
-export function clampDays(v: unknown): number {
-    const n = num(v);
-    return n === null ? DEFAULT_SESSION_DAYS : Math.min(MAX_SESSION_DAYS, Math.max(MIN_SESSION_DAYS, Math.round(n)));
-}
-
-export function clampOpacity(v: unknown): number {
-    const n = num(v);
-    return n === null ? 1 : Math.min(1, Math.max(MIN_PATTERN_OPACITY, n));
-}
 
 /** `#rrggbb` at `alpha` as rgba(); the colour itself at full opacity. */
 export function fade(hex: string, alpha: number): string {
@@ -98,66 +43,28 @@ export function fade(hex: string, alpha: number): string {
     return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${Math.round(alpha * 100) / 100})`;
 }
 
-export function defaultChoices(): StudyChoices {
-    return {
-        smc: true,
-        smcParts: Object.fromEntries(SMC_PARTS.map((p) => [p.key, p.key !== 'range'])),
-        ictParts: Object.fromEntries(ICT_PARTS.map((p) => [p.key, p.on])),
-        patterns: true,
-        kinds: Object.fromEntries([...PATTERN_KINDS.map((k) => [k.key, true]), ...MORE_PATTERN_PARTS.map((p) => [p.key, p.on])]),
-        patternOpacity: DEFAULT_PATTERN_OPACITY,
-        priceAction: true,
-        paParts: Object.fromEntries(PA_PARTS.map((p) => [p.key, p.on])),
-        cycles: true,
-        cycleParts: Object.fromEntries([...WY_PARTS, ...EW_PARTS].map((p) => [p.key, p.on])),
-        arrows: true,
-        levels: true,
-        levelParts: Object.fromEntries(LEVEL_PARTS.map((p) => [p.key, true])),
-        levelWidth: DEFAULT_LEVEL_WIDTH,
-        sessions: false, // off until switched on (owner, 2026-12-10)
-        sessionParts: Object.fromEntries(EXCHANGE_SESSIONS.map((s) => [s.key, s.on])),
-        sessionDays: DEFAULT_SESSION_DAYS,
-    };
-}
-
-export function loadChoices(): StudyChoices {
-    const base = defaultChoices();
+export function loadChoices(defaults?: StudyDefaults): StudyChoices {
+    const base = defaults?.choices ?? defaultChoices();
     try {
         const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-        if (saved && typeof saved === 'object') {
-            return {
-                smc: typeof saved.smc === 'boolean' ? saved.smc : base.smc,
-                smcParts: { ...base.smcParts, ...(saved.smcParts || {}) },
-                ictParts: { ...base.ictParts, ...(saved.ictParts || {}) },
-                patterns: typeof saved.patterns === 'boolean' ? saved.patterns : base.patterns,
-                kinds: { ...base.kinds, ...(saved.kinds || {}) },
-                patternOpacity: num(saved.patternOpacity) === null ? base.patternOpacity : clampOpacity(saved.patternOpacity),
-                priceAction: typeof saved.priceAction === 'boolean' ? saved.priceAction : base.priceAction,
-                paParts: { ...base.paParts, ...(saved.paParts || {}) },
-                cycles: typeof saved.cycles === 'boolean' ? saved.cycles : base.cycles,
-                cycleParts: { ...base.cycleParts, ...(saved.cycleParts || {}) },
-                arrows: typeof saved.arrows === 'boolean' ? saved.arrows : base.arrows,
-                levels: typeof saved.levels === 'boolean' ? saved.levels : base.levels,
-                levelParts: { ...base.levelParts, ...(saved.levelParts || {}) },
-                levelWidth: num(saved.levelWidth) === null ? base.levelWidth : clampWidth(saved.levelWidth),
-                sessions: typeof saved.sessions === 'boolean' ? saved.sessions : base.sessions,
-                sessionParts: { ...base.sessionParts, ...(saved.sessionParts || {}) },
-                sessionDays: num(saved.sessionDays) === null ? base.sessionDays : clampDays(saved.sessionDays),
-            };
-        }
+        if (saved && saved.revision === defaults?.revision) return normalizeStudyChoices(saved, base);
     } catch {
         /* unreadable: defaults */
     }
     return base;
 }
 
-/** The study choices every drawer reads and writes, saved as one entry. */
+/** Chart drawer changes are saved in the browser against the current account defaults. */
 export class StudyStore {
-    choices: StudyChoices = loadChoices();
+    choices: StudyChoices;
+
+    constructor(private readonly defaults?: StudyDefaults) {
+        this.choices = loadChoices(defaults);
+    }
 
     save(): void {
         try {
-            localStorage.setItem(STORE_KEY, JSON.stringify(this.choices));
+            localStorage.setItem(STORE_KEY, JSON.stringify({ ...this.choices, revision: this.defaults?.revision }));
         } catch {
             /* private mode: the choice lasts this visit */
         }

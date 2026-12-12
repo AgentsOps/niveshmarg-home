@@ -24,7 +24,7 @@ export function clearSettings(storage: Pick<Storage, 'removeItem'> = localStorag
 /** Ask, then reset and reload. */
 export async function confirmReset(): Promise<void> {
     const yes = await confirmModal('Reset settings',
-        'Put every drawer back to its defaults and reload the page? This resets what the study drawers draw, the calendar filters, position size, the alert sound and the open drawer. Your alerts, recent symbols and GoCharting’s own chart settings stay.',
+        'Put every drawer back to its defaults and reload the page? Study drawers will use your saved chart defaults. This also resets the calendar filters, position size, the alert sound and the open drawer. Your alerts, recent symbols and GoCharting’s own chart settings stay.',
         'Reset');
     if (!yes) return;
     clearSettings();

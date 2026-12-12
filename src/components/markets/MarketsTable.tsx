@@ -4,7 +4,7 @@
  * filtered by category. The star adds a coin to the watchlist or takes it off; coins the chart
  * has open it.
  */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import { useState, useTransition } from "react";
 import s from "@/components/dashboard/dashboard.module.css";
 import Badge from "@/components/ui/Badge";

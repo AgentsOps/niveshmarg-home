@@ -7,6 +7,8 @@ import PageHeader from "@/components/shell/PageHeader";
 import Card from "@/components/ui/Card";
 import { StatGrid } from "@/components/ui/Layout";
 import Notice from "@/components/ui/Notice";
+import Pagination from "@/components/ui/Pagination";
+import { TABLE_PAGE_SIZE, pageSizeLinks, parsePage, parsePageSize, type TablePageSize } from "@/lib/pagination";
 import StatTile from "@/components/ui/StatTile";
 import { formatAgo } from "@/lib/auth/format";
 import { BROKER_IDS, BROKERS } from "@/lib/brokers/brokers";
@@ -21,13 +23,26 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AdminBrokersPage() {
+export default async function AdminBrokersPage({ searchParams }: PageProps<"/admin/brokers">) {
   await requireRole("admin");
   const db = await authDb();
   if (!db) throw new Error("No database configured.");
-  const [connections, summaries, runs] = await Promise.all([listAllConnections(db), syncSummaries(db, null), recentRuns(db, 20)]);
+  const params = await searchParams;
+  const page = parsePage(params.runsPage);
+  const size = parsePageSize(params.runsSize);
+  const runsHref = (page: number, size: TablePageSize) => {
+    const query = new URLSearchParams();
+    if (page > 1) query.set("runsPage", String(page));
+    if (size !== TABLE_PAGE_SIZE) query.set("runsSize", String(size));
+    return `/admin/brokers${query.size ? `?${query}` : ""}#sync-runs`;
+  };
+  const [connections, summaries, runs] = await Promise.all([
+    listAllConnections(db),
+    syncSummaries(db, null),
+    recentRuns(db, size + 1, (page - 1) * size),
+  ]);
   const sync = brokerSyncStatus();
-  const running = runs.some((r) => !r.finishedAt);
+  const running = [...summaries.values()].some((summary) => summary.running);
   const ago = (t: number | null) => (t === null ? "—" : formatAgo(new Date(t)));
   const problem = brokerKeyProblem();
   const attention = connections.filter((c) => c.status === "needs_attention").length;
@@ -61,8 +76,16 @@ export default async function AdminBrokersPage() {
       <Card flush>
         <AdminConnectionsTable connections={connections} summaries={summaries} syncOn={sync.enabled} />
       </Card>
-      <Card flush title="Recent sync runs">
-        <SyncRunsTable runs={runs} />
+      <Card flush title="Recent sync runs" id="sync-runs">
+        <SyncRunsTable runs={runs.slice(0, size)} />
+        <Pagination
+          label="Sync run pages"
+          page={page}
+          size={size}
+          sizeLinks={pageSizeLinks((size) => runsHref(1, size))}
+          previous={page > 1 ? runsHref(page - 1, size) : undefined}
+          next={runs.length > size ? runsHref(page + 1, size) : undefined}
+        />
       </Card>
       <AutoRefresh active={running} everyMs={5000} />
     </>

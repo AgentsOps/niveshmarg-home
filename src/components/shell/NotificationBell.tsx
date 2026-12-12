@@ -5,7 +5,7 @@
  * stay highlighted until it closes. Broker connections whose key was refused are listed first and
  * counted until they are fixed.
  */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import { useEffect, useId, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/Button";
 import { instrumentName } from "@/lib/signals/digest";

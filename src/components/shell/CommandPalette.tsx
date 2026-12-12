@@ -4,10 +4,11 @@
  * only. Arrow keys move through the results, Enter opens one, Escape closes.
  */
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition, type KeyboardEvent } from "react";
 import CoinIcon from "@/components/ui/CoinIcon";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { COINS } from "@/lib/crypto/coins";
+import { isChartHref } from "./NavigationLink";
 import { NAV } from "./nav";
 import type { ShellUser } from "./types";
 
@@ -40,6 +41,8 @@ export function paletteItems(role: Role): PaletteItem[] {
     keywords: `${c.symbol} ${c.pair} ${c.category}`,
     coin: c.symbol,
   }));
+  if (role === "admin") pages.push({ id: "/admin/ui", group: "Pages", label: "Components", href: "/admin/ui", keywords: "Admin design system", icon: "components" });
+  pages.push({ id: "/dashboard/transactions", group: "Pages", label: "Transactions", href: "/dashboard/transactions", keywords: "Portfolio", icon: "transactions" });
   return [...pages, ...charts];
 }
 
@@ -59,6 +62,7 @@ const noop = () => () => {};
 
 export default function CommandPalette({ role }: { role: Role }) {
   const router = useRouter();
+  const [navigating, navigate] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -106,7 +110,8 @@ export default function CommandPalette({ role }: { role: Role }) {
   const go = (item: PaletteItem | undefined) => {
     if (!item) return;
     close();
-    router.push(item.href);
+    if (isChartHref(item.href)) window.open(item.href, "_blank", "noopener,noreferrer");
+    else navigate(() => router.push(item.href));
   };
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -126,6 +131,7 @@ export default function CommandPalette({ role }: { role: Role }) {
 
   return (
     <>
+      {navigating && <span hidden data-route-pending />}
       <button type="button" className={s.searchBtn} onClick={() => setOpen(true)} aria-haspopup="dialog">
         <Icon name="search" size={18} />
         <span className={s.searchText}>Search pages and coins</span>

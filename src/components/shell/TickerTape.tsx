@@ -5,7 +5,7 @@
  * tab), redrawn at most once a second. Scrolls on its own, pauses on hover or focus, and stands
  * still for people who prefer reduced motion.
  */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import { useEffect, useRef, useState } from "react";
 import ChangePill from "@/components/ui/ChangePill";
 import CoinIcon from "@/components/ui/CoinIcon";

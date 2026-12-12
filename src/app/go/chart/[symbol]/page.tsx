@@ -10,7 +10,8 @@ import { notFound, redirect } from "next/navigation";
 import { goChartingSettings } from "@/lib/gochart/config";
 import { findInstrument, GOCHARTING_INTERVALS, toGoChartingInterval } from "@/lib/gochart/instruments";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { requireUser } from "@/server/auth/dal";
+import { loadStudyDefaults } from "@/server/chartSettings";
+import { authDb, requireUser } from "@/server/auth/dal";
 import type { SuiteConfig } from "@/gochart/types";
 import GoChartClient from "./GoChartClient";
 
@@ -23,7 +24,7 @@ export async function generateMetadata(props: PageProps<"/go/chart/[symbol]">): 
 export default async function GoChartPage(props: PageProps<"/go/chart/[symbol]">) {
   const settings = goChartingSettings();
   if (!settings.enabled) notFound();
-  await requireUser();
+  const user = await requireUser();
   const { symbol } = await props.params;
   const searchParams = await props.searchParams;
   const inst = findInstrument(symbol);
@@ -39,6 +40,8 @@ export default async function GoChartPage(props: PageProps<"/go/chart/[symbol]">
   }
 
   const tf = typeof searchParams.tf === "string" ? searchParams.tf : "";
+  const db = await authDb();
+  if (!db) throw new Error("No database configured.");
   const config: SuiteConfig = {
     canonicalId: inst.id,
     symbol: inst.symbol,
@@ -52,6 +55,7 @@ export default async function GoChartPage(props: PageProps<"/go/chart/[symbol]">
     session: { continuous: true },
     themePref: "auto",
     licenseKey: settings.licenseKey,
+    studyDefaults: await loadStudyDefaults(db, user.id),
   };
   // the app's theme mode (set in the dashboard); "system" follows the device, as before
   const { mode } = parseTheme((await cookies()).get(THEME_COOKIE)?.value);

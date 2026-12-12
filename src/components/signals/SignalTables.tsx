@@ -1,5 +1,5 @@
 /** The Signals page's tables: the signals themselves, and each setup's outcomes. */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import Badge, { type Tone } from "@/components/ui/Badge";
 import DataTable, { type Column } from "@/components/ui/DataTable";
 import { formatPrice } from "@/lib/format/numbers";
@@ -95,7 +95,7 @@ const SIGNAL_COLUMNS: Column<SignalListRow>[] = [
 ];
 
 export function SignalsTable({ rows }: { rows: SignalListRow[] }) {
-  return <DataTable columns={SIGNAL_COLUMNS} rows={rows} rowKey={(r) => r.id} caption="Signals" />;
+  return <DataTable columns={SIGNAL_COLUMNS} rows={rows} rowKey={(r) => r.id} caption="Signals" paginate={false} />;
 }
 
 const OUTCOME_COLUMNS: Column<SetupOutcome>[] = [

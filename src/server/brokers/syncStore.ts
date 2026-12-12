@@ -216,12 +216,12 @@ export interface AdminRun extends RunSummary {
 }
 
 /** The latest runs across everyone, for /admin/brokers. */
-export async function recentRuns(db: Db, limit = 20): Promise<AdminRun[]> {
+export async function recentRuns(db: Db, limit = 20, offset = 0): Promise<AdminRun[]> {
   const { rows } = await db.query<RunRow & { label: string; broker: string; name: string }>(
     `SELECT r.*, c.label, c.broker, u.name FROM broker_sync_runs r
        JOIN broker_connections c ON c.id = r.connection_id JOIN users u ON u.id = c.user_id
-      ORDER BY r.started_at DESC, r.id DESC LIMIT $1`,
-    [limit],
+      ORDER BY r.started_at DESC, r.id DESC LIMIT $1 OFFSET $2`,
+    [limit, offset],
   );
   return rows.map((r) => ({ ...runFrom(r), label: r.label, broker: r.broker, userName: r.name }));
 }

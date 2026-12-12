@@ -5,7 +5,7 @@
  * the signals bell, and the page. It holds the theme (data-nm-mode and data-nm-skin on its root,
  * which ui/tokens.css reads).
  */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui/Button";
@@ -51,6 +51,7 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [drawerPath, setDrawerPath] = useState(pathname);
   const [theme, setThemeState] = useState(initialTheme);
@@ -88,6 +89,7 @@ export default function AppShell({
 
   const frame = (
     <div className={s.shell} data-nm-mode={theme.mode} data-nm-skin={theme.skin} data-collapsed={collapsed || undefined} data-drawer={drawer || undefined}>
+      <div data-navigation-progress="themed" role="progressbar" aria-label="Loading page" />
       <header className={s.mobileBar}>
         <IconButton icon="menu" label="Open menu" plain onClick={() => setDrawer(true)} aria-expanded={drawer} aria-controls="app-sidebar" />
         <Brand compact={false} />
@@ -112,8 +114,15 @@ export default function AppShell({
         <nav className={s.nav}>
           {sections.map((sec) => (
             <div key={sec.title} className={s.section}>
-              <p className={s.sectionTitle}>{sec.title}</p>
-              <ul className={s.links}>
+              {sec.adminOnly ? (
+                <button type="button" className={s.sectionToggle} aria-label="Admin" title="Admin"
+                  aria-expanded={adminOpen} aria-controls="admin-nav" onClick={() => setAdminOpen(!adminOpen)}>
+                  <Icon name="settings" size={18} />
+                  <span className={s.linkText}>{sec.title}</span>
+                  <Icon name="expand" size={13} className={s.sectionArrow} />
+                </button>
+              ) : <p className={s.sectionTitle}>{sec.title}</p>}
+              <ul className={s.links} id={sec.adminOnly ? "admin-nav" : undefined} data-section-hidden={sec.adminOnly && !adminOpen || undefined}>
                 {sec.links.map((link) => {
                   const on = isActive(link, pathname);
                   return (

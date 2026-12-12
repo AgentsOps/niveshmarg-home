@@ -5,7 +5,7 @@
  * Closes on a choice, a click elsewhere, Escape, scrolling or resizing. Arrow keys move between
  * items.
  */
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Icon, { type IconName } from "./Icon";
 import s from "./parts.module.css";

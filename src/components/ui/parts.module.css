@@ -338,3 +338,29 @@
   margin: 4px 6px;
   background: var(--nm-divider);
 }
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--nm-border);
+  color: var(--nm-text-3);
+  font-size: 0.85rem;
+}
+
+.paginationLinks,
+.pageSize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pageSize select {
+  width: auto;
+  min-height: 32px;
+  padding-block: 3px;
+}

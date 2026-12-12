@@ -124,7 +124,7 @@ export default async function JournalTradePage({ params }: PageProps<"/dashboard
     <>
       <PageHeader
         title={trade.symbol}
-        eyebrow="Trading journal"
+        eyebrow="Journal"
         lead={`${trade.direction === "long" ? "Long" : "Short"} · ${trade.broker ? BROKERS[trade.broker].name : "Manual trade"}`}
         actions={
           <>

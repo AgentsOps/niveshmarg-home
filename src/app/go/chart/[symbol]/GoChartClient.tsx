@@ -46,6 +46,7 @@ export default function GoChartClient({ config, sdkUrl, mode = "system" }: { con
 
   return (
     <div
+      data-nm-mode={theme}
       style={{
         position: "fixed",
         inset: 0,

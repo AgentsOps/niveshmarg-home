@@ -52,6 +52,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {GA_INLINE}
         </Script>
         <GoogleAnalyticsTracker />
+        <div data-navigation-progress="fallback" role="progressbar" aria-label="Loading page" />
         {children}
       </body>
     </html>

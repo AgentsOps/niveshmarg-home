@@ -1,5 +1,6 @@
+import Pagination from "@/components/ui/Pagination";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import PageHeader from "@/components/shell/PageHeader";
 import AddTradeDialog from "@/components/journal/AddTradeDialog";
 import { JournalFilterForm, JournalOverview, money } from "@/components/journal/JournalOverview";
@@ -16,9 +17,10 @@ import type { JournalTrade } from "@/lib/journal/trades";
 import { authDb, requireUser } from "@/server/auth/dal";
 import { refreshPendingJournals } from "@/server/journal/rebuild";
 import { summarizeJournal } from "@/server/journal/stats";
-import { JOURNAL_PAGE_SIZE, journalResults, listJournal } from "@/server/journal/store";
+import { pageSizeLinks } from "@/lib/pagination";
+import { journalResults, listJournal } from "@/server/journal/store";
 
-export const metadata: Metadata = { title: "Trading journal", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Journal", robots: { index: false, follow: false } };
 
 const columns: Column<JournalTrade>[] = [
   {
@@ -81,16 +83,16 @@ export default async function JournalPage({ searchParams }: PageProps<"/dashboar
   const month = parsed.month || parsed.day.slice(0, 7) || journalDay(new Date()).slice(0, 7);
   const filter = { ...parsed, currency: stats.currency, month };
   const trades = await listJournal(db, user.id, filter);
-  const hasNext = trades.length > JOURNAL_PAGE_SIZE;
+  const hasNext = trades.length > filter.size;
   return (
     <>
       <PageHeader
-        title="Trading journal"
+        title="Journal"
         lead="Review trades from your connected exchanges and record your own."
         actions={<AddTradeDialog />}
       />
       <Card title="Filters">
-        <JournalFilterForm key={journalQuery(filter)} filter={filter} currencies={stats.options} />
+        <JournalFilterForm key={journalQuery(filter, { page: 1 })} filter={filter} currencies={stats.options} />
       </Card>
       <JournalOverview stats={stats} month={month} filter={filter} />
       <Card
@@ -120,37 +122,24 @@ export default async function JournalPage({ searchParams }: PageProps<"/dashboar
       >
         <DataTable
           columns={columns}
-          rows={trades.slice(0, JOURNAL_PAGE_SIZE)}
+          rows={trades.slice(0, filter.size)}
           rowKey={(row) => row.id}
           caption="Journal trades"
+          paginate={false}
           empty={
             <EmptyState icon="transactions" title="No matching trades">
               Add a manual trade or connect an exchange from Account → Brokers.
             </EmptyState>
           }
         />
-        {(filter.page > 1 || hasNext) && (
-          <nav aria-label="Trade pages" className={`${s.pager} ${s.pageFooter}`}>
-            {filter.page > 1 && (
-              <ButtonLink
-                href={journalHref(filter, { page: filter.page - 1 }) + "#trades"}
-                variant="secondary"
-                size="sm"
-              >
-                Previous
-              </ButtonLink>
-            )}
-            {hasNext && (
-              <ButtonLink
-                href={journalHref(filter, { page: filter.page + 1 }) + "#trades"}
-                variant="secondary"
-                size="sm"
-              >
-                Next
-              </ButtonLink>
-            )}
-          </nav>
-        )}
+        <Pagination
+          label="Trade pages"
+          page={filter.page}
+          size={filter.size}
+          sizeLinks={pageSizeLinks((size) => journalHref(filter, { page: 1, size }) + "#trades")}
+          previous={filter.page > 1 ? journalHref(filter, { page: filter.page - 1 }) + "#trades" : undefined}
+          next={hasNext ? journalHref(filter, { page: filter.page + 1 }) + "#trades" : undefined}
+        />
       </Card>
     </>
   );

@@ -3,6 +3,8 @@
  * `sort` and `onSort`. Columns can hide on narrow screens; rows can be clickable.
  */
 import type { ReactNode } from "react";
+import { TABLE_PAGE_SIZE } from "@/lib/pagination";
+import PaginatedTable from "./PaginatedTable";
 import { Skeleton } from "./States";
 import s from "./parts.module.css";
 
@@ -35,6 +37,7 @@ export default function DataTable<Row>({
   loading,
   empty,
   caption,
+  paginate = true,
 }: {
   columns: Column<Row>[];
   rows: Row[];
@@ -47,42 +50,63 @@ export default function DataTable<Row>({
   loading?: number;
   empty?: ReactNode;
   caption?: string;
+  /** Set false if the route already supplies a page of rows. */
+  paginate?: boolean;
 }) {
   const hide = (c: Column<Row>) => (c.hideBelow === "md" ? s.hideMd : c.hideBelow === "lg" ? s.hideLg : "");
   const align = (c: Column<Row>) => (c.align === "right" ? s.right : c.align === "center" ? s.center : "");
+  const head = (
+    <thead>
+      <tr>
+        {columns.map((c) => {
+          const sorted = sort?.key === c.key ? sort.dir : undefined;
+          return (
+            <th
+              key={c.key}
+              scope="col"
+              className={`${hide(c)} ${align(c)}`}
+              style={c.width ? { width: c.width } : undefined}
+              aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : c.sortable && onSort ? "none" : undefined}
+            >
+              {c.srHeader ? (
+                <span className={s.srOnly}>{c.header}</span>
+              ) : c.sortable && onSort ? (
+                <button type="button" className={s.sortBtn} onClick={() => onSort(c.key)}>
+                  {c.header}
+                  <span aria-hidden="true" className={s.sortMark}>
+                    {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : "↕"}
+                  </span>
+                </button>
+              ) : (
+                c.header
+              )}
+            </th>
+          );
+        })}
+      </tr>
+    </thead>
+  );
+  const renderedRows = loading ? [] : rows.map((row) => (
+    <tr
+      key={rowKey(row)}
+      className={`${onRowClick ? s.clickable : ""} ${rowClassName?.(row) ?? ""}`}
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+    >
+      {columns.map((c) => (
+        <td key={c.key} className={`${hide(c)} ${align(c)}`}>
+          {c.cell(row)}
+        </td>
+      ))}
+    </tr>
+  ));
+  if (paginate && !loading && rows.length > TABLE_PAGE_SIZE) {
+    return <PaginatedTable key={JSON.stringify([sort, rowKey(rows[0])])} caption={caption} head={head} rows={renderedRows} />;
+  }
   return (
     <div className={s.tableWrap}>
       <table className={s.table}>
         {caption ? <caption className={s.srOnly}>{caption}</caption> : null}
-        <thead>
-          <tr>
-            {columns.map((c) => {
-              const sorted = sort?.key === c.key ? sort.dir : undefined;
-              return (
-                <th
-                  key={c.key}
-                  scope="col"
-                  className={`${hide(c)} ${align(c)}`}
-                  style={c.width ? { width: c.width } : undefined}
-                  aria-sort={sorted ? (sorted === "asc" ? "ascending" : "descending") : c.sortable && onSort ? "none" : undefined}
-                >
-                  {c.srHeader ? (
-                    <span className={s.srOnly}>{c.header}</span>
-                  ) : c.sortable && onSort ? (
-                    <button type="button" className={s.sortBtn} onClick={() => onSort(c.key)}>
-                      {c.header}
-                      <span aria-hidden="true" className={s.sortMark}>
-                        {sorted === "asc" ? "▲" : sorted === "desc" ? "▼" : "↕"}
-                      </span>
-                    </button>
-                  ) : (
-                    c.header
-                  )}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
+        {head}
         <tbody>
           {loading
             ? Array.from({ length: loading }, (_, i) => (
@@ -94,19 +118,7 @@ export default function DataTable<Row>({
                   ))}
                 </tr>
               ))
-            : rows.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  className={`${onRowClick ? s.clickable : ""} ${rowClassName?.(row) ?? ""}`}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                >
-                  {columns.map((c) => (
-                    <td key={c.key} className={`${hide(c)} ${align(c)}`}>
-                      {c.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
+            : renderedRows}
           {!loading && rows.length === 0 && empty ? (
             <tr>
               <td colSpan={columns.length} className={s.emptyCell}>

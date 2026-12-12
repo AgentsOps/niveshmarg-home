@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shell/NavigationLink";
 import type { ReactNode } from "react";
 import MotionRoot from "@/components/MotionRoot";
 import SiteFooter from "@/components/SiteFooter";

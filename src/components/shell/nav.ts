@@ -27,8 +27,7 @@ export const NAV: NavSection[] = [
       { href: "/dashboard/portfolio", label: "Portfolio", icon: "portfolio" },
       { href: "/dashboard/watchlist", label: "Watchlist", icon: "watchlist" },
       { href: "/dashboard/performance", label: "Performance", icon: "performance" },
-      { href: "/dashboard/transactions", label: "Transactions", icon: "transactions" },
-      { href: "/dashboard/journal", label: "Trading journal", icon: "transactions", prefix: true },
+      { href: "/dashboard/journal", label: "Journal", icon: "journal", prefix: true },
     ],
   },
   {
@@ -46,7 +45,7 @@ export const NAV: NavSection[] = [
       { href: "/admin/users", label: "Users", icon: "users", prefix: true },
       { href: "/admin/brokers", label: "Brokers", icon: "link" },
       { href: "/admin/recorder", label: "Recorder", icon: "database" },
-      { href: "/admin/ui", label: "Components", icon: "components", prefix: true },
+      { href: "/account/chart-settings", label: "Chart settings", icon: "settings" },
     ],
   },
 ];
