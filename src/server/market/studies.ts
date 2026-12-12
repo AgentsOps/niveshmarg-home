@@ -4,11 +4,12 @@
  * prior-period key levels, and each setup type's backtested win rate. Mirrors edge's
  * current_smc_payload / current_chart_patterns_payload / prior_levels_payload.
  *
- * Results are kept in memory per instrument, timeframe and frame (its bar count and last bar), so
- * every viewer of a chart shares one computation until a new bar or price arrives.
+ * Study results are shared by instrument, timeframe and confirmed history revision.
  */
+import { createHash } from "node:crypto";
 import type { Instrument } from "@/lib/gochart/instruments";
 import { timeframeSeconds, type Bar } from "@/lib/quant/core";
+import type { Candle } from "./candles";
 import { buildPatternOverlayPayload, PATTERN_KEYS, type IntrabarLookup, type PatternOptions } from "@/lib/quant/chartPatterns";
 import { buildMorePatternsPayload, MORE_PATTERN_KEYS, mergePatternPayloads } from "@/lib/quant/morePatterns";
 import { buildPriceActionPayload } from "@/lib/quant/priceAction";
@@ -51,7 +52,9 @@ function memo<T>(key: string, build: () => Promise<T>, now = Date.now()): Promis
   if (hit && now - hit.at < CACHE_TTL_MS) return hit.value;
   const value = build();
   cache.set(key, { at: now, value });
-  value.catch(() => cache.delete(key));
+  value.catch(() => {
+    if (cache.get(key)?.value === value) cache.delete(key);
+  });
   while (cache.size > MAX_ENTRIES) {
     const oldest = cache.keys().next().value;
     if (oldest === undefined) break;
@@ -60,7 +63,9 @@ function memo<T>(key: string, build: () => Promise<T>, now = Date.now()): Promis
   return value;
 }
 
-const digest = (bars: Bar[]) => (bars.length ? `${bars.length}:${bars[0].time}:${bars[bars.length - 1].time}:${bars[bars.length - 1].close}` : "0");
+const digest = (bars: Bar[]) => createHash("sha256")
+  .update(JSON.stringify(bars.map(({ time, open, high, low, close, volume }) => [time, open, high, low, close, volume])))
+  .digest("hex");
 
 /** Drop an instrument's cached studies (Fix candles). */
 export function forgetStudies(inst: Instrument): void {
@@ -71,16 +76,22 @@ function smcParams(inst: Instrument): SetupParams {
   return { ...DEFAULT_SETUP_PARAMS, cost_pct: costPctFor(inst), max_cost_r: MAX_COST_R };
 }
 
-/** The last bar is still forming when its period has not ended yet. */
-export function lastBarClosed(bars: Bar[], tf: string, nowSec: number): boolean {
-  if (!bars.length) return true;
-  return bars[bars.length - 1].time + timeframeSeconds(tf) <= nowSec;
+/** A candle needs both an elapsed period and a snapshot that is eligible to be final. */
+export function lastBarClosed(bars: Candle[], tf: string, nowSec: number): boolean {
+  const last = bars.at(-1);
+  return !last || (last.complete !== false && last.time + timeframeSeconds(tf) <= nowSec);
+}
+
+async function confirmedHistory(inst: Instrument, tf: string, limit: number, nowSec: number): Promise<Candle[]> {
+  // Ask for one extra candle so the forming tail does not shift the analysis window.
+  const all = await getHistory(inst, tf, limit + 1, null);
+  const step = timeframeSeconds(tf);
+  return all.filter((bar) => bar.complete !== false && bar.time + step <= nowSec).slice(-limit);
 }
 
 /** Each setup type's win rate, backtested on the last WIN_RATE_BARS closed bars. */
 async function winRates(inst: Instrument, tf: string, nowSec: number): Promise<{ rates: Record<string, WinRate>; basis: string }> {
-  const all = await getHistory(inst, tf, WIN_RATE_BARS, null);
-  const bars = lastBarClosed(all, tf, nowSec) ? all : all.slice(0, -1);
+  const bars = await confirmedHistory(inst, tf, WIN_RATE_BARS, nowSec);
   const basis = `backtest of the last ${bars.length} ${tf} bars`;
   return memo(`win|${inst.id}|${tf}|${digest(bars)}`, async () => ({ rates: backtestWinRates(bars, tf, smcParams(inst), costPctFor(inst), MAX_COST_R), basis }));
 }
@@ -88,21 +99,22 @@ async function winRates(inst: Instrument, tf: string, nowSec: number): Promise<{
 /** The SMC overlay and current setup (edge's current_smc_payload), with win rates. */
 export async function smcPayload(inst: Instrument, tf: string, now = Date.now()): Promise<Record<string, any>> {
   const nowSec = Math.floor(now / 1000);
-  const bars = await getHistory(inst, tf, SMC_ANALYSIS_BARS, null);
+  const bars = await confirmedHistory(inst, tf, SMC_ANALYSIS_BARS, nowSec);
+  const confirmed_through = bars.at(-1)?.time ?? null;
   const empty = {
-    canonical_id: inst.id, symbol: inst.id, timeframe: tf, boxes: [], rays: [], lines: [], markers: [], hud_card: null, signal: null,
+    canonical_id: inst.id, symbol: inst.id, timeframe: tf, confirmed_through, boxes: [], rays: [], lines: [], markers: [], hud_card: null, signal: null,
     signals: [], latest_signal: null, order_blocks: [], fair_value_gaps: [], structure_breaks: [], setups: [], track_record: null, dealing_range: null,
     message: `Not enough ${tf} candles for ${inst.id} to detect SMC levels.`,
   };
   if (bars.length < 5) return empty;
-  const closed = lastBarClosed(bars, tf, nowSec);
-  const payload = await memo(`smc|${inst.id}|${tf}|${digest(bars)}|${closed}`, async () => {
-    const p = buildSmcOverlayPayload(bars, inst.id, { timeframe: tf, lastBarClosed: closed, displayBars: SMC_SIGNAL_BARS, params: smcParams(inst) });
+  const payload = await memo(`smc|${inst.id}|${tf}|${digest(bars)}`, async () => {
+    const p = buildSmcOverlayPayload(bars, inst.id, { timeframe: tf, displayBars: SMC_SIGNAL_BARS, params: smcParams(inst) });
     p.timeframe = tf;
+    p.confirmed_through = confirmed_through;
     if (p.signal) p.signal.timeframe = tf;
     else if (!p.message) p.message = `No SMC setup on the latest closed ${tf} bar.`;
     // ICT concepts (Phase C1): drawn by the SMC drawer, their trades listed with the SMC signals
-    p.ict = buildIctPayload(bars, tf, inst.id, { lastBarClosed: closed, displayBars: SMC_SIGNAL_BARS });
+    p.ict = buildIctPayload(bars, tf, inst.id, { displayBars: SMC_SIGNAL_BARS });
     p.signals = [...(p.signals || []), ...p.ict.signals];
     delete p.ict.signals;
     return p;
@@ -117,12 +129,11 @@ export async function smcPayload(inst: Instrument, tf: string, now = Date.now())
  */
 export async function priceActionPayload(inst: Instrument, tf: string, now = Date.now()): Promise<Record<string, any>> {
   const nowSec = Math.floor(now / 1000);
-  const all = await getHistory(inst, tf, WIN_RATE_BARS, null);
-  const base = { canonical_id: inst.id, timeframe: tf };
+  const all = await confirmedHistory(inst, tf, WIN_RATE_BARS, nowSec);
+  const base = { canonical_id: inst.id, timeframe: tf, confirmed_through: all.at(-1)?.time ?? null };
   if (all.length < 30) return { ...base, events: [], counts: {}, signals: [], win_rates: {}, bars: all.length, message: `Not enough ${tf} candles for ${inst.id} to detect price action.` };
-  const closed = lastBarClosed(all, tf, nowSec);
-  return memo(`pa|${inst.id}|${tf}|${digest(all)}|${closed}`, async () => ({
-    ...base, ...buildPriceActionPayload(all, tf, inst.id, { lastBarClosed: closed, displayBars: SMC_SIGNAL_BARS }),
+  return memo(`pa|${inst.id}|${tf}|${digest(all)}`, async () => ({
+    ...base, ...buildPriceActionPayload(all, tf, inst.id, { displayBars: SMC_SIGNAL_BARS }),
   }));
 }
 
@@ -132,12 +143,11 @@ export async function priceActionPayload(inst: Instrument, tf: string, now = Dat
  */
 export async function cyclesPayload(inst: Instrument, tf: string, now = Date.now()): Promise<Record<string, any>> {
   const nowSec = Math.floor(now / 1000);
-  const all = await getHistory(inst, tf, WIN_RATE_BARS, null);
+  const all = await confirmedHistory(inst, tf, WIN_RATE_BARS, nowSec);
   const base = { canonical_id: inst.id, timeframe: tf };
   if (all.length < 60) return { ...base, events: [], counts: {}, signals: [], win_rates: {}, bars: all.length, message: `Not enough ${tf} candles for ${inst.id} to read market cycles.` };
-  const closed = lastBarClosed(all, tf, nowSec);
-  return memo(`cycles|${inst.id}|${tf}|${digest(all)}|${closed}`, async () => ({
-    ...base, ...buildCyclesPayload(all, tf, inst.id, { lastBarClosed: closed, displayBars: CYCLES_DISPLAY_BARS }),
+  return memo(`cycles|${inst.id}|${tf}|${digest(all)}`, async () => ({
+    ...base, ...buildCyclesPayload(all, tf, inst.id, { displayBars: CYCLES_DISPLAY_BARS }),
   }));
 }
 
@@ -149,7 +159,7 @@ async function intrabarFor(inst: Instrument, ranges: [number, number][]): Promis
       const count = Math.ceil((t1 - t0) / 60);
       try {
         const rows = await getHistory(inst, "1m", count, t1);
-        known.set(`${t0}|${t1}`, rows.filter((b) => b.time >= t0 && b.time < t1));
+        known.set(`${t0}|${t1}`, rows.filter((b) => b.complete !== false && b.time >= t0 && b.time < t1));
       } catch {
         /* settled as a stop, as edge does without 1m bars */
       }
@@ -161,8 +171,8 @@ async function intrabarFor(inst: Instrument, ranges: [number, number][]): Promis
 /** Completed chart patterns and their signals (edge's current_chart_patterns_payload), with win rates. */
 export async function patternsPayload(inst: Instrument, tf: string, kinds: string[] | null, now = Date.now()): Promise<Record<string, any>> {
   const nowSec = Math.floor(now / 1000);
-  const bars = await getHistory(inst, tf, PATTERN_CHART_BARS, null);
-  const base = { canonical_id: inst.id, timeframe: tf, bars: bars.length };
+  const bars = await confirmedHistory(inst, tf, PATTERN_CHART_BARS, nowSec);
+  const base = { canonical_id: inst.id, timeframe: tf, bars: bars.length, confirmed_through: bars.at(-1)?.time ?? null };
   if (bars.length < 40) {
     return { ...base, patterns: [], detected: 0, kinds: kinds || [], signals: [], latest_signal: null, skipped: [],
       message: `Not enough ${tf} candles for ${inst.id} to detect chart patterns.` };
@@ -178,10 +188,10 @@ export async function patternsPayload(inst: Instrument, tf: string, kinds: strin
     const opts = { canonicalId: inst.id, costPct: costPctFor(inst), maxCostR: MAX_COST_R };
     if (!INTRABAR_TIMEFRAMES.has(tf)) return { ...base, ...build(opts) };
     // First pass notes which bars need their 1m bars; the second settles them with those
-    const wanted: [number, number][] = [];
-    const first = build({ ...opts, intrabar: (t0, t1) => (wanted.push([t0, t1]), null) });
-    if (!wanted.length) return { ...base, ...first };
-    const intrabar = await intrabarFor(inst, wanted);
+    const wanted = new Map<string, [number, number]>();
+    const first = build({ ...opts, intrabar: (t0, t1) => (wanted.set(`${t0}|${t1}`, [t0, t1]), null) });
+    if (!wanted.size) return { ...base, ...first };
+    const intrabar = await intrabarFor(inst, Array.from(wanted.values()));
     return { ...base, ...build({ ...opts, intrabar }) };
   });
   const { rates, basis } = await winRates(inst, tf, nowSec);

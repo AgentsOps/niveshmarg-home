@@ -23,6 +23,7 @@ export interface MountOptions {
     /** Shows a message over the chart (null hides it). */
     onNotice: (message: string | null) => void;
     theme: 'light' | 'dark';
+    onStartup?: (stage: 'sdk-chart-ready' | 'history-ready' | 'sdk-data-ready' | 'first-live-bar') => void;
 }
 
 /** Apply `interval` now and re-apply it while the SDK's layout restore settles (about 3s). */
@@ -58,8 +59,15 @@ export function mountGoChart(container: HTMLElement, cfg: SuiteConfig, opts: Mou
     });
     const datafeed = new NiveshmargDatafeed(cfg, {
         onNotice: opts.onNotice,
+        onInitialHistory: () => {
+            if (!destroyed) opts.onStartup?.('history-ready');
+        },
         openSocket,
-        onBar: (id, tf, bar) => suite?.hub.onLiveBar(id, tf, bar),
+        onBar: (id, tf, bar) => {
+            if (destroyed) return;
+            opts.onStartup?.('first-live-bar');
+            suite?.hub.onLiveBar(id, tf, bar);
+        },
         onReconnected: (id, tf) => suite?.repair.reloadAfterReconnect(id, tf),
         onBarClosed: (id, tf) => suite?.hub.onBarClosed(id, tf),
         onQuote: (id, spread) => suite?.hub.onQuote(id, spread),
@@ -75,10 +83,13 @@ export function mountGoChart(container: HTMLElement, cfg: SuiteConfig, opts: Mou
         // A ?tf= in the URL wins over it: re-applied for a few seconds while that settles.
         onReady: (instance: any) => {
             if (destroyed) return;
+            opts.onStartup?.('sdk-chart-ready');
             if (cfg.intervalFromUrl) timers = keepInterval(instance, cfg.interval);
             // Our panels go beside the chart; a failure there must never take GoCharting down
             try {
-                suite = mountSuite(cfg, instance || window.NMCGoChartingChart, datafeed);
+                suite = mountSuite(cfg, instance || window.NMCGoChartingChart, datafeed, () => {
+                    if (!destroyed) opts.onStartup?.('sdk-data-ready');
+                });
                 window.NMCGoChartingSuite = suite;
             } catch (err) {
                 console.error('Niveshmarg panels failed to start:', err);

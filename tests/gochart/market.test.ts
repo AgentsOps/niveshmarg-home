@@ -34,6 +34,14 @@ describe("Binance klines", () => {
     expect(klineToCandle(["x"])).toBeNull();
   });
 
+  it("marks a Binance snapshot taken before the reported close as incomplete", async () => {
+    const minuteStart = Math.floor(Date.now() / 60_000) * 60;
+    const fetcher = async () => json([kline(minuteStart - 60), kline(minuteStart + 60)]);
+    const [closed, forming] = await fetchBinanceKlines("BTCUSDT", "1m", 2, null, fetcher);
+    expect(closed.complete).toBeUndefined();
+    expect(forming.complete).toBe(false);
+  });
+
   it("pages backwards past 1000 rows and keeps only bars before `before`", async () => {
     const urls: string[] = [];
     const fetcher = async (url: string) => {
@@ -89,6 +97,8 @@ describe("OANDA", () => {
     expect(["1m", "4h", "1d", "2m"].map(oandaGranularity)).toEqual(["M1", "H4", "D", null]);
     expect(oandaToCandle({ time: "1796972400.000000000", volume: 42, mid: { o: "1", h: "2", l: "0.5", c: "1.5" } }))
       .toEqual({ time: 1796972400, open: 1, high: 2, low: 0.5, close: 1.5, volume: 42 });
+    expect(oandaToCandle({ time: "1796972400.000000000", complete: false, mid: { o: "1", h: "2", l: "0.5", c: "1.5" } }))
+      .toMatchObject({ complete: false });
     expect(parsePriceLine('{"type":"PRICE","instrument":"XAU_USD","time":"1796972400.250000000","bids":[{"price":"3663.50"}],"asks":[{"price":"3664.10"}]}'))
       .toMatchObject({ instrument: "XAU_USD", price: 3663.8, timeMs: 1796972400250, spread: expect.closeTo(0.6, 9) });
     expect(parsePriceLine('{"type":"HEARTBEAT","time":"1"}')).toBeNull();

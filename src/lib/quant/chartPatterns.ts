@@ -663,7 +663,13 @@ export function buildPatternOverlayPayload(bars: Bar[], patterns: string[] | nul
   const canonicalId = opts.canonicalId ?? "";
   const n = bars.length;
   const items = patternItems(bars, chosen, opts.swingLength ?? 5);
-  const recent = items.filter((it) => n - 1 - (it.bar ?? -1) <= SIGNAL_LOOKBACK_BARS);
+  const patternsByBar = new Map<string, Set<string>>();
+  for (const { bar, side, pattern } of items) {
+    const key = `${side}|${bar}`;
+    const stacked = patternsByBar.get(key) ?? new Set<string>();
+    stacked.add(pattern);
+    patternsByBar.set(key, stacked);
+  }
 
   const signals: Record<string, any>[] = [];
   const skipped: Record<string, any>[] = [];
@@ -699,12 +705,11 @@ export function buildPatternOverlayPayload(bars: Bar[], patterns: string[] | nul
       const reward = Math.abs(target - entry);
       const rr = risk > 0 ? reward / risk : 0;
 
-      // Patterns found on the same side within a bar of this one stack into one signal's score
-      const stacked = [...new Set(recent.filter((o) => o.side === it.side && Math.abs(Math.trunc(o.bar ?? -999) - barIdx) <= 1).map((o) => o.pattern as string))].sort();
-      if (!stacked.includes(it.pattern)) {
-        stacked.push(it.pattern);
-        stacked.sort();
-      }
+      // Same-side detections on this bar and the previous bar are known at confirmation.
+      const stacked = [...new Set([
+        ...(patternsByBar.get(`${it.side}|${barIdx}`) ?? []),
+        ...(patternsByBar.get(`${it.side}|${barIdx - 1}`) ?? []),
+      ])].sort();
       const stackCount = stacked.length;
       let stackBonus = stackCount >= 3 ? 20 : stackCount === 2 ? 12 : 0;
       if (stacked.includes("channel") && (stacked.includes("flag") || stacked.includes("head_shoulders"))) stackBonus += 5;

@@ -6,7 +6,7 @@
  * page covers the whole viewport, like edge's /go/chart/ page.
  */
 import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { mountGoChart } from "@/gochart/mount";
 import type { SuiteConfig } from "@/gochart/types";
 import type { ThemeMode } from "@/lib/theme";
@@ -17,13 +17,21 @@ function systemTheme(): "light" | "dark" {
 
 export default function GoChartClient({ config, sdkUrl, mode = "system" }: { config: SuiteConfig; sdkUrl: string; mode?: ThemeMode }) {
   const chartRef = useRef<HTMLDivElement>(null);
+  const startupMarks = useRef(new Set<string>());
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkFailed, setSdkFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(mode === "light" ? "light" : "dark");
 
+  const markStartup = useCallback((stage: string) => {
+    if (startupMarks.current.has(stage)) return;
+    startupMarks.current.add(stage);
+    performance.mark(`niveshmarg:chart:${stage}`);
+  }, []);
+
   // The page is a full-screen app: no page scroll behind it
   useEffect(() => {
+    markStartup("client-mounted");
     const root = document.documentElement;
     const before = { html: root.style.overflow, body: document.body.style.overflow };
     root.style.overflow = "hidden";
@@ -32,14 +40,14 @@ export default function GoChartClient({ config, sdkUrl, mode = "system" }: { con
       root.style.overflow = before.html;
       document.body.style.overflow = before.body;
     };
-  }, []);
+  }, [markStartup]);
 
   useEffect(() => {
     if (!sdkReady || !chartRef.current) return;
     const t = mode === "system" ? systemTheme() : mode;
     setTheme(t);
-    return mountGoChart(chartRef.current, config, { onNotice: setNotice, theme: t });
-  }, [sdkReady, config, mode]);
+    return mountGoChart(chartRef.current, config, { onNotice: setNotice, theme: t, onStartup: markStartup });
+  }, [sdkReady, config, mode, markStartup]);
 
   const shownNotice = sdkFailed ? "The GoCharting SDK could not be loaded. Check the network and GOCHARTING_SDK_URL." : notice;
   const dark = theme === "dark";
@@ -55,7 +63,10 @@ export default function GoChartClient({ config, sdkUrl, mode = "system" }: { con
         fontFamily: "Inter, system-ui, sans-serif",
       }}
     >
-      <Script src={sdkUrl} strategy="afterInteractive" onReady={() => setSdkReady(true)} onError={() => setSdkFailed(true)} />
+      <Script src={sdkUrl} strategy="afterInteractive" onReady={() => {
+        markStartup("sdk-script-ready");
+        setSdkReady(true);
+      }} onError={() => setSdkFailed(true)} />
       <div id="gochart" ref={chartRef} aria-label={`${config.symbol} chart`} style={{ position: "fixed", inset: 0 }} />
       <div
         id="gochart-status"

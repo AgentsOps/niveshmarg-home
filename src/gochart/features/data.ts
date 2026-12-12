@@ -16,6 +16,7 @@ export const BAR_CLOSE_REFRESH_MS = 1_500;
 
 interface CacheEntry {
     at: number;
+    pending: boolean;
     promise: Promise<any>;
 }
 
@@ -43,11 +44,16 @@ export class MarketData {
 
     private cached(key: string, url: string, force = false, ttlMs = STUDY_TTL_MS): Promise<any> {
         const hit = this.cache.get(key);
-        if (!force && hit && Date.now() - hit.at < ttlMs) return hit.promise;
-        const promise = getJson(url);
-        this.cache.set(key, { at: Date.now(), promise });
-        promise.catch(() => this.cache.delete(key));
-        return promise;
+        if (hit && (hit.pending || (!force && Date.now() - hit.at < ttlMs))) return hit.promise;
+        const entry = { at: Date.now(), pending: true, promise: getJson(url) };
+        this.cache.set(key, entry);
+        entry.promise.then(() => {
+            entry.pending = false;
+            entry.at = Date.now();
+        }, () => {
+            if (this.cache.get(key) === entry) this.cache.delete(key);
+        });
+        return entry.promise;
     }
 
     /** /api/gochart/smc/: zones, structure, liquidity, the current setup and SMC signals. */
@@ -106,7 +112,10 @@ export class MarketData {
     private studiesChanged(): void {
         this.barCloseTimer = null;
         this.barClosePending = false;
-        this.cache.clear();
+        // Calendar and correlation have their own, slower refresh schedules.
+        for (const key of this.cache.keys()) {
+            if (key !== 'calendar' && !key.startsWith('corr|')) this.cache.delete(key);
+        }
         this.hub.emit('studiesStale');
     }
 

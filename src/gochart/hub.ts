@@ -155,7 +155,7 @@ export class ChartHub {
 
     /** The live feed closed a bar of this symbol: panels recompute what depends on closed bars. */
     onBarClosed(canonicalId: string, timeframe: string): void {
-        if (canonicalId !== this.canonicalId) return;
+        if (canonicalId !== this.canonicalId || timeframe !== this.timeframe) return;
         this.emit('barClosed', { canonicalId, timeframe });
     }
 

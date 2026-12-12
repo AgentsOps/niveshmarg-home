@@ -73,6 +73,7 @@ export class MarketInfoPanel implements Panel {
     private tick: any = null;
     private offTicker: (() => void) | null = null;
     private timers: ReturnType<typeof setInterval>[] = [];
+    private started = false;
     private seq = 0;
     private offs: (() => void)[] = [];
 
@@ -91,10 +92,11 @@ export class MarketInfoPanel implements Panel {
                 this.hub.shared.mtf = null;
                 this.hub.emit('mtf', null);
                 this.render();
-                this.watchTicker();
-                this.load();
+                if (this.started) {
+                    this.watchTicker();
+                    this.load();
+                }
             }),
-            hub.on('studiesStale', () => this.load()),
             hub.on('quote', (q: any) => {
                 if (q?.canonicalId !== this.hub.canonicalId) return;
                 this.spread = Number(q.spread);
@@ -105,6 +107,7 @@ export class MarketInfoPanel implements Panel {
 
     /** Start loading: the trend feeds Live signals even while this drawer is closed. */
     start(): void {
+        this.started = true;
         this.watchTicker();
         this.load();
         this.timers.push(setInterval(() => document.visibilityState !== 'hidden' && this.load(), REFRESH_MS));

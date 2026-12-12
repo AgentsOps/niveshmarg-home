@@ -7,13 +7,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { findInstrument } from "@/lib/gochart/instruments";
-import { pyFixed, pyRound, type Bar } from "@/lib/quant/core";
-import { resolveChronologicalOutcome } from "@/lib/quant/chartPatterns";
+import { pyFixed, pyRound, timeframeSeconds, type Bar } from "@/lib/quant/core";
+import { buildPatternOverlayPayload, resolveChronologicalOutcome } from "@/lib/quant/chartPatterns";
 import { priorPeriodLevels } from "@/lib/quant/levels";
 import { annotateWinRates, backtestWinRates, rateEntry, signalSetupKey, winRateTone } from "@/lib/quant/winRates";
 import { DEFAULT_SETUP_PARAMS } from "@/lib/quant/smc";
 import { forgetHistory } from "@/server/market/history";
 import { costPctFor, forgetStudies, isSessionDay, levelsPayload, patternsPayload, smcPayload } from "@/server/market/studies";
+import { recordChart } from "@/server/signals/recorder";
 
 const candles = (key: string): Bar[] => JSON.parse(readFileSync(join(__dirname, "fixtures", `candles_${key}.json`), "utf8"));
 const bar = (time: number, open: number, high: number, low: number, close: number): Bar => ({ time, open, high, low, close, volume: 1 });
@@ -88,7 +89,11 @@ describe("backtested win rates", () => {
 });
 
 describe("the study service", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
 
   /** Serves the recorded candles as Binance klines, newest last, counting requests by interval. */
   function stubBinance(sets: Record<string, Bar[]>) {
@@ -102,7 +107,8 @@ describe("the study service", () => {
       let rows = sets[tf] || [];
       if (end) rows = rows.filter((b) => b.time * 1000 <= Number(end));
       rows = rows.slice(-limit);
-      const body = rows.map((b) => [b.time * 1000, String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), b.time * 1000 + 1, "0", 1, "0", "0", "0"]);
+      const step = timeframeSeconds(tf);
+      const body = rows.map((b) => [b.time * 1000, String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), (b.time + step) * 1000 - 1, "0", 1, "0", "0", "0"]);
       return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
     });
     return calls;
@@ -137,10 +143,64 @@ describe("the study service", () => {
     expect(costPctFor(btc)).toBe(0.07);
   });
 
+  it("publishes a breakout only after refreshing the formerly incomplete candle", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const btc = findInstrument("btc")!;
+    forgetHistory(btc);
+    forgetStudies(btc);
+    const open = 1795650300;
+    const close = (open + 900) * 1000;
+    stubBinance({ "15m": candles("BTCUSDT_15m").filter((b) => b.time <= open) });
+    const matching = { pattern_key: "high_tight_flag", signal_time: open };
+
+    vi.setSystemTime(close - 1000);
+    const forming = await patternsPayload(btc, "15m", null);
+    expect(forming.confirmed_through).toBe(open - 900);
+    expect(forming.signals).not.toContainEqual(expect.objectContaining(matching));
+
+    vi.setSystemTime(close);
+    const confirmed = await patternsPayload(btc, "15m", null);
+    expect(confirmed.confirmed_through).toBe(open);
+    expect(confirmed.signals).toContainEqual(expect.objectContaining({ ...matching, status: "ACTIVE" }));
+  });
+
+  it("reports missing expected Binance candles as incomplete recorder work", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const btc = findInstrument("btc")!;
+    const bars = candles("BTCUSDT_15m");
+    const now = (bars.at(-1)!.time + 920) * 1000;
+    vi.setSystemTime(now);
+    forgetHistory(btc);
+    stubBinance({ "15m": bars.slice(0, -1) });
+    const incomplete = await recordChart(btc, "15m", now);
+    expect(incomplete.errors).toHaveLength(3);
+    expect(incomplete.errors.every((error) => error.includes("waiting for the expected closed 15m candle"))).toBe(true);
+    forgetHistory(btc);
+    stubBinance({ "15m": bars });
+    expect((await recordChart(btc, "15m", now)).errors).toEqual([]);
+  });
+
   it("reports the source's reason when there are no candles at all", async () => {
     const xau = findInstrument("xau")!;
     vi.stubEnv("OANDA_API_TOKEN", "");
     await expect(levelsPayload(xau)).rejects.toThrow("OANDA");
-    vi.unstubAllEnvs();
   });
+});
+
+it("keeps the original pattern confluence when another setup appears on the next bar", () => {
+  const bars = candles("BTCUSDT_15m");
+  const open = 1796608800;
+  const trigger = bars.findIndex((b) => b.time === open);
+  const prefix = bars.slice(trigger - 499, trigger + 1);
+  const opts = { costPct: 0.07, maxCostR: 0.2 };
+  const before = buildPatternOverlayPayload(prefix, null, opts);
+  const after = buildPatternOverlayPayload([...prefix, bars[trigger + 1]], null, opts);
+  const original = before.signals.find((s: { id: string }) => s.id === `pat_channel_bull_${open}`);
+  expect(original).toMatchObject({ stacked_patterns: ["channel", "flag"] });
+  expect(after.patterns).toContainEqual(expect.objectContaining({ pattern: "head_shoulders", side: "bull", time: open + 900 }));
+  expect(after.signals).toContainEqual(expect.objectContaining({
+    id: original.id, stacked_patterns: original.stacked_patterns, confidence_score: original.confidence_score,
+    entry_price: original.entry_price, stop_loss: original.stop_loss, tp1: original.tp1,
+  }));
 });

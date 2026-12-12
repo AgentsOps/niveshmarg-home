@@ -75,8 +75,17 @@ export async function fetchBinanceKlines(
     const want = Math.min(BINANCE_PAGE_LIMIT, limit - out.length);
     const params = new URLSearchParams({ symbol, interval, limit: String(want) });
     if (endTime !== null) params.set("endTime", String(endTime));
+    const requestedAt = Date.now();
     const rows = await getJson(`/api/v3/klines?${params}`, fetcher);
-    const page = (Array.isArray(rows) ? rows : []).map(klineToCandle).filter((c): c is Candle => c !== null);
+    const page: Candle[] = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const candle = klineToCandle(row);
+      if (!candle) continue;
+      // A cached snapshot fetched before the close stays provisional after the clock advances.
+      const closeAt = Number(row[6]);
+      if (Number.isFinite(closeAt) && closeAt >= requestedAt) candle.complete = false;
+      page.push(candle);
+    }
     if (!page.length) break;
     out.unshift(...page);
     if (page.length < want) break; // the start of the market's history

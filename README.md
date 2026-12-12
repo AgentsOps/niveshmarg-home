@@ -357,13 +357,14 @@ kept in the `nm_theme` cookie for that browser, so pages render in it from the f
 
 ## Signal recording (Postgres)
 
-With `DATABASE_URL` set, every trade signal /go/chart gives is kept in Postgres: Smart Money Concepts, ICT, chart
-patterns and price action, for all five instruments.
+With `DATABASE_URL` set, the trade signals in the chart's study responses are kept in Postgres for all five
+instruments. The responses contain recent Smart Money Concepts, ICT, chart pattern and price action signals.
 
 - A recorder in the server process (`src/server/signals/recorder.ts`, started by `src/instrumentation.ts`) computes
-  each instrument on each of `SIGNAL_RECORD_TIMEFRAMES` once per bar, 20 seconds after the bar closes, whether or not
-  anyone has a chart open. The `smc`, `patterns` and `priceaction` routes also record what they serve, so other
-  timeframes a viewer opens (1m, 30m) are kept too.
+  each instrument on each of `SIGNAL_RECORD_TIMEFRAMES`. A bar is eligible 20 seconds after close and the recorder
+  retries incomplete studies on the next pass. Binance charts wait for the expected closed candle. The `smc`,
+  `patterns` and `priceaction` routes also record what they serve, so other timeframes a viewer opens (1m, 30m)
+  are kept too. Studies generate signals from confirmed candles. The live chart continues to display the forming candle.
 - One row per signal in `gochart_signals`, keyed by instrument, timeframe, source, setup, direction and signal time.
   Seeing it again updates its status (`DETECTED`, `ACTIVE`, `TARGET_HIT`, `STOPPED`, `EXPIRED`), prices and
   `last_seen_at`; reaching a final status sets `closed_at`. Each status it has had is a row in

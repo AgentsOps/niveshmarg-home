@@ -6,6 +6,8 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  /** Whether this snapshot was already complete when fetched, if known. */
+  complete?: boolean;
 }
 
 /** A source can't serve this instrument right now (no token, unreachable): say why, plainly. */

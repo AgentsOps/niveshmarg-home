@@ -50,9 +50,9 @@ function headers(cfg: OandaConfig): Record<string, string> {
 
 /** One OANDA candle ({ time: "1796972400.000000000", mid: { o, h, l, c }, volume }) as ours. */
 export function oandaToCandle(row: unknown): Candle | null {
-  const r = row as { time?: unknown; mid?: { o?: unknown; h?: unknown; l?: unknown; c?: unknown }; volume?: unknown } | null;
+  const r = row as { time?: unknown; mid?: { o?: unknown; h?: unknown; l?: unknown; c?: unknown }; volume?: unknown; complete?: unknown } | null;
   if (!r || !r.mid) return null;
-  const candle = {
+  const candle: Candle = {
     time: Math.floor(Number(r.time)),
     open: Number(r.mid.o),
     high: Number(r.mid.h),
@@ -60,6 +60,7 @@ export function oandaToCandle(row: unknown): Candle | null {
     close: Number(r.mid.c),
     volume: Number(r.volume) || 0, // OANDA's volume is the number of price changes (tick volume)
   };
+  if (typeof r.complete === "boolean") candle.complete = r.complete;
   return [candle.time, candle.open, candle.high, candle.low, candle.close].every(Number.isFinite) ? candle : null;
 }
 

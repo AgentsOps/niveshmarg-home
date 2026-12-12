@@ -54,7 +54,7 @@ export function pathFor(canonicalId: string, search: string): string {
 
 export const PAGE_TITLE_SUFFIX = 'GoCharting — Niveshmarg Edge';
 
-export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDatafeed): Suite {
+export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDatafeed, onDataReady?: () => void): Suite {
     injectStyles();
     const hub = new ChartHub(cfg, chart, datafeed);
     const data = new MarketData(hub);
@@ -82,7 +82,6 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         panels.signals, panels.smc, panels.patterns, panels.cycles, panels.priceAction, panels.levels, panels.sessions, panels.calendar, panels.correlation, panels.alerts, panels.sizing, panels.glossary, panels.info,
     ], [{ id: 'reset', title: 'Reset settings', icon: 'reset', run: () => void confirmReset() }]);
     shell.attach();
-    panels.info.start();
     hub.on('toast', (t: any) => t?.message && notify(String(t.message), t.tone || 'info'));
     // Live signals' card buttons
     const levelsOf = (sig: any) => ({
@@ -115,14 +114,19 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
     const timers = [0, 1500, 3500, 6000].map((ms) => setTimeout(() => purgeStaleOverlays(hub), ms));
 
     let readyFired = false;
+    let destroyed = false;
     const ready = () => {
-        if (readyFired) return;
+        if (readyFired || destroyed) return;
         readyFired = true;
         hub.sync();
         hub.emit('ready');
+        panels.info.start();
     };
     try {
-        hub.api()?.dataReady?.(() => setTimeout(ready, 300));
+        hub.api()?.dataReady?.(() => {
+            onDataReady?.();
+            setTimeout(ready, 300);
+        });
     } catch {
         /* older SDK builds */
     }
@@ -149,6 +153,7 @@ export function mountSuite(cfg: SuiteConfig, chart: any, datafeed: NiveshmargDat
         search,
         panels,
         destroy() {
+            destroyed = true;
             timers.forEach(clearTimeout);
             search.destroy();
             panels.signals.destroy();

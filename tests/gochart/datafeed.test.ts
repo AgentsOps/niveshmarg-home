@@ -76,6 +76,7 @@ describe("NiveshmargDatafeed", () => {
   it("pages history from /api/gochart/history, subscribes live, resolves and searches symbols", async () => {
     const requests: string[] = [];
     const notices: (string | null)[] = [];
+    const initialLoads: string[] = [];
     const pages = [
       { candles: [{ time: T0 - 900, open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 }, { time: T0, open: 1.5, high: 2.5, low: 1, close: 2, volume: 20 }] },
       // An older page that repeats the oldest bar already served: it must be dropped
@@ -96,7 +97,7 @@ describe("NiveshmargDatafeed", () => {
       sockets.push(s);
       return { disconnect: () => void (s.disconnected = true) };
     };
-    const feed = new NiveshmargDatafeed(cfg, { fetchImpl, openSocket, onNotice: (m) => notices.push(m) });
+    const feed = new NiveshmargDatafeed(cfg, { fetchImpl, openSocket, onNotice: (m) => notices.push(m), onInitialHistory: () => initialLoads.push("history") });
     const info = await new Promise<any>((res, rej) => feed.resolveSymbol("BINANCE:BTCUSDT", res, rej));
 
     const first = await feed.getBars(info, "15m", { firstDataRequest: true, rows: 300 });
@@ -117,6 +118,7 @@ describe("NiveshmargDatafeed", () => {
     // The server's reason is the notice; a later page that loads clears it
     expect(notices).toEqual([null, `No 1d history for BINANCE:BTCUSDT.`, "No OANDA token."]);
     expect(feed.loadedBars("BINANCE:BTCUSDT", "15m")).toHaveLength(3);
+    expect(initialLoads).toEqual(["history"]);
 
     const realtime: any[] = [];
     feed.subscribeBars(info, "15m", (bar) => realtime.push(bar), "uid-1", () => realtime.push("reset"));
@@ -132,6 +134,29 @@ describe("NiveshmargDatafeed", () => {
     expect(requests).toContain("/api/gochart/symbols?q=XAUUSD");
     const search = await new Promise<any>((res) => feed.searchSymbols("gold", "", "", res));
     expect(search.items.map((i: any) => i.source_id)).toEqual(["OANDA:XAUUSD"]);
+  });
+
+  it("notifies 15m studies on the candle boundary, while 1m still gets every close", () => {
+    const handlers: { onBarClosed: (bar: unknown) => void }[] = [];
+    const closes: string[] = [];
+    const feed = new NiveshmargDatafeed(cfg, {
+      openSocket: (_id, handler) => {
+        handlers.push(handler);
+        return { disconnect() {} };
+      },
+      onBarClosed: (_id, timeframe) => closes.push(timeframe),
+    });
+    const info = { source_id: cfg.canonicalId };
+    feed.subscribeBars(info, "15m", () => {}, "quarter-hour");
+    feed.subscribeBars(info, "1m", () => {}, "minute");
+    const start = Math.floor(T0 / 900) * 900;
+    for (let minute = 0; minute < 15; minute++) {
+      const raw = { timestamp: iso(start + minute * 60), open: 1, high: 2, low: 1, close: 2, volume: 3 };
+      for (const handler of handlers) handler.onBarClosed(raw);
+    }
+    expect(closes.filter((timeframe) => timeframe === "15m")).toHaveLength(1);
+    expect(closes.filter((timeframe) => timeframe === "1m")).toHaveLength(15);
+    feed.destroy();
   });
 
   it("finds the canonical id of the stripped symbol GoCharting passes to subscribeBars", () => {

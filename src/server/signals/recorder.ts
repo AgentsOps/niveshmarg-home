@@ -39,9 +39,23 @@ export function periodOf(tf: string, nowSec: number): number {
 
 /** Compute one chart's studies and record their signals. */
 export async function recordChart(inst: Instrument, tf: string, now = Date.now()): Promise<SaveResult & { errors: string[] }> {
-  const studies = await Promise.allSettled([smcPayload(inst, tf, now), patternsPayload(inst, tf, null, now), priceActionPayload(inst, tf, now)]);
-  const errors = studies.flatMap((s) => (s.status === "rejected" ? [String((s.reason as Error)?.message || s.reason)] : []));
-  const rows = studies.flatMap((s) => (s.status === "fulfilled" ? rowsFromPayload(s.value, inst.id, tf) : []));
+  const studies = ["SMC/ICT", "Patterns", "Price action"];
+  const results = await Promise.allSettled([smcPayload(inst, tf, now), patternsPayload(inst, tf, null, now), priceActionPayload(inst, tf, now)]);
+  const errors: string[] = [];
+  const expectedOpen = (periodOf(tf, Math.floor(now / 1000)) - 1) * timeframeSeconds(tf);
+  const rows = results.flatMap((result, i) => {
+    if (result.status === "rejected") {
+      errors.push(String((result.reason as Error)?.message || result.reason));
+      return [];
+    }
+    // Binance spot is continuous. Metals can legitimately have no bar during a market break.
+    const through = result.value.confirmed_through;
+    if (inst.source === "binance" && (typeof through !== "number" || through < expectedOpen)) {
+      errors.push(`${studies[i]} is waiting for the expected closed ${tf} candle`);
+      return [];
+    }
+    return rowsFromPayload(result.value, inst.id, tf);
+  });
   const saved = await saveSignals(rows);
   return { ...saved, errors: [...new Set(errors)] };
 }
@@ -74,11 +88,13 @@ export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" |
       if (state.done.get(key) === period) continue;
       try {
         const r = await recordChart(inst, tf, now);
-        state.done.set(key, period);
-        state.doneAt?.set(key, now);
+        if (!r.errors.length) {
+          state.done.set(key, period);
+          state.doneAt?.set(key, now);
+        }
         recorded += r.inserted + r.updated;
         if (r.inserted) console.log(`[signals] ${inst.short} ${tf}: ${r.inserted} new`);
-        // a study that can't run (metals without an OANDA token) is said once, not every bar
+        // Retry incomplete work on the next tick, with one log for each change in the issue.
         const msg = r.errors.join("; ");
         if (msg && state.logged.get(key) !== msg) console.warn(`[signals] ${inst.short} ${tf}: ${msg}`);
         state.logged.set(key, msg);

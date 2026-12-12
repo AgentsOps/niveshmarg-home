@@ -265,6 +265,8 @@ function epochSeconds(value: unknown): number | null {
 export interface DatafeedHooks {
     /** A message for the page (no history yet, a failed request), or null to clear it. */
     onNotice?: (message: string | null) => void;
+    /** The SDK's initial history request has a non-empty page ready. */
+    onInitialHistory?: () => void;
     /** Opens the live socket; the default is the chart workspace's ChartWebSocket. */
     openSocket?: (canonicalId: string, handlers: { onTick: (t: any, o?: { snapshot?: boolean }) => void; onBarClosed: (b: any) => void; onReconnected: () => void }) => { disconnect(): void };
     fetchImpl?: typeof fetch;
@@ -272,7 +274,7 @@ export interface DatafeedHooks {
     onBar?: (canonicalId: string, timeframe: string, bar: Bar) => void;
     /** The live socket came back after a drop: bars closed meanwhile are only in the history. */
     onReconnected?: (canonicalId: string, timeframe: string) => void;
-    /** The feed closed a (1m) bar: the studies and signals can have changed (as the workspace's onBarClosed). */
+    /** The feed reached this subscription's candle boundary. */
     onBarClosed?: (canonicalId: string, timeframe: string) => void;
     /** A quoted market's tick carried its spread (OANDA metals): for Market info. */
     onQuote?: (canonicalId: string, spread: number) => void;
@@ -448,7 +450,10 @@ export class NiveshmargDatafeed {
             const newest = this.newest.get(key);
             if (!newest || last.time >= newest.time) this.newest.set(key, last);
         }
-        if (first) this.loads.set(key, (this.loads.get(key) || 0) + 1);
+        if (first) {
+            this.loads.set(key, (this.loads.get(key) || 0) + 1);
+            if (bars.length) this.hooks.onInitialHistory?.();
+        }
         // Any symbol's first page clears or sets the notice: edge only did this for the page's own
         // instrument, so an error notice stayed up after switching to another symbol that loaded
         if (first) this.hooks.onNotice?.(bars.length ? null : `No ${tf} history for ${canonicalId}.`);
@@ -483,6 +488,9 @@ export class NiveshmargDatafeed {
                 reseed();
                 const bar = foldClosedBar(state, raw, step);
                 if (bar) this.live(canonicalId, tf, bar, onRealtime);
+                const minuteStart = raw?.timestamp ? new Date(raw.timestamp).getTime() / 1000 : NaN;
+                const anchor = state.bar?.time ?? 0;
+                if ((minuteStart + 60 - anchor) % step !== 0) return;
                 try {
                     this.hooks.onBarClosed?.(canonicalId, tf);
                 } catch (err) {

@@ -2,10 +2,47 @@
  * The rail's foot: Market info's trend reasons (src/gochart/features/marketInfo.ts), Reset
  * settings (src/gochart/features/resetSettings.ts), and the Glossary's terms.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setFetcher } from "@/gochart/api";
+import { NiveshmargDatafeed, type PageConfig } from "@/gochart/datafeed";
+import { MarketData } from "@/gochart/features/data";
+import { ChartHub } from "@/gochart/hub";
 import { GLOSSARY, filterGlossary } from "@/gochart/features/glossary";
 import { trendReasons } from "@/gochart/features/marketInfo";
 import { SETTINGS_KEYS, clearSettings } from "@/gochart/features/resetSettings";
+
+describe("shared study requests", () => {
+  const cfg: PageConfig = {
+    canonicalId: "BINANCE:BTCUSDT", symbol: "BTCUSDT", name: "Bitcoin / TetherUS", venue: "BINANCE", assetClass: "CRYPTO",
+    interval: "15m", intervalFromUrl: false, intervals: ["15m", "1h"], session: { continuous: true }, themePref: "auto", tickSize: 0.01, licenseKey: "test",
+  };
+
+  afterEach(() => setFetcher(null));
+
+  it("shares a pending request with forced refreshes and keeps a replacement when the previous request fails", async () => {
+    const first = Promise.withResolvers<Response>();
+    const next = Promise.withResolvers<Response>();
+    const fetcher = vi.fn<typeof fetch>().mockReturnValueOnce(first.promise).mockReturnValueOnce(next.promise);
+    setFetcher(fetcher);
+    const hub = new ChartHub(cfg, null, new NiveshmargDatafeed(cfg));
+    const data = new MarketData(hub);
+
+    const pending = data.patterns();
+    expect(data.patterns(true)).toBe(pending);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    hub.emit("candles");
+    const replacement = data.patterns(true);
+    first.reject(new Error("obsolete request"));
+    await expect(pending).rejects.toThrow("obsolete request");
+    expect(data.patterns()).toBe(replacement);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    next.resolve(Response.json({ signals: [] }));
+    await expect(replacement).resolves.toEqual({ signals: [] });
+    data.destroy();
+    hub.destroy();
+  });
+});
 
 describe("market info", () => {
   it("writes out why a timeframe trends", () => {

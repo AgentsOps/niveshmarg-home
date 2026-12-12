@@ -5,7 +5,7 @@
  */
 import type { Instrument } from "@/lib/gochart/instruments";
 import { fetchBinanceKlines } from "./binance";
-import type { Candle } from "./candles";
+import { timeframeSeconds, type Candle } from "./candles";
 import { fetchOandaCandles } from "./oanda";
 
 export const MAX_HISTORY_BARS = 5000;
@@ -36,8 +36,13 @@ export function getHistory(inst: Instrument, tf: string, limit: number, before: 
   const hit = cache.get(key);
   if (hit && now - hit.at < hit.ttl) return hit.candles;
   const candles = sourceFetch(inst, tf, rows, before);
-  cache.set(key, { at: now, ttl: before === null ? LATEST_TTL_MS : OLDER_TTL_MS, candles });
-  candles.catch(() => cache.delete(key)); // a failure is never cached
+  const stepMs = timeframeSeconds(tf) * 1000;
+  // A snapshot fetched just before the boundary should never serve as the next period's latest page.
+  const ttl = before === null ? Math.min(LATEST_TTL_MS, stepMs - now % stepMs) : OLDER_TTL_MS;
+  cache.set(key, { at: now, ttl, candles });
+  candles.catch(() => {
+    if (cache.get(key)?.candles === candles) cache.delete(key);
+  });
   while (cache.size > MAX_ENTRIES) {
     const oldest = cache.keys().next().value;
     if (oldest === undefined) break;
