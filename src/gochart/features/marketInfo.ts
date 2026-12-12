@@ -17,10 +17,8 @@
  */
 import { enc, getJson } from '../api';
 import type { ChartHub } from '../hub';
-import { binanceStreams } from '../live/binance';
 import { fill, fmt, h } from '../ui/dom';
 import type { Panel, PanelHead } from '../ui/shell';
-import { instrumentById } from '@/lib/gochart/instruments';
 import { toGoChartingInterval } from '@/lib/gochart/instruments';
 
 const REFRESH_MS = 60_000;
@@ -28,7 +26,6 @@ const ARROW: Record<string, string> = { up: '▲', down: '▼', mixed: '◆' };
 const TF_LABEL: Record<string, string> = { '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1D' };
 const TREND_WORD: Record<string, string> = { up: 'Uptrend', down: 'Downtrend', mixed: 'Mixed' };
 
-const compact = (v: number, digits = 2) => new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits }).format(v);
 const signed = (v: number, digits = 2) => `${v >= 0 ? '+' : ''}${v.toFixed(digits)}%`;
 const tone = (v: number) => (v >= 0 ? 'gcx-up' : 'gcx-down');
 
@@ -65,7 +62,7 @@ export class MarketInfoPanel implements Panel {
     private trend = h('div', { class: 'gcx-mi-trend', role: 'group', 'aria-label': 'Trend by timeframe' });
     private market = h('dl', { class: 'gcx-kv' });
     private futures = h('dl', { class: 'gcx-kv' });
-    private futuresLabel = h('div', { class: 'gcx-label', hidden: true }, 'Binance futures');
+    private futuresLabel = h('div', { class: 'gcx-label', hidden: true }, 'Crypto stats');
     private note = h('div', { class: 'gcx-note', style: { marginTop: '16px' } });
     private spread: number | null = null;
     private mtf: any = null;
@@ -143,16 +140,9 @@ export class MarketInfoPanel implements Panel {
         this.render();
     }
 
-    /** Crypto: Binance's 24-hour ticker, live. */
     private watchTicker(): void {
         this.offTicker?.();
         this.offTicker = null;
-        const inst = instrumentById(this.hub.canonicalId);
-        if (inst?.source !== 'binance') return;
-        this.offTicker = binanceStreams().subscribe(`${inst.sourceSymbol.toLowerCase()}@ticker`, (data) => {
-            this.tick = data;
-            this.renderMarket();
-        });
     }
 
     private render(): void {
@@ -198,23 +188,11 @@ export class MarketInfoPanel implements Panel {
     }
 
     private renderMarket(): void {
-        const inst = instrumentById(this.hub.canonicalId);
         const d = this.hub.decimals;
         const c = this.ctx;
         const day = c?.day;
         const cells: Node[] = [];
-        if (inst?.source === 'binance') {
-            const t = this.tick;
-            if (t) {
-                const pct = Number(t.P);
-                cells.push(
-                    ...cell('24h change', h('span', { class: tone(pct) }, signed(pct)), 'Binance spot, last 24 hours'),
-                    ...cell('24h volume', `${compact(Number(t.q), 2)} ${inst.quote}`, `${compact(Number(t.v), 2)} ${inst.unit} traded in 24 hours`),
-                    ...cell('24h high', fmt.price(Number(t.h), d)),
-                    ...cell('24h low', fmt.price(Number(t.l), d)),
-                );
-            }
-        } else if (day && day.change_pct !== null) {
+        if (day && day.change_pct !== null) {
             cells.push(...cell('Day change', h('span', { class: tone(day.change_pct) }, signed(day.change_pct)), 'Change since the prior daily close'));
         }
         if (day && day.range_atr !== null) {
@@ -223,33 +201,19 @@ export class MarketInfoPanel implements Panel {
         if (this.spread !== null && Number.isFinite(this.spread)) {
             cells.push(...cell('Spread', fmt.price(this.spread, d), 'Best ask minus best bid, live from OANDA'));
         }
+        if (c?.venue) {
+            cells.push(...cell('Source', `${c.venue}${c.quote ? ` · ${c.quote}` : ''}`));
+        }
         if (c?.session) {
             cells.push(...cell('Market', h('span', { class: `gcx-tag ${c.session.open ? 'is-up' : ''}` }, c.session.open ? 'Open' : 'Closed'),
                 c.session.reason || 'OANDA: Sunday 18:00 to Friday 17:00 New York time'));
         }
-        fill(this.market, cells.length ? cells : h('div', { class: 'gcx-item-sub', style: { gridColumn: '1 / -1' } }, c === null && !this.tick ? 'Loading…' : 'No market data.'));
+        fill(this.market, cells.length ? cells : h('div', { class: 'gcx-item-sub', style: { gridColumn: '1 / -1' } }, c === null ? 'Loading…' : 'No market data.'));
 
-        const f = c?.futures;
-        const fut: Node[] = [];
-        if (f) {
-            if (f.funding_rate_pct !== null) {
-                fut.push(...cell('Funding', h('span', null, h('span', { class: tone(f.funding_rate_pct) }, `${f.funding_rate_pct.toFixed(4)}%`), f.next_funding_time ? ` · ${countdown(f.next_funding_time)}` : ''),
-                    'USDⓈ-M perpetual: last funding rate, paid every 8 hours (positive: longs pay shorts), and the time to the next'));
-            }
-            if (f.open_interest !== null) {
-                fut.push(...cell('Open interest', h('span', null, `${compact(f.open_interest)} ${inst?.unit || ''}`,
-                    f.open_interest_change_pct !== null ? h('span', { class: tone(f.open_interest_change_pct) }, ` ${signed(f.open_interest_change_pct, 1)}`) : null),
-                    'USDⓈ-M perpetual: open interest, and its change over 24 hours'));
-            }
-            if (f.long_short_ratio !== null) {
-                fut.push(...cell('Long / short', `${f.long_short_ratio.toFixed(2)}${f.long_pct !== null ? ` (${Math.round(f.long_pct)}% long)` : ''}`,
-                    'USDⓈ-M perpetual: accounts long against accounts short (last 5 minutes)'));
-            }
-        }
-        this.futuresLabel.hidden = !fut.length;
-        fill(this.futures, fut);
-        this.note.textContent = c?.futures_error ? `Futures data unavailable: ${c.futures_error}` : '';
-        this.note.hidden = !c?.futures_error;
+        this.futuresLabel.hidden = true;
+        fill(this.futures, []);
+        this.note.textContent = '';
+        this.note.hidden = true;
     }
 
     destroy(): void {

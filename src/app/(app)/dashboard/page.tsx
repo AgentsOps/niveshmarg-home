@@ -102,7 +102,7 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={greeting()}
         title={`Welcome back, ${user.name.split(" ")[0]}`}
-        lead="Your portfolio at live Binance prices, the coins you watch and today's chart signals."
+        lead="Your portfolio at live crypto prices, the coins you watch and today's chart signals."
         actions={
           <ButtonLink href="/go/chart" icon="chart" variant="secondary" prefetch={false}>
             Open chart

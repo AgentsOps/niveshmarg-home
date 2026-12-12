@@ -1,4 +1,4 @@
-/** What the portfolio pages need: the user's trades, live prices and the summary from them. */
+/** What the portfolio pages need: the user's trades, live Delta Exchange prices and summary. */
 import "server-only";
 import { computePositions, type Trade } from "@/lib/portfolio/positions";
 import { summarize, type Quote, type Summary } from "@/lib/portfolio/summary";
@@ -7,14 +7,10 @@ import { getMarketTickers } from "@/server/market/tickers";
 import { listTrades } from "./store";
 
 export interface PortfolioData {
-  /** Every trade of the user's, newest first. */
   trades: Trade[];
-  /** Live price by pair, for the transaction dialog. */
   prices: Record<string, number>;
-  /** Price and 24h change by pair. */
   quotes: Record<string, Quote>;
   summary: Summary;
-  /** False when Binance couldn't be reached (values are then missing). */
   pricesLoaded: boolean;
 }
 
@@ -24,10 +20,23 @@ export async function loadPortfolio(userId: number, now = Date.now()): Promise<P
   const db = await authDb();
   if (!db) throw new Error("No database configured.");
   const [trades, tickers] = await Promise.all([listTrades(db, userId), getMarketTickers()]);
-  const quotes = new Map<string, Quote>(tickers.map((t) => [t.pair, { price: t.price, changePct: t.changePct }]));
+  const quotes = new Map<string, Quote>();
+  const prices: Record<string, number> = {};
+  for (const t of tickers) {
+    const q = { price: t.price, changePct: t.changePct };
+    quotes.set(t.pair, q);
+    prices[t.pair] = t.price;
+    // Also index legacy *USDT / *-USD / CRYPTO:* keys so existing saved transactions value seamlessly
+    if (t.symbol) {
+      for (const alias of [`${t.symbol}USDT`, `${t.symbol}-USD`, `CRYPTO:${t.pair}`]) {
+        quotes.set(alias, q);
+        prices[alias] = t.price;
+      }
+    }
+  }
   return {
     trades,
-    prices: Object.fromEntries(tickers.map((t) => [t.pair, t.price])),
+    prices,
     quotes: Object.fromEntries(quotes),
     summary: summarize(
       computePositions(trades),
@@ -37,4 +46,3 @@ export async function loadPortfolio(userId: number, now = Date.now()): Promise<P
     pricesLoaded: tickers.length > 0,
   };
 }
-

@@ -39,9 +39,9 @@ export async function recordChart(inst: Instrument, tf: string, now = Date.now()
       errors.push(String((result.reason as Error)?.message || result.reason));
       return [];
     }
-    // Binance spot is continuous. Metals can legitimately have no bar during a market break.
+    // Crypto on Delta Exchange is continuous. Metals can legitimately have no bar during a market break.
     const through = result.value.confirmed_through;
-    if (inst.source === "binance" && (typeof through !== "number" || through < expectedOpen)) {
+    if (inst.source === "delta" && (typeof through !== "number" || through < expectedOpen)) {
       errors.push(`${studies[i]} is waiting for the expected closed ${tf} candle`);
       return [];
     }

@@ -366,6 +366,104 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "011_crypto_market_catalogue",
+    sql: `
+      CREATE TABLE market_catalogue_runs (
+        id                    bigserial PRIMARY KEY,
+        provider              text NOT NULL CHECK (provider IN ('yfinance', 'binance')),
+        region                text NOT NULL DEFAULT 'US',
+        quote_currency        text NOT NULL DEFAULT 'USD',
+        status                text NOT NULL CHECK (status IN ('running', 'published', 'failed', 'partial')),
+        reported_total        integer,
+        discovered_count      integer NOT NULL DEFAULT 0,
+        snapshot_count        integer NOT NULL DEFAULT 0,
+        history_count         integer NOT NULL DEFAULT 0,
+        stream_verified_count integer NOT NULL DEFAULT 0,
+        error                 text,
+        started_at            timestamptz NOT NULL DEFAULT now(),
+        finished_at           timestamptz
+      );
+      CREATE INDEX market_catalogue_runs_lookup
+        ON market_catalogue_runs (provider, region, quote_currency, started_at DESC);
+
+      CREATE TABLE market_assets (
+        asset_id   text PRIMARY KEY,
+        name       text NOT NULL,
+        category   text,
+        icon_url   text,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+
+      CREATE TABLE market_instruments (
+        market_id          text PRIMARY KEY,
+        asset_id           text NOT NULL REFERENCES market_assets (asset_id) ON DELETE CASCADE,
+        base_symbol        text NOT NULL,
+        quote_currency     text NOT NULL,
+        name               text NOT NULL,
+        category           text,
+        region             text NOT NULL DEFAULT 'US',
+        asset_class        text NOT NULL DEFAULT 'CRYPTO' CHECK (asset_class IN ('CRYPTO', 'METAL')),
+        tick_size          double precision,
+        icon_url           text,
+        market_cap         double precision,
+        rank               integer,
+        in_catalogue       boolean NOT NULL DEFAULT true,
+        snapshot_available boolean NOT NULL DEFAULT false,
+        history_available  boolean NOT NULL DEFAULT false,
+        stream_coverage    text NOT NULL DEFAULT 'unknown'
+                             CHECK (stream_coverage IN ('unknown', 'verified', 'snapshot_only', 'unavailable')),
+        last_snapshot      jsonb,
+        snapshot_at        timestamptz,
+        catalogue_run_id   bigint REFERENCES market_catalogue_runs (id) ON DELETE SET NULL,
+        published_at       timestamptz,
+        created_at         timestamptz NOT NULL DEFAULT now(),
+        updated_at         timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX market_instruments_browse
+        ON market_instruments (in_catalogue, quote_currency, rank NULLS LAST, market_id);
+      CREATE INDEX market_instruments_mcap
+        ON market_instruments (in_catalogue, quote_currency, market_cap DESC NULLS LAST);
+      CREATE INDEX market_instruments_base
+        ON market_instruments (base_symbol);
+
+      CREATE TABLE market_provider_mappings (
+        market_id     text NOT NULL REFERENCES market_instruments (market_id) ON DELETE CASCADE,
+        provider      text NOT NULL CHECK (provider IN ('yfinance', 'binance', 'oanda')),
+        source_symbol text NOT NULL,
+        venue         text NOT NULL,
+        venue_name    text NOT NULL,
+        enabled       boolean NOT NULL DEFAULT true,
+        priority      integer NOT NULL DEFAULT 100,
+        metadata      jsonb NOT NULL DEFAULT '{}',
+        PRIMARY KEY (market_id, provider),
+        UNIQUE (provider, source_symbol)
+      );
+
+      CREATE TABLE market_aliases (
+        alias      text PRIMARY KEY,
+        market_id  text NOT NULL REFERENCES market_instruments (market_id) ON DELETE CASCADE,
+        alias_kind text NOT NULL DEFAULT 'legacy'
+      );
+      CREATE INDEX market_aliases_market ON market_aliases (market_id);
+    `,
+  },
+  {
+    id: "012_delta_crypto_market",
+    sql: `
+      ALTER TABLE market_catalogue_runs DROP CONSTRAINT IF EXISTS market_catalogue_runs_provider_check;
+      ALTER TABLE market_catalogue_runs ADD CONSTRAINT market_catalogue_runs_provider_check
+        CHECK (provider IN ('delta', 'yfinance', 'binance'));
+
+      ALTER TABLE market_provider_mappings DROP CONSTRAINT IF EXISTS market_provider_mappings_provider_check;
+      ALTER TABLE market_provider_mappings ADD CONSTRAINT market_provider_mappings_provider_check
+        CHECK (provider IN ('delta', 'yfinance', 'binance', 'oanda'));
+
+      UPDATE market_provider_mappings SET enabled = false WHERE provider IN ('yfinance', 'binance');
+      UPDATE market_instruments SET in_catalogue = false WHERE market_id LIKE 'CRYPTO:%-USD' OR market_id LIKE 'BINANCE:%';
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

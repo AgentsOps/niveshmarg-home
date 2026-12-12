@@ -69,7 +69,7 @@ describe("market rows", () => {
 describe("signal filters", () => {
   it("reads known values and drops the rest", () => {
     const f = parseSignalFilter({ inst: "eth", tf: "15m", source: "smc", status: "open", from: "2026-12-01", to: "2026-12-02", page: "3" });
-    expect(f).toMatchObject({ canonicalId: "BINANCE:ETHUSDT", timeframe: "15m", source: "SMC", statuses: ["DETECTED", "ACTIVE"], page: 3 });
+    expect(f).toMatchObject({ canonicalId: "CRYPTO:ETHUSD", timeframe: "15m", source: "SMC", statuses: ["DETECTED", "ACTIVE"], page: 3 });
     expect(f.from).toBe(Date.parse("2026-12-01T00:00:00+05:30"));
     expect(f.to).toBe(Date.parse("2026-12-03T00:00:00+05:30")); // "to" includes its day
     const junk = parseSignalFilter(new URLSearchParams("inst=DOGE&tf=7m&source=X&status=won&from=yesterday&page=-4"));

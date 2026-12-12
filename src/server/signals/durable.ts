@@ -6,7 +6,7 @@ import { latestIctSignals } from "@/lib/quant/ict";
 import { buildMorePatternsPayload } from "@/lib/quant/morePatterns";
 import { latestPriceActionSignals } from "@/lib/quant/priceAction";
 import { bracketExit, buildSmcOverlayPayload, TRACK_RECORD_MAX_HOLD } from "@/lib/quant/smc";
-import { fetchBinanceKlines } from "../market/binance";
+import { fetchDeltaCandles } from "../market/delta";
 import type { Candle } from "../market/candles";
 import { PATTERN_CHART_BARS, SMC_ANALYSIS_BARS, WIN_RATE_BARS, patternOptions, smcParams } from "../market/studies";
 import { insertSignal, rowsFromPayload, type SignalRow, type SignalSource } from "./store";
@@ -171,7 +171,7 @@ async function recordWindow(
   const step = timeframeSeconds(tf);
   const end = Math.min(latest, start + (BATCH_BARS - 1) * step);
   const count = WARMUP + (end - start) / step;
-  const history = inputs.history ?? ((instrument, interval, limit, before) => fetchBinanceKlines(instrument.sourceSymbol, interval, limit, before));
+  const history = inputs.history ?? ((instrument, interval, limit, before) => fetchDeltaCandles(instrument.sourceSymbol, interval, limit, before));
   const candles = (await history(inst, tf, count, end + step)).filter((bar) => bar.complete !== false && bar.time <= end);
   const indexes = new Map<number, { index: number; contiguous: number }>();
   let contiguous = 0;

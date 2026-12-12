@@ -17,8 +17,8 @@ export const SECURITY_HEADERS: { key: string; value: string }[] = [
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
 ];
 
-/** Binance's market-data streams, which the ticker tape and the chart open from the browser. */
-export const BINANCE_STREAMS = ["wss://data-stream.binance.vision", "wss://stream.binance.com:443"];
+/** Live crypto & metals WebSockets connect to same-origin `/ws/live/`, so `'self'` suffices. */
+export const CRYPTO_STREAMS: string[] = [];
 
 /**
  * What the GoCharting SDK loads besides its own script's origin (seen in Chrome's CSP reports):
@@ -29,6 +29,8 @@ export const CHART_EXTRA = ["https://www.gocharting.com", "https://maxcdn.bootst
 /** Google Analytics 4 (loaded by the root layout), as Google's CSP guide lists it. */
 const GA_CONNECT = ["https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com"];
 const GA_IMG = ["https://*.google-analytics.com", "https://*.googletagmanager.com"];
+/** Coin icons served locally or via approved static CDN. */
+const COIN_IMG = ["https://s2.coinmarketcap.com"];
 
 export interface CspOptions {
   /** This request's nonce (base64). */
@@ -57,9 +59,9 @@ export function contentSecurityPolicy({ nonce, scriptHashes, dev = false, chartO
     ["default-src", ["'self'"]],
     ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...scriptHashes.map((h) => `'${h}'`), ...(dev || chartOrigin ? ["'unsafe-eval'"] : [])]],
     ["style-src", ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", ...chart]],
-    ["img-src", ["'self'", "data:", "blob:", ...GA_IMG, ...chart]],
+    ["img-src", ["'self'", "data:", "blob:", ...GA_IMG, ...COIN_IMG, ...chart]],
     ["font-src", ["'self'", "data:", "https://fonts.gstatic.com", ...chart]],
-    ["connect-src", ["'self'", ...BINANCE_STREAMS, ...GA_CONNECT, ...chart, ...(dev ? ["ws:"] : [])]],
+    ["connect-src", ["'self'", ...GA_CONNECT, ...chart, ...(dev ? ["ws:"] : [])]],
     ["worker-src", ["'self'", "blob:"]],
     ["frame-src", ["'self'", ...chart]],
     ["object-src", ["'none'"]],

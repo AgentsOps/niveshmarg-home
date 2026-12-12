@@ -16,7 +16,7 @@ import { findInstrument } from "@/lib/gochart/instruments";
 import type { Bar } from "@/lib/quant/core";
 import { latestStudySignals, type StudyConfig } from "@/lib/quant/studyEvents";
 
-const BTC = "BINANCE:BTCUSDT";
+const BTC = "CRYPTO:BTCUSD";
 const PATTERN = {
   id: "pat_head_shoulders_bear_1796925600", symbol: BTC, action: "SELL", direction: "SHORT", signal_price: 47430.58, entry_price: 47430.58, stop_loss: 48823.55,
   tp1: 43753.12, tp2: 41914.38, quality: 70.3, pattern: "H&S top", pattern_key: "head_shoulders", time: 1796925600, signal_time: 1796925600,
@@ -63,7 +63,7 @@ describe("the recorder", () => {
     expect(usesDurableRecorder(pilot, BTC, "15m")).toBe(true);
     expect(usesDurableRecorder(pilot, BTC, "1h")).toBe(false);
     expect(usesDurableRecorder(pilot, BTC, "4h")).toBe(false);
-    expect(usesDurableRecorder(pilot, "BINANCE:SOLUSDT", "15m")).toBe(false);
+    expect(usesDurableRecorder(pilot, "CRYPTO:SOLUSD", "15m")).toBe(false);
     const webOnly = recorderConfig({ DATABASE_URL: "postgres://x", SIGNAL_RECORDER: "off", SIGNAL_RECORDER_DURABLE: "on" });
     expect(webOnly.enabled).toBe(false);
     expect(usesDurableRecorder(webOnly, BTC, "15m")).toBe(true);

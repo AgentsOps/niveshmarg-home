@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { SECURITY_HEADERS } from "./src/lib/security/headers";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["undici"],
+  serverExternalPackages: ["undici", "ws"],
   // No X-Powered-By: Next.js
   poweredByHeader: false,
   // nosniff, referrer, framing, permissions, COOP and HSTS on every response; the signed-in

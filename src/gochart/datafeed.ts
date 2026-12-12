@@ -157,8 +157,7 @@ export function foldLiveTick(state: LiveState, tick: any, stepSeconds: number, s
     state.lastTickMs = tickMs;
 
     const t = Math.floor(tickMs / 1000);
-    const anchor = state.bar ? state.bar.time : 0;
-    const barStart = anchor + Math.floor((t - anchor) / stepSeconds) * stepSeconds;
+    const barStart = stepSeconds <= 86400 ? Math.floor(t / stepSeconds) * stepSeconds : (state.bar ? state.bar.time : 0) + Math.floor((t - (state.bar ? state.bar.time : 0)) / stepSeconds) * stepSeconds;
     if (state.bar && barStart < state.bar.time) return null;
 
     // On 1m the feed sends the bar it is building: its open/high/low are true from before the page loaded
@@ -236,7 +235,7 @@ export function buildSymbolInfo(info: InstrumentInfo, session: SessionConfig, in
         volume_size_increment: 1,
         max_tick_precision: precisionOf(tick),
         max_volume_precision: 0,
-        quote_currency: known ? known.quote : continuous ? 'USD' : 'INR',
+        quote_currency: known ? known.quote : ticker.endsWith('USDT') ? 'USDT' : ticker.includes('-') ? ticker.split('-').pop()! : continuous ? 'USD' : 'INR',
         supports: { footprint: false },
         exchange_info: {
             name: info.venue.toLowerCase(),

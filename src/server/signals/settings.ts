@@ -20,6 +20,6 @@ export function recorderConfig(env: Record<string, string | undefined> = process
 }
 
 export function usesDurableRecorder(config: RecorderConfig, id: string, tf: string): boolean {
-  return config.durable && (id === "BINANCE:BTCUSDT" || id === "BINANCE:ETHUSDT") &&
+  return config.durable && (id === "CRYPTO:BTCUSD" || id === "CRYPTO:ETHUSD") &&
     (tf === "15m" || tf === "1h") && config.timeframes.includes(tf);
 }

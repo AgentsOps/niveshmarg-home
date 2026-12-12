@@ -143,7 +143,7 @@ export default function TransactionDialog({
               priceNote === "live"
                 ? "Live price. Change it to what you paid."
                 : priceNote === "past"
-                  ? "That minute's close on Binance."
+                  ? "That minute's close."
                   : priceNote === "loading"
                     ? "Looking up the price…"
                     : priceNote === "missing"

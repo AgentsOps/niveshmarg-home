@@ -5,9 +5,10 @@
  * rules skipped, with each pattern's backtested win rate.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { findInstrument, isTimeframe } from "@/lib/gochart/instruments";
+import { isTimeframe } from "@/lib/gochart/instruments";
 import { PATTERN_KEYS } from "@/lib/quant/chartPatterns";
 import { MORE_PATTERN_KEYS } from "@/lib/quant/morePatterns";
+import { resolveChartInstrument } from "@/server/market/resolve";
 import { errorResponse } from "@/server/market/routeErrors";
 import { recordPayloadSignals } from "@/server/signals/store";
 import { patternsPayload } from "@/server/market/studies";
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/
   const user = await requireApiUser();
   if (user instanceof Response) return user;
   const { id } = await ctx.params;
-  const inst = findInstrument(id);
+  const { instrument: inst } = await resolveChartInstrument(id);
   if (!inst) return NextResponse.json({ error: `No instrument ${id}.` }, { status: 404 });
   const q = request.nextUrl.searchParams;
   const tf = (q.get("tf") || "1d").toLowerCase();

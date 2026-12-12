@@ -6,9 +6,10 @@ export function istDayStart(now: number): number {
   return Math.floor((now + IST) / 86_400_000) * 86_400_000 - IST;
 }
 
-/** How a chart instrument reads in a list: BINANCE:BTCUSDT → BTC, OANDA:XAUUSD → XAUUSD. */
+/** How a chart instrument reads in a list: CRYPTO:BTC-USD → BTC, OANDA:XAUUSD → XAUUSD. */
 export function instrumentName(canonicalId: string): string {
   const [, sym = canonicalId] = canonicalId.split(":");
+  if (sym.endsWith("-USD")) return sym.slice(0, -4);
   return sym.endsWith("USDT") ? sym.slice(0, -4) : sym;
 }
 

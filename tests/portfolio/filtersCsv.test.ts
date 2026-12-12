@@ -20,7 +20,7 @@ describe("transaction filters", () => {
   it("reads coin, side and India-time days from the URL", () => {
     const f = parseFilter({ coin: "eth", side: "sell", from: "2026-12-01", to: "2026-12-10" });
     expect(f.values).toEqual({ coin: "ETH", side: "sell", from: "2026-12-01", to: "2026-12-10" });
-    expect(f.symbol).toBe("ETHUSDT");
+    expect(f.symbol).toBe("ETHUSD");
     expect(f.from).toBe(Date.parse("2026-11-30T18:30:00Z"));
     expect(f.to).toBe(Date.parse("2026-12-10T18:30:00Z")); // the end of the 10th, India time
   });

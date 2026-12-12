@@ -12,6 +12,7 @@ import { matchedReturns, pearson, rollingCorrelation } from "@/lib/quant/correla
 import { calendarPayload, resetCalendar } from "@/server/market/calendar";
 import { correlationPayload } from "@/server/market/correlation";
 import { forgetHistory } from "@/server/market/history";
+import * as deltaMod from "@/server/market/delta";
 
 const candles = (key: string): Bar[] => JSON.parse(readFileSync(join(__dirname, "fixtures", `candles_${key}.json`), "utf8"));
 
@@ -91,6 +92,7 @@ describe("the economic calendar", () => {
 
 describe("correlation", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -132,17 +134,11 @@ describe("correlation", () => {
     const hourly = candles("ETHUSDT_1h");
     // ETH moves with BTC (the same closes scaled); SOL opposite (their inverse)
     const shape = (rows: Bar[], sym: string) => rows.map((b) => {
-      const f = (v: number) => (sym === "ETHUSDT" ? v * 0.05 : sym === "SOLUSDT" ? 1e7 / v : v);
+      const f = (v: number) => (sym === "ETHUSD" ? v * 0.05 : sym === "SOLUSD" ? 1e7 / v : v);
       return { ...b, open: f(b.open), high: Math.max(f(b.high), f(b.low)), low: Math.min(f(b.high), f(b.low)), close: f(b.close) };
     });
-    vi.stubGlobal("fetch", async (url: string) => {
-      const u = new URL(url);
-      const sym = u.searchParams.get("symbol")!;
-      const tf = u.searchParams.get("interval")!;
-      const limit = Number(u.searchParams.get("limit"));
-      const rows = shape(tf === "1d" ? daily : hourly, sym).slice(-limit);
-      const body = rows.map((b) => [b.time * 1000, String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), b.time * 1000 + 1, "0", 1, "0", "0", "0"]);
-      return new Response(JSON.stringify(body), { status: 200 });
+    vi.spyOn(deltaMod, "fetchDeltaCandles").mockImplementation(async (sym, tf, limit = 1000) => {
+      return shape(tf === "1d" ? daily : hourly, sym).slice(-limit);
     });
     vi.stubEnv("OANDA_API_TOKEN", "");
     for (const id of ["btc", "eth", "sol"]) forgetHistory(findInstrument(id)!);

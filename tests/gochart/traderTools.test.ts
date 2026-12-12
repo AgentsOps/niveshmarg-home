@@ -9,7 +9,7 @@ import { findInstrument } from "@/lib/gochart/instruments";
 import { floorToStep, positionSize } from "@/lib/gochart/sizing";
 import type { Bar } from "@/lib/quant/core";
 import { agreement, ema, trendRead } from "@/lib/quant/trend";
-import { dayStats, futuresStats, metalsOpen } from "@/server/market/context";
+import { dayStats, metalsOpen } from "@/server/market/context";
 import { crosses, describe as describeAlert, newPatterns, newSignals, type PatternAlert, type SignalAlert } from "@/gochart/features/alerts";
 import { countdown } from "@/gochart/features/marketInfo";
 
@@ -111,29 +111,6 @@ describe("market context", () => {
     expect(s.range_atr).toBeCloseTo((s.high - s.low) / s.atr14!, 9);
     expect(s.change_pct).toBeCloseTo(((daily.at(-1)!.close - daily.at(-2)!.close) / daily.at(-2)!.close) * 100, 9);
     expect(dayStats([])).toBeNull();
-  });
-
-  it("reads Binance's futures stats and reports when they are unreachable", async () => {
-    vi.stubGlobal("fetch", async (url: string) => {
-      const body = url.includes("premiumIndex") ? { lastFundingRate: "0.00010000", nextFundingTime: 1796976000000, markPrice: "46500.1" }
-        : url.includes("openInterestHist") ? [{ sumOpenInterest: "100000" }, { sumOpenInterest: "103000" }]
-          : url.includes("openInterest") ? { openInterest: "102000" }
-            : [{ longShortRatio: "1.5", longAccount: "0.6", shortAccount: "0.4" }];
-      return new Response(JSON.stringify(body), { status: 200 });
-    });
-    const { futures, error } = await futuresStats("BTCUSDT");
-    expect(error).toBeNull();
-    expect(futures.funding_rate_pct).toBeCloseTo(0.01, 9);
-    expect(futures.next_funding_time).toBe(1796976000);
-    expect(futures.open_interest_change_pct).toBeCloseTo(2, 9);
-    expect(futures).toMatchObject({ open_interest: 102000, long_short_ratio: 1.5, long_pct: 60 });
-
-    vi.stubGlobal("fetch", async () => {
-      throw new Error("connect ETIMEDOUT");
-    });
-    const down = await futuresStats("BTCUSDT");
-    expect(down.error).toMatch(/unreachable/);
-    expect(Object.values(down.futures).every((v) => v === null)).toBe(true);
   });
 
   it("counts down to the next funding", () => {

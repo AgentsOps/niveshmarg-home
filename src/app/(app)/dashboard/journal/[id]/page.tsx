@@ -28,8 +28,8 @@ import {
   type DetailOrder,
   type TradeDetail,
 } from "@/server/journal/store";
-import { binanceGet } from "@/server/market/binance";
-import { fetchWithTimeout } from "@/server/market/candles";
+import { toDeltaSymbol } from "@/lib/crypto/coins";
+import { fetchDeltaQuotes } from "@/server/market/delta";
 
 export const metadata: Metadata = { title: "Journal trade", robots: { index: false, follow: false } };
 
@@ -68,9 +68,7 @@ function duration(trade: TradeDetail): string {
 }
 
 async function OpenMark({ pair, trade }: { pair: string; trade: TradeDetail }) {
-  const quote = (await binanceGet(`/api/v3/ticker/price?symbol=${encodeURIComponent(pair)}`, (url) =>
-    fetchWithTimeout(url, {}, 2000),
-  ).catch(() => null)) as { price?: string } | null;
+  const [quote] = await fetchDeltaQuotes([toDeltaSymbol(pair)]).catch(() => []);
   const last = Number(quote?.price);
   if (!(last > 0) || !Number.isFinite(last)) return null;
   const unrealised =
@@ -78,8 +76,8 @@ async function OpenMark({ pair, trade }: { pair: string; trade: TradeDetail }) {
   return (
     <KeyValue
       items={[
-        ["Binance spot mark", money(last, "USDT")],
-        ["Unrealised P&L at spot mark", money(unrealised, "USDT")],
+        ["Crypto spot mark", money(last, "USD")],
+        ["Unrealised P&L at spot mark", money(unrealised, "USD")],
       ]}
     />
   );
@@ -102,9 +100,7 @@ export default async function JournalTradePage({ params }: PageProps<"/dashboard
     findInstrument(encodeURIComponent(trade.symbol)) ??
     (trade.base ? findInstrument(encodeURIComponent(trade.base + (trade.quote ?? ""))) : null);
   const markPair =
-    trade.currency === "USDT" &&
-    instrument?.source === "binance" &&
-    instrument.sourceSymbol.endsWith("USDT") &&
+    instrument?.source === "delta" &&
     trade.market !== "option" &&
     trade.status === "open" &&
     trade.openEntryAvg !== null

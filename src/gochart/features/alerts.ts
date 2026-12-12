@@ -9,17 +9,15 @@
  * - Signal: a new pattern, SMC or price action signal on an instrument and interval.
  * - Pattern: a chart pattern detected on an instrument and interval (with or without a trade).
  *
- * Prices come from Binance's stream for crypto (the tab's one connection) and from this app's
- * live route for metals; signals and patterns from the study APIs, checked every minute. An alert
- * shows a toast, plays a short sound (switchable) and, once allowed, a browser notification
- * (tagged, so two open tabs show one). Alerts and the last 30 fired are kept per browser
- * (localStorage) and follow edits made in another tab. Alerts with every tab closed need a server
- * and push delivery: later, not now.
+ * Prices come from this app's shared same-origin `/ws/live/` WebSocket via ChartWebSocket
+ * (one connection per symbol shared with the chart); signals and patterns from the study APIs,
+ * checked every minute. An alert shows a toast, plays a short sound (switchable) and, once allowed,
+ * a browser notification (tagged, so two open tabs show one). Alerts and the last 30 fired are kept
+ * per browser (localStorage) and follow edits made in another tab.
  */
 import { enc, getJson } from '../api';
 import type { ChartHub } from '../hub';
-import { binanceStreams } from '../live/binance';
-import { liveUrl } from '../live/sse';
+import { chartFeeds } from '../live/chartWs';
 import { fill, fmt, h, icon } from '../ui/dom';
 import { ICONS } from '../ui/icons';
 import type { Panel, PanelHead } from '../ui/shell';
@@ -236,21 +234,20 @@ export class AlertEngine {
         }
         for (const symbol of wanted) {
             if (this.watchers.has(symbol)) continue;
-            const inst = instrumentById(symbol);
-            if (!inst) continue;
-            if (inst.source === 'binance') {
-                this.watchers.set(symbol, binanceStreams().subscribe(`${inst.sourceSymbol.toLowerCase()}@aggTrade`, (d) => this.onPrice(symbol, Number(d?.p))));
-            } else if (typeof EventSource !== 'undefined') {
-                const source = new EventSource(liveUrl(symbol));
-                source.addEventListener('tick', (ev) => {
-                    try {
-                        this.onPrice(symbol, Number(JSON.parse(String((ev as MessageEvent).data)).price));
-                    } catch {
-                        /* not a tick */
+            const handle = chartFeeds().subscribe(symbol, {
+                onTick: (data, opts) => {
+                    const price = Number(data?.price);
+                    if (!Number.isFinite(price) || price <= 0 || data?.stale) return;
+                    if (opts?.snapshot || data?.snapshot) {
+                        this.last.set(symbol, price);
+                        return;
                     }
-                });
-                this.watchers.set(symbol, () => source.close());
-            }
+                    this.onPrice(symbol, price);
+                },
+                onBarClosed: () => {},
+                onReconnected: () => {},
+            });
+            this.watchers.set(symbol, () => handle.disconnect());
         }
     }
 

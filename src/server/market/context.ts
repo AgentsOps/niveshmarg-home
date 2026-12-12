@@ -1,29 +1,18 @@
 /**
- * What the Market info drawer shows (docs/plans/gochart-trader-tools.md §5.3–5.4):
- *
- * - mtfPayload: the trend on 5m, 15m, 1h, 4h and 1d from each one's closed bars
- *   (src/lib/quant/trend.ts), read from the history cache.
- * - contextPayload: today's range against the 14-day ATR and the change since the prior daily
- *   close for every instrument; for crypto, Binance USDⓈ-M futures' funding rate (and the time
- *   to the next funding), open interest with its 24-hour change, and the long/short account
- *   ratio, from Binance's public futures REST (no key); for metals, whether OANDA's market is
- *   open (Sunday 17:00 to Friday 17:00 New York time, with the daily 17:00–18:00 break).
- *
- * Binance's futures API is blocked in some countries: each futures number is fetched on its own
- * and left null when it can't be had, with the reason in `futures_error`. Both payloads are kept
- * a minute per instrument.
+ * What the Market info drawer shows:
+ * - mtfPayload: trend on 5m, 15m, 1h, 4h and 1d from closed bars.
+ * - contextPayload: today's range against the 14-day ATR and change since prior daily close,
+ *   plus OANDA market hours for metals or Delta Exchange live stats for crypto.
  */
 import type { Instrument } from "@/lib/gochart/instruments";
 import { atr, type Bar } from "@/lib/quant/core";
 import { trendRead, type TrendRead } from "@/lib/quant/trend";
-import { fetchWithTimeout } from "./candles";
 import { getHistory } from "./history";
 import { lastBarClosed } from "./studies";
 
 export const MTF_TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d"] as const;
 const MTF_BARS = 400;
 const TTL_MS = 60_000;
-export const FAPI_BASE = "https://fapi.binance.com";
 
 type Store = Map<string, { at: number; value: Promise<any> }>;
 const g = globalThis as unknown as { __gochartContext?: Store };
@@ -51,7 +40,7 @@ export interface MtfPayload {
 
 /** The trend on each strip timeframe; a timeframe whose candles can't be read carries `error`. */
 export function mtfPayload(inst: Instrument, now = Date.now()): Promise<MtfPayload> {
-  return cached(`mtf|${inst.id}`, async () => {
+  return cached(`mtf|${inst.source}|${inst.id}`, async () => {
     const nowSec = Math.floor(now / 1000);
     const reads = await Promise.all(MTF_TIMEFRAMES.map(async (tf) => {
       try {
@@ -67,10 +56,7 @@ export function mtfPayload(inst: Instrument, now = Date.now()): Promise<MtfPaylo
   }, now);
 }
 
-/**
- * Whether OANDA's metals market is open at `nowMs`: from Sunday 17:00 to Friday 17:00 New York
- * time, closed for the daily break 17:00–18:00 (which also starts the week at 18:00 Sunday).
- */
+/** Whether OANDA's metals market is open at `nowMs`. */
 export function metalsOpen(nowMs: number): { open: boolean; reason: string } {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" })
     .formatToParts(new Date(nowMs));
@@ -103,79 +89,29 @@ export function dayStats(daily: Bar[]): { high: number; low: number; open: numbe
   };
 }
 
-async function fapi(path: string): Promise<any> {
-  const res = await fetchWithTimeout(`${FAPI_BASE}${path}`, { headers: { Accept: "application/json" }, cache: "no-store" }, 6000);
-  if (!res.ok) throw new Error(`Binance futures answered ${res.status}`);
-  return res.json();
-}
-
-export interface Futures {
-  funding_rate_pct: number | null;
-  next_funding_time: number | null;
-  mark_price: number | null;
-  open_interest: number | null;
-  open_interest_change_pct: number | null;
-  long_short_ratio: number | null;
-  long_pct: number | null;
-}
-
-/** The perpetual's funding, open interest and long/short ratio; each null when it can't be read. */
-export async function futuresStats(symbol: string): Promise<{ futures: Futures; error: string | null }> {
-  const q = `symbol=${encodeURIComponent(symbol)}`;
-  const [premium, oi, oiHist, ratio] = await Promise.allSettled([
-    fapi(`/fapi/v1/premiumIndex?${q}`),
-    fapi(`/fapi/v1/openInterest?${q}`),
-    fapi(`/futures/data/openInterestHist?${q}&period=1h&limit=25`),
-    fapi(`/futures/data/globalLongShortAccountRatio?${q}&period=5m&limit=1`),
-  ]);
-  const val = <T>(r: PromiseSettledResult<any>, pick: (v: any) => T): T | null => {
-    if (r.status !== "fulfilled") return null;
-    const v = pick(r.value);
-    return typeof v === "number" && Number.isFinite(v) ? v : null;
-  };
-  const hist = oiHist.status === "fulfilled" && Array.isArray(oiHist.value) ? oiHist.value : [];
-  const firstOi = hist.length ? Number(hist[0].sumOpenInterest) : NaN;
-  const nowOi = val(oi, (v) => Number(v.openInterest));
-  const row = ratio.status === "fulfilled" && Array.isArray(ratio.value) ? ratio.value[ratio.value.length - 1] : null;
-  const futures: Futures = {
-    funding_rate_pct: val(premium, (v) => Number(v.lastFundingRate) * 100),
-    next_funding_time: val(premium, (v) => Math.floor(Number(v.nextFundingTime) / 1000)),
-    mark_price: val(premium, (v) => Number(v.markPrice)),
-    open_interest: nowOi,
-    open_interest_change_pct: nowOi !== null && Number.isFinite(firstOi) && firstOi > 0 ? ((nowOi - firstOi) / firstOi) * 100 : null,
-    long_short_ratio: row && Number.isFinite(Number(row.longShortRatio)) ? Number(row.longShortRatio) : null,
-    long_pct: row && Number.isFinite(Number(row.longAccount)) ? Number(row.longAccount) * 100 : null,
-  };
-  const failed = [premium, oi, oiHist, ratio].filter((r) => r.status === "rejected") as PromiseRejectedResult[];
-  const error = failed.length === 4
-    ? `Binance futures data is unreachable from this server (${failed[0].reason instanceof Error ? failed[0].reason.message : String(failed[0].reason)}).`
-    : null;
-  return { futures, error };
-}
-
 /** Market info's market context for one instrument. */
 export function contextPayload(inst: Instrument, now = Date.now()): Promise<Record<string, any>> {
-  return cached(`ctx|${inst.id}`, async () => {
-    const [dailyRes, fut] = await Promise.allSettled([
-      getHistory(inst, "1d", 40, null),
-      inst.source === "binance" ? futuresStats(inst.sourceSymbol) : Promise.resolve(null),
-    ]);
-    // Fail only when nothing can be shown (metals' market hours need no prices)
-    const noFutures = fut.status === "rejected" || fut.value === null || fut.value.error !== null;
-    if (dailyRes.status === "rejected" && inst.source === "binance" && noFutures) throw dailyRes.reason;
-    const day = dailyRes.status === "fulfilled" ? dayStats(dailyRes.value) : null;
+  return cached(`ctx|${inst.source}|${inst.id}`, async () => {
+    let daily: Bar[] = [];
+    let dayError: string | null = null;
+    try {
+      daily = await getHistory(inst, "1d", 40, null);
+    } catch (err) {
+      if (inst.source !== "oanda") throw err;
+      dayError = err instanceof Error ? err.message : String(err);
+    }
+    const day = daily.length ? dayStats(daily) : null;
     const out: Record<string, any> = {
       canonical_id: inst.id,
       asset_class: inst.assetClass,
+      source: inst.source,
+      venue: inst.venueName,
+      quote: inst.quote,
       day,
-      day_error: dailyRes.status === "rejected" ? String(dailyRes.reason?.message || dailyRes.reason) : null,
+      day_error: dayError,
       computed_at: Math.floor(now / 1000),
     };
-    if (inst.source === "binance") {
-      const f = fut.status === "fulfilled" ? fut.value : null;
-      out.futures = f?.futures ?? null;
-      out.futures_error = f?.error ?? (fut.status === "rejected" ? String(fut.reason?.message || fut.reason) : null);
-    } else {
+    if (inst.assetClass === "METAL") {
       out.session = metalsOpen(now);
     }
     return out;

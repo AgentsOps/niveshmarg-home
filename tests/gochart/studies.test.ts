@@ -14,6 +14,7 @@ import { annotateWinRates, backtestWinRates, rateEntry, signalSetupKey, winRateT
 import { DEFAULT_SETUP_PARAMS } from "@/lib/quant/smc";
 import { forgetHistory } from "@/server/market/history";
 import { costPctFor, forgetStudies, isSessionDay, levelsPayload, patternsPayload, smcPayload } from "@/server/market/studies";
+import * as deltaMod from "@/server/market/delta";
 import { recordChart } from "@/server/signals/recorder";
 import { detectClosedCandleSignals } from "@/server/signals/durable";
 
@@ -91,26 +92,26 @@ describe("backtested win rates", () => {
 
 describe("the study service", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
     vi.useRealTimers();
   });
 
-  /** Serves the recorded candles as Binance klines, newest last, counting requests by interval. */
-  function stubBinance(sets: Record<string, Bar[]>) {
+  /** Serves the recorded candles via Delta Exchange history, newest last, counting requests by interval. */
+  function stubCandles(sets: Record<string, Bar[]>) {
     const calls: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      const u = new URL(url);
-      const tf = u.searchParams.get("interval")!;
+    vi.spyOn(deltaMod, "fetchDeltaCandles").mockImplementation(async (_sym, tf, limit = 1000, before) => {
       calls.push(tf);
-      const limit = Number(u.searchParams.get("limit"));
-      const end = u.searchParams.get("endTime");
       let rows = sets[tf] || [];
-      if (end) rows = rows.filter((b) => b.time * 1000 <= Number(end));
+      if (before !== null && before !== undefined) rows = rows.filter((b) => b.time < before);
       rows = rows.slice(-limit);
       const step = timeframeSeconds(tf);
-      const body = rows.map((b) => [b.time * 1000, String(b.open), String(b.high), String(b.low), String(b.close), String(b.volume), (b.time + step) * 1000 - 1, "0", 1, "0", "0", "0"]);
-      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      const nowSec = Math.floor(Date.now() / 1000);
+      return rows.map((b) => ({
+        ...b,
+        complete: b.time + step <= nowSec,
+      }));
     });
     return calls;
   }
@@ -120,7 +121,7 @@ describe("the study service", () => {
     forgetHistory(eth);
     forgetStudies(eth);
     const bars = candles("ETHUSDT_4h");
-    stubBinance({ "4h": bars });
+    stubCandles({ "4h": bars });
     const now = (bars[bars.length - 1].time + 4 * 3600) * 1000; // the last bar has closed
     const a = await smcPayload(eth, "4h", now);
     expect(a.timeframe).toBe("4h");
@@ -135,7 +136,7 @@ describe("the study service", () => {
     const btc = findInstrument("btc")!;
     forgetHistory(btc);
     forgetStudies(btc);
-    const calls = stubBinance({ "15m": candles("BTCUSDT_15m"), "1m": candles("BTCUSDT_1m") });
+    const calls = stubCandles({ "15m": candles("BTCUSDT_15m"), "1m": candles("BTCUSDT_1m") });
     const out = await patternsPayload(btc, "15m", null);
     expect(out.bars).toBe(500);
     expect(out.detected).toBeGreaterThan(0);
@@ -152,7 +153,7 @@ describe("the study service", () => {
     const open = 1795650300;
     const close = (open + 900) * 1000;
     const fixture = candles("BTCUSDT_15m").filter((b) => b.time <= open);
-    stubBinance({ "15m": fixture });
+    stubCandles({ "15m": fixture });
     const matching = { pattern_key: "high_tight_flag", signal_time: open };
 
     vi.setSystemTime(close - 1000);
@@ -167,7 +168,7 @@ describe("the study service", () => {
     expect(detectClosedCandleSignals("PATTERN", fixture.slice(-500), btc, "15m")).toContainEqual(expect.objectContaining(matching));
   });
 
-  it("reports missing expected Binance candles as incomplete recorder work", async () => {
+  it("reports missing expected crypto candles as incomplete recorder work", async () => {
     vi.stubEnv("DATABASE_URL", "");
     vi.useFakeTimers({ toFake: ["Date"] });
     const btc = findInstrument("btc")!;
@@ -175,12 +176,12 @@ describe("the study service", () => {
     const now = (bars.at(-1)!.time + 920) * 1000;
     vi.setSystemTime(now);
     forgetHistory(btc);
-    stubBinance({ "15m": bars.slice(0, -1) });
+    stubCandles({ "15m": bars.slice(0, -1) });
     const incomplete = await recordChart(btc, "15m", now);
     expect(incomplete.errors).toHaveLength(3);
     expect(incomplete.errors.every((error) => error.includes("waiting for the expected closed 15m candle"))).toBe(true);
     forgetHistory(btc);
-    stubBinance({ "15m": bars });
+    stubCandles({ "15m": bars });
     expect((await recordChart(btc, "15m", now)).errors).toEqual([]);
   });
 

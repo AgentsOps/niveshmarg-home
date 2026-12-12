@@ -199,7 +199,7 @@ describe("search", () => {
     const trader = paletteItems("trader").map((i) => i.href);
     expect(admin).toContain("/admin/users");
     expect(trader).not.toContain("/admin/users");
-    expect(trader).toEqual(expect.arrayContaining(["/dashboard", "/dashboard/portfolio", "/account", "/go/chart/BINANCE:BTCUSDT"]));
+    expect(trader).toEqual(expect.arrayContaining(["/dashboard", "/dashboard/portfolio", "/account", "/go/chart/CRYPTO:BTCUSD"]));
   });
 
   it("finds by every word, labels starting with the query first", () => {

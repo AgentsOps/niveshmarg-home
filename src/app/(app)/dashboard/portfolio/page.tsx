@@ -54,7 +54,7 @@ export default async function PortfolioPage() {
     <>
       <PageHeader
         title="Portfolio"
-        lead="Values use live Binance prices. Gains are at average cost, fees included."
+        lead="Values use live crypto prices. Gains are at average cost, fees included."
         actions={
           <>
             <ButtonLink href="/dashboard/transactions" variant="secondary" icon="transactions">

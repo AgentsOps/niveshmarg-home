@@ -408,7 +408,7 @@ export class PriceActionDrawer extends StudyDrawer {
                         }, { swatch: p.color, sub, learn: learnForPriceAction(p.key) });
                     })),
             ]),
-            note('Computed on this app’s server from the chart’s closed candles at its interval. Win rates: target (2R, or the setup’s own) before stop, backtested on the chart’s last 1500 bars before costs. Gaps need a market that gaps (gold and silver over the weekend and the daily break): Binance opens each candle at the last close, so crypto shows almost none. Opening range (first 30 minutes) and initial balance (first hour) use the UTC day and need intraday bars. Bull and bear traps are edge’s failed-breakout rule: a breakout that closes back inside within 1–3 bars on 1.2 times the average volume.'));
+            note('Computed on this app’s server from the chart’s closed candles at its interval. Win rates: target (2R, or the setup’s own) before stop, backtested on the chart’s last 1500 bars before costs. Gaps need a market that gaps (gold and silver over the weekend and the daily break): crypto opens each candle at the last close, so it shows almost none. Opening range (first 30 minutes) and initial balance (first hour) use the UTC day and need intraday bars. Bull and bear traps are edge’s failed-breakout rule: a breakout that closes back inside within 1–3 bars on 1.2 times the average volume.'));
         this.head?.setSub(this.hub.timeframe);
     }
 

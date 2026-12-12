@@ -1,9 +1,14 @@
 /**
- * Metals live prices from this app's server (/api/gochart/live/<id>, Server-Sent Events), which
- * holds the OANDA stream. EventSource reconnects by itself; an `open` after an error, or the
- * server's `reconnected` event, tells the datafeed to reload bars closed meanwhile.
+ * Live prices from this app's server fallback SSE route (/api/gochart/live/<id>), backed by
+ * Delta Exchange live hub (crypto) and OANDA's pricing stream (metals).
  */
-import type { FeedHandlers, FeedStatus } from "./binance";
+export type FeedStatus = "connecting" | "live" | "down";
+
+export interface FeedHandlers {
+  onTick(tick: any, opts?: { snapshot?: boolean }): void;
+  onBarClosed(bar: any): void;
+  onReconnected(): void;
+}
 
 export function liveUrl(canonicalId: string): string {
   return `/api/gochart/live/${encodeURIComponent(canonicalId)}`;

@@ -3,10 +3,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { BINANCE_WS_HOSTS } from "@/gochart/live/binance";
 import { GOCHARTING_DEMO_SDK_URL } from "@/lib/gochart/config";
 import { GA_INLINE, MOTION_PENDING } from "@/lib/inlineScripts";
-import { BINANCE_STREAMS, CHART_EXTRA, contentSecurityPolicy, originOf, SECURITY_HEADERS } from "@/lib/security/headers";
+import { CHART_EXTRA, contentSecurityPolicy, originOf, SECURITY_HEADERS } from "@/lib/security/headers";
 import { proxy } from "@/proxy";
 import { PLAIN_COOKIE } from "@/server/auth/cookie";
 
@@ -29,7 +28,7 @@ describe("content security policy", () => {
     expect(p["frame-ancestors"]).toEqual(["'none'"]);
     expect(p["base-uri"]).toEqual(["'self'"]);
     expect(p["form-action"]).toEqual(["'self'"]);
-    expect(p["connect-src"]).toEqual(expect.arrayContaining(["'self'", ...BINANCE_STREAMS]));
+    expect(p["connect-src"]).toContain("'self'");
   });
 
   it("lets next dev use eval and its hot-reload socket", () => {
@@ -50,8 +49,11 @@ describe("content security policy", () => {
     expect(originOf("javascript:alert(1)")).toBeUndefined();
   });
 
-  it("allows the streams the browser code opens", () => {
-    expect(BINANCE_STREAMS).toEqual(BINANCE_WS_HOSTS);
+  it("allows same-origin SSE/WS streams without external Yahoo or Binance origins", () => {
+    const p = parse(contentSecurityPolicy(base));
+    expect(p["connect-src"]).toContain("'self'");
+    expect(p["connect-src"].join(" ")).not.toContain("binance");
+    expect(p["connect-src"].join(" ")).not.toContain("yahoo");
   });
 
   it("keeps the root layout's inline scripts in one place, so their hashes match", () => {

@@ -2,7 +2,7 @@
  * The Transactions page's filters as URL parameters (?coin=BTC&side=buy&from=2026-12-01&to=…),
  * shared by the page and the CSV export. Dates are whole days in India time; "to" includes its day.
  */
-import { coinBySymbol } from "@/lib/crypto/coins";
+import { coinByPair, coinBySymbol } from "@/lib/crypto/coins";
 import type { Side, Trade } from "./positions";
 
 export interface FilterValues {
@@ -66,6 +66,10 @@ export function filterQuery(values: FilterValues): string {
 /** The trades a filter keeps (the same rules as the database query in listTrades). */
 export function applyFilter(trades: Trade[], f: Pick<Filter, "symbol" | "side" | "from" | "to">): Trade[] {
   return trades.filter(
-    (t) => (!f.symbol || t.symbol === f.symbol) && (!f.side || t.side === f.side) && (f.from === undefined || t.executedAt >= f.from) && (f.to === undefined || t.executedAt < f.to),
+    (t) =>
+      (!f.symbol || t.symbol === f.symbol || coinByPair(t.symbol)?.pair === f.symbol) &&
+      (!f.side || t.side === f.side) &&
+      (f.from === undefined || t.executedAt >= f.from) &&
+      (f.to === undefined || t.executedAt < f.to),
   );
 }

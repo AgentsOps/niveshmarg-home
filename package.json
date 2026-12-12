@@ -3,9 +3,9 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "node server.mjs",
     "build": "next build",
-    "start": "next start",
+    "start": "NODE_ENV=production node server.mjs",
     "lint": "eslint",
     "convert-proto": "node scripts/convert-proto.mjs UI_PROTO src/components/pages src/app/hover.css && prettier --write \"src/components/pages/*Page.tsx\" src/app/hover.css",
     "test": "vitest run",
@@ -17,13 +17,15 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "server-only": "0.0.1",
-    "undici": "^7.30.5"
+    "undici": "^7.30.5",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^9",
     "eslint-config-next": "16.5.1",
     "htmlparser2": "^9.1.0",

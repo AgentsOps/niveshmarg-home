@@ -1,20 +1,16 @@
 /**
- * The instruments the GoCharting page offers, and where each one's prices come from.
+ * Core instruments for GoCharting & the signal recorder.
  *
- * Crypto is Binance spot (USDT-quoted, public market data, no key): the browser streams it
- * straight from Binance and the server reads its klines for history. Gold and silver are OANDA
- * spot (USD-quoted): history and the live stream both go through this app's server, because
- * OANDA needs a token that must never reach the page.
- *
- * Shared by the server (history, symbols, live routes) and the page (datafeed, symbol search):
- * nothing secret belongs here.
+ * Crypto pairs come from Delta Exchange (USD-quoted): history from Delta v2 candles API
+ * and live ticks from Delta's public WebSocket via this app's server `/ws/live/` hub.
+ * Gold and silver are OANDA spot (USD-quoted).
  */
 
-export type Source = "binance" | "oanda";
+export type Source = "delta" | "oanda";
 export type AssetClass = "CRYPTO" | "METAL";
 
 export interface Instrument {
-  /** Canonical id: VENUE:SYMBOL. */
+  /** Canonical id: VENUE:SYMBOL (e.g. CRYPTO:BTCUSD, OANDA:XAUUSD). */
   id: string;
   /** Short name used in friendly URLs (/go/chart/BTC). */
   short: string;
@@ -27,42 +23,32 @@ export interface Instrument {
   tickSize: number;
   quote: string;
   source: Source;
-  /** The symbol as the source spells it (Binance BTCUSDT, OANDA XAU_USD). */
+  /** The symbol as the source spells it (Delta BTCUSD, OANDA XAU_USD). */
   sourceSymbol: string;
   /** Trades every day (crypto) or Sunday evening to Friday evening only (metals). */
   weekdaysOnly: boolean;
-  /**
-   * Assumed cost per side, % of price: Binance's taker fee plus slippage for crypto (edge's
-   * CRYPTO_TAKER profile), edge's default flat rate for metals. The studies, win rates and the
-   * position size calculator all use it.
-   */
+  /** Assumed cost per side, % of price. */
   feePct: number;
-  /**
-   * Order size rules for the position size calculator: the quantity step and minimum, and the
-   * smallest order value in the quote currency. Binance spot's LOT_SIZE and NOTIONAL filters
-   * (exchangeInfo, checked 2026-12-11); OANDA trades whole units of one troy ounce.
-   */
   qtyStep: number;
   minQty: number;
   minNotional: number;
-  /** What one unit of quantity is ("BTC", "oz"). */
   unit: string;
 }
 
 export const INSTRUMENTS: Instrument[] = [
   {
-    id: "BINANCE:BTCUSDT",
+    id: "CRYPTO:BTCUSD",
     short: "BTC",
-    symbol: "BTCUSDT",
-    name: "Bitcoin / TetherUS",
-    venue: "BINANCE",
-    venueName: "Binance",
+    symbol: "BTCUSD",
+    name: "Bitcoin / US Dollar",
+    venue: "CRYPTO",
+    venueName: "Crypto",
     assetClass: "CRYPTO",
-    kind: "Spot",
-    tickSize: 0.01,
-    quote: "USDT",
-    source: "binance",
-    sourceSymbol: "BTCUSDT",
+    kind: "Crypto",
+    tickSize: 0.5,
+    quote: "USD",
+    source: "delta",
+    sourceSymbol: "BTCUSD",
     weekdaysOnly: false,
     feePct: 0.07,
     qtyStep: 0.00001,
@@ -71,42 +57,42 @@ export const INSTRUMENTS: Instrument[] = [
     unit: "BTC",
   },
   {
-    id: "BINANCE:ETHUSDT",
+    id: "CRYPTO:ETHUSD",
     short: "ETH",
-    symbol: "ETHUSDT",
-    name: "Ethereum / TetherUS",
-    venue: "BINANCE",
-    venueName: "Binance",
+    symbol: "ETHUSD",
+    name: "Ethereum / US Dollar",
+    venue: "CRYPTO",
+    venueName: "Crypto",
     assetClass: "CRYPTO",
-    kind: "Spot",
-    tickSize: 0.01,
-    quote: "USDT",
-    source: "binance",
-    sourceSymbol: "ETHUSDT",
-    weekdaysOnly: false,
-    feePct: 0.07,
-    qtyStep: 0.0001,
-    minQty: 0.0001,
-    minNotional: 5,
-    unit: "ETH",
-  },
-  {
-    id: "BINANCE:SOLUSDT",
-    short: "SOL",
-    symbol: "SOLUSDT",
-    name: "Solana / TetherUS",
-    venue: "BINANCE",
-    venueName: "Binance",
-    assetClass: "CRYPTO",
-    kind: "Spot",
-    tickSize: 0.01,
-    quote: "USDT",
-    source: "binance",
-    sourceSymbol: "SOLUSDT",
+    kind: "Crypto",
+    tickSize: 0.05,
+    quote: "USD",
+    source: "delta",
+    sourceSymbol: "ETHUSD",
     weekdaysOnly: false,
     feePct: 0.07,
     qtyStep: 0.001,
     minQty: 0.001,
+    minNotional: 5,
+    unit: "ETH",
+  },
+  {
+    id: "CRYPTO:SOLUSD",
+    short: "SOL",
+    symbol: "SOLUSD",
+    name: "Solana / US Dollar",
+    venue: "CRYPTO",
+    venueName: "Crypto",
+    assetClass: "CRYPTO",
+    kind: "Crypto",
+    tickSize: 0.01,
+    quote: "USD",
+    source: "delta",
+    sourceSymbol: "SOLUSD",
+    weekdaysOnly: false,
+    feePct: 0.07,
+    qtyStep: 0.01,
+    minQty: 0.01,
     minNotional: 5,
     unit: "SOL",
   },
@@ -124,7 +110,7 @@ export const INSTRUMENTS: Instrument[] = [
     source: "oanda",
     sourceSymbol: "XAU_USD",
     weekdaysOnly: true,
-    feePct: 0.05,
+    feePct: 0.07,
     qtyStep: 1,
     minQty: 1,
     minNotional: 0,
@@ -144,7 +130,7 @@ export const INSTRUMENTS: Instrument[] = [
     source: "oanda",
     sourceSymbol: "XAG_USD",
     weekdaysOnly: true,
-    feePct: 0.05,
+    feePct: 0.07,
     qtyStep: 1,
     minQty: 1,
     minNotional: 0,
@@ -156,22 +142,31 @@ export const DEFAULT_INSTRUMENT = INSTRUMENTS[0];
 
 const BY_ID = new Map(INSTRUMENTS.map((i) => [i.id, i]));
 
-/** The instrument for a canonical id ("BINANCE:BTCUSDT"), or undefined. */
+/** The instrument for a canonical id ("CRYPTO:BTCUSD"), or undefined. */
 export function instrumentById(id: string): Instrument | undefined {
   return BY_ID.get(id);
 }
 
 /**
- * The instrument a URL segment names: its canonical id, its short name ("btc"), its symbol
- * ("BTCUSDT") or the bare ticker after the venue. Case doesn't matter.
+ * The instrument a URL segment names: its canonical id, short name ("btc"), source symbol
+ * ("BTCUSD"), or legacy identifier ("CRYPTO:BTC-USD", "BINANCE:BTCUSDT", "DELTA:BTCUSD-CRYPTO").
  */
 export function findInstrument(text: string): Instrument | undefined {
   const raw = decodeURIComponent(String(text || "")).trim().toUpperCase();
   if (!raw) return undefined;
-  return (
+  const direct =
     BY_ID.get(raw) ||
-    INSTRUMENTS.find((i) => i.short === raw || i.symbol === raw || i.sourceSymbol === raw || i.id.split(":")[1] === raw)
-  );
+    INSTRUMENTS.find((i) => i.short === raw || i.symbol === raw || i.sourceSymbol === raw || i.id.split(":")[1] === raw);
+  if (direct) return direct;
+  const withoutVenue = raw.includes(":") ? raw.split(":")[1] : raw;
+  const stripped = withoutVenue.replace(/-(CRYPTO|PERP)$/i, "").replace(/-USDT?$/i, "USD").replace(/-/g, "");
+  const byNormalized = INSTRUMENTS.find((i) => i.symbol === stripped || i.sourceSymbol === stripped);
+  if (byNormalized) return byNormalized;
+  if (stripped.endsWith("USDT") && stripped.length > 4) {
+    const base = stripped.slice(0, -4);
+    return INSTRUMENTS.find((i) => i.short === base);
+  }
+  return undefined;
 }
 
 /** The chart's timeframes, as the history API takes them. */

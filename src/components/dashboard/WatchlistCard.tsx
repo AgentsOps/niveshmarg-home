@@ -1,18 +1,17 @@
 "use client";
 /**
- * The user's watchlist: each coin's price, 24h change and range, volume and a 7-day line. Coins
- * held are marked. Rows of coins the chart has open it. "Add coin" lists the coins not watched;
- * the × on a row removes it.
+ * The user's watchlist: each followed market's price, quote currency, source, 24h change and range,
+ * volume and a 7-day line. Subscribes watched pairs to /api/market/stream for live updates.
  */
 import Link from "@/components/shell/NavigationLink";
-import { useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Badge from "@/components/ui/Badge";
 import Button, { buttonClass, IconButton } from "@/components/ui/Button";
-import Icon from "@/components/ui/Icon";
 import Card from "@/components/ui/Card";
 import ChangePill from "@/components/ui/ChangePill";
 import CoinIcon from "@/components/ui/CoinIcon";
 import DataTable, { type Column } from "@/components/ui/DataTable";
+import Icon from "@/components/ui/Icon";
 import Menu from "@/components/ui/Menu";
 import Notice from "@/components/ui/Notice";
 import Sparkline from "@/components/ui/Sparkline";
@@ -20,16 +19,51 @@ import { EmptyState } from "@/components/ui/States";
 import { coinByPair, COINS } from "@/lib/crypto/coins";
 import type { CoinRow } from "@/lib/crypto/rows";
 import { formatCompact, formatPrice } from "@/lib/format/numbers";
+import type { StreamQuoteEvent } from "@/lib/market/types";
 import { unwatchAction, watchAction } from "@/server/watchlist/actions";
 import s from "./dashboard.module.css";
 
 export type WatchRow = CoinRow;
 
-const STARTERS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
+const STARTERS = ["CRYPTO:BTCUSD", "CRYPTO:ETHUSD", "CRYPTO:SOLUSD"];
+
+function sourceLabel(provider?: string): string {
+  return provider === "oanda" ? "OANDA" : "Crypto";
+}
 
 export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [live, setLive] = useState<Record<string, StreamQuoteEvent>>({});
+
+  const streamIds = useMemo(
+    () => rows.map((r) => r.marketId ?? (r.pair.includes(":") ? r.pair : `CRYPTO:${r.pair}`)),
+    [rows],
+  );
+  const streamKey = streamIds.join(",");
+
+  useEffect(() => {
+    if (!streamIds.length) return;
+    const es = new EventSource(`/api/market/stream?ids=${encodeURIComponent(streamKey)}`);
+    const onQuotes = (ev: MessageEvent) => {
+      try {
+        const batch = JSON.parse(String(ev.data)) as StreamQuoteEvent[];
+        if (!Array.isArray(batch) || !batch.length) return;
+        setLive((prev) => {
+          const next = { ...prev };
+          for (const item of batch) next[item.marketId] = item;
+          return next;
+        });
+      } catch {
+        /* ignore malformed frame */
+      }
+    };
+    es.addEventListener("quotes", onQuotes);
+    return () => {
+      es.removeEventListener("quotes", onQuotes);
+      es.close();
+    };
+  }, [streamKey, streamIds.length]);
 
   const run = (fn: () => Promise<{ error?: string }>) =>
     start(async () => {
@@ -38,11 +72,12 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
       if (r.error) setError(r.error);
     });
 
-  const watched = new Set(rows.map((r) => r.pair));
-  const addable = COINS.filter((c) => !watched.has(c.pair));
-  const chartHref = (pair: string) => {
-    const id = coinByPair(pair)?.chartId;
-    return id ? `/go/chart/${id}` : null;
+  const watched = new Set(rows.flatMap((r) => [r.pair, r.marketId ?? "", `${r.symbol ?? ""}USDT`, `CRYPTO:${r.symbol ?? ""}-USD`]));
+  const addable = COINS.filter((c) => !watched.has(`CRYPTO:${c.symbol}-USD`) && !watched.has(c.pair));
+
+  const chartHref = (r: WatchRow) => {
+    const id = r.marketId ?? coinByPair(r.pair)?.chartId ?? (r.pair.includes(":") ? r.pair : `CRYPTO:${r.pair}`);
+    return `/go/chart/${id}`;
   };
 
   const columns: Column<WatchRow>[] = [
@@ -51,10 +86,13 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
       header: "Coin",
       cell: (r) => {
         const coin = coinByPair(r.pair);
-        const href = chartHref(r.pair);
+        const sym = r.symbol ?? coin?.symbol ?? r.pair;
+        const label = r.name ?? coin?.name ?? r.pair;
+        const quote = r.quote ?? "USD";
+        const href = chartHref(r);
         const name = (
           <strong>
-            {coin?.name ?? r.pair}
+            {label}
             {r.held ? (
               <span className={s.held}>
                 <Badge tone="brand">Held</Badge>
@@ -64,17 +102,14 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
         );
         return (
           <span className={s.coin}>
-            <CoinIcon symbol={coin?.symbol ?? r.pair} size={32} />
+            <CoinIcon symbol={sym} iconUrl={r.iconUrl} size={32} />
             <span>
-              {href ? (
-                <Link href={href} prefetch={false} onClick={(e) => e.stopPropagation()} style={{ textDecoration: "none" }}>
-                  {name}
-                </Link>
-              ) : (
-                name
-              )}
+              <Link href={href} prefetch={false} onClick={(e) => e.stopPropagation()} style={{ textDecoration: "none" }}>
+                {name}
+              </Link>
               <small>
-                {coin?.symbol} · {coin?.category}
+                {sym}/{quote} · {sourceLabel(r.provider)}
+                {r.category ?? coin?.category ? ` · ${r.category ?? coin?.category}` : ""}
               </small>
             </span>
           </span>
@@ -85,35 +120,57 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
       key: "price",
       header: "Price",
       align: "right",
-      cell: (r) => (
-        <span className={s.mono}>
-          {r.price === null ? "—" : formatPrice(r.price)}
-          <span className={s.sub}>{r.changePct === null ? null : <ChangePill value={r.changePct} plain />}</span>
-        </span>
-      ),
+      cell: (r) => {
+        const id = r.marketId ?? (r.pair.includes(":") ? r.pair : `CRYPTO:${r.pair}`);
+        const q = live[id];
+        const price = q?.price ?? r.price;
+        const changePct = q?.changePct ?? r.changePct;
+        const quote = r.quote ?? "USD";
+        return (
+          <span className={s.mono}>
+            {price === null ? "—" : `${formatPrice(price)} ${quote}`}
+            <span className={s.sub}>{changePct === null ? null : <ChangePill value={changePct} plain />}</span>
+          </span>
+        );
+      },
     },
     {
       key: "range",
       header: "24h range",
       align: "right",
       hideBelow: "lg",
-      cell: (r) =>
-        r.low === null || r.high === null ? (
+      cell: (r) => {
+        const id = r.marketId ?? (r.pair.includes(":") ? r.pair : `CRYPTO:${r.pair}`);
+        const q = live[id];
+        const high = q?.high24h ?? r.high;
+        const low = q?.low24h ?? r.low;
+        return low === null || high === null ? (
           "—"
         ) : (
           <span className={s.mono}>
-            {formatPrice(r.high)}
-            <span className={s.sub}>{formatPrice(r.low)}</span>
+            {formatPrice(high)}
+            <span className={s.sub}>{formatPrice(low)}</span>
           </span>
-        ),
+        );
+      },
     },
-    { key: "volume", header: "24h volume", align: "right", hideBelow: "md", cell: (r) => <span className={s.mono}>{r.volume === null ? "—" : formatCompact(r.volume, { currency: true })}</span> },
+    {
+      key: "volume",
+      header: "24h volume",
+      align: "right",
+      hideBelow: "md",
+      cell: (r) => {
+        const id = r.marketId ?? (r.pair.includes(":") ? r.pair : `CRYPTO:${r.pair}`);
+        const vol = live[id]?.volume24h ?? r.volume;
+        return <span className={s.mono}>{vol === null ? "—" : formatCompact(vol, { currency: true })}</span>;
+      },
+    },
     {
       key: "week",
       header: "7 days",
       align: "right",
       hideBelow: "md",
-      cell: (r) => (r.week.length > 1 ? <Sparkline values={r.week} width={110} height={34} label={`${coinByPair(r.pair)?.name ?? r.pair}, last 7 days`} /> : "—"),
+      cell: (r) => (r.week.length > 1 ? <Sparkline values={r.week} width={110} height={34} label={`${r.name ?? coinByPair(r.pair)?.name ?? r.pair}, last 7 days`} /> : "—"),
     },
     {
       key: "remove",
@@ -126,7 +183,7 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
           icon="close"
           size="sm"
           plain
-          label={`Remove ${coinByPair(r.pair)?.name ?? r.pair} from the watchlist`}
+          label={`Remove ${r.name ?? coinByPair(r.pair)?.name ?? r.pair} from the watchlist`}
           disabled={pending}
           onClick={(e) => {
             e.stopPropagation();
@@ -141,7 +198,7 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
     <Menu
       label="Add a coin to the watchlist"
       className={buttonClass({ variant: "secondary", size: "sm" })}
-      items={addable.map((c) => ({ label: `${c.name} (${c.symbol})`, onSelect: () => run(() => watchAction([c.pair])) }))}
+      items={addable.map((c) => ({ label: `${c.name} (${c.symbol}/USD)`, onSelect: () => run(() => watchAction([`CRYPTO:${c.symbol}-USD`])) }))}
     >
       <Icon name="plus" size={16} />
       <span aria-hidden="true">Add coin</span>
@@ -149,7 +206,7 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
   ) : null;
 
   return (
-    <Card title="Watchlist" subtitle={rows.length ? `${rows.length} of ${COINS.length} coins` : "Coins you follow"} actions={rows.length ? addMenu : null} flush={rows.length > 0}>
+    <Card title="Watchlist" subtitle={rows.length ? `${rows.length} watched · Browse Markets to add any pair` : "Coins you follow"} actions={rows.length ? addMenu : null} flush={rows.length > 0}>
       {error ? <Notice tone="bad">{error}</Notice> : null}
       {rows.length ? (
         <DataTable
@@ -158,10 +215,8 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
           rowKey={(r) => r.pair}
           caption="Watchlist"
           onRowClick={(r) => {
-            const href = chartHref(r.pair);
-            if (href) window.open(href, "_blank", "noopener,noreferrer");
+            window.open(chartHref(r), "_blank", "noopener,noreferrer");
           }}
-          rowClassName={(r) => (chartHref(r.pair) ? undefined : s.noClick)}
         />
       ) : (
         <EmptyState
@@ -173,7 +228,7 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
             </Button>
           }
         >
-          Follow coins here to see their price, 24-hour move and week at a glance.
+          Follow pairs from Markets or start with BTC, ETH, and SOL to track live prices and 7-day trends.
         </EmptyState>
       )}
     </Card>

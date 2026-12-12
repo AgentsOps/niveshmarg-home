@@ -181,7 +181,7 @@ export default function Gallery({ tickers }: { tickers: MarketTicker[] }) {
         </Grid>
       </Section>
 
-      <Section title="Data table" note="Live tickers from Binance. Click a header to sort; columns hide on narrow screens.">
+      <Section title="Data table" note="Live crypto tickers. Click a header to sort; columns hide on narrow screens.">
         <div className={s.row}>
           <SegmentedControl
             label="Table state"
@@ -260,7 +260,7 @@ export default function Gallery({ tickers }: { tickers: MarketTicker[] }) {
           </div>
         </Card>
         <div className={s.stack}>
-          <Notice tone="info">Prices are in US dollars (USDT on Binance).</Notice>
+          <Notice tone="info">Prices are in US dollars (USD).</Notice>
           <Notice tone="good">Transaction saved.</Notice>
           <Notice tone="warn">Market data is 2 minutes old.</Notice>
           <Notice tone="bad">Couldn&apos;t save: the quantity is more than you hold.</Notice>
@@ -323,7 +323,7 @@ export default function Gallery({ tickers }: { tickers: MarketTicker[] }) {
             </EmptyState>
           </Card>
           <Card title="Error">
-            <ErrorState action={<Button size="sm" variant="secondary" icon="refresh">Try again</Button>}>Binance didn&apos;t answer in time.</ErrorState>
+            <ErrorState action={<Button size="sm" variant="secondary" icon="refresh">Try again</Button>}>Market feed didn&apos;t answer in time.</ErrorState>
           </Card>
         </Grid>
       </Section>

@@ -217,10 +217,77 @@
 
 /* ---- markets ---- */
 .toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nm-3);
+  flex-wrap: wrap;
   padding: var(--nm-3) var(--nm-5);
   border-bottom: 1px solid var(--nm-divider);
   overflow-x: auto;
   scrollbar-width: thin;
+}
+
+.searchWrap {
+  display: flex;
+  align-items: center;
+  gap: var(--nm-2);
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.searchInput {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--nm-radius-sm);
+  border: 1px solid var(--nm-border, var(--nm-divider));
+  background: var(--nm-surface);
+  color: var(--nm-text);
+  font-size: var(--nm-text-sm);
+}
+
+.searchInput::placeholder {
+  color: var(--nm-text-muted);
+}
+
+.coverageBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nm-3);
+  flex-wrap: wrap;
+  padding: var(--nm-2) var(--nm-5);
+  border-bottom: 1px solid var(--nm-divider);
+  background: var(--nm-surface-2);
+  font-size: var(--nm-text-xs);
+  color: var(--nm-text-muted);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nm-3);
+  flex-wrap: wrap;
+  padding: var(--nm-3) var(--nm-5);
+  border-top: 1px solid var(--nm-divider);
+  font-size: var(--nm-text-sm);
+  color: var(--nm-text-muted);
+}
+
+.pageBtns {
+  display: flex;
+  align-items: center;
+  gap: var(--nm-2);
+}
+
+.availLive {
+  color: var(--nm-up);
+}
+
+.availStale {
+  color: var(--nm-warn, #b7791f);
 }
 
 .starOn {
