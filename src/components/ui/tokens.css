@@ -1,6 +1,11 @@
 /*
- * Design tokens for the signed-in app (dashboard, accounts, admin). Every ui/ piece reads these, so
- * a theme (dark mode later) is a matter of overriding them on a parent.
+ * Design tokens for the signed-in app (dashboard, accounts, admin). Every ui/ piece reads these.
+ *
+ * Themes: the app shell carries data-nm-mode (light, dark or system) and data-nm-skin (indigo,
+ * teal, ocean, sunset or graphite); src/lib/theme.ts lists them. Under the shell each colour is a
+ * light-dark() pair, picked by the shell's color-scheme, so "system" follows the device with no
+ * script. :root below holds the light Indigo values, which browsers without light-dark() keep.
+ * tests/theme/tokens.test.ts checks every mode and skin for contrast.
  */
 :root {
   /* surfaces */
@@ -15,14 +20,17 @@
   /* text */
   --nm-text: #16153b;
   --nm-text-2: #55546f;
-  --nm-text-3: #6e6d8a;
+  --nm-text-3: #696884;
   --nm-text-inverse: #ffffff;
+  /* text on the green and red fills (buttons, tags, counts) */
+  --nm-on-solid: #ffffff;
 
   /* brand and states. Text colours keep 4.5:1 on white; the -line colours are for marks */
   --nm-navy: #16153b;
   --nm-navy-hover: #2a2860;
   --nm-brand: #4f46e5;
   --nm-brand-soft: #ecebff;
+  --nm-brand-strong: #3730a3;
   --nm-up: #0f7a45;
   --nm-up-line: #16a34a;
   --nm-up-soft: #e3f6ea;
@@ -73,4 +81,137 @@
   /* layout */
   --nm-sidebar: 256px;
   --nm-sidebar-collapsed: 72px;
+}
+
+/* ---- modes ---- */
+[data-nm-mode="light"] {
+  color-scheme: light;
+}
+
+[data-nm-mode="dark"] {
+  color-scheme: dark;
+}
+
+[data-nm-mode="system"] {
+  color-scheme: light dark;
+}
+
+/* the page behind the shell (seen when scrolling past the ends) and its scrollbar */
+html:has([data-nm-mode="dark"]) {
+  color-scheme: dark;
+}
+
+html:has([data-nm-mode="system"]) {
+  color-scheme: light dark;
+}
+
+html:has([data-nm-mode]) body {
+  background: light-dark(#f4f4f9, #0d0e1a);
+}
+
+/* links without a class of their own (globals.css colours every link for the public site) */
+[data-nm-mode] a:not([class]) {
+  color: var(--nm-brand);
+}
+
+[data-nm-mode] a:not([class]):hover {
+  color: var(--nm-brand-strong);
+}
+
+@supports (color: light-dark(#000, #fff)) {
+  /* light | dark; the Indigo skin */
+  [data-nm-mode] {
+    --nm-bg: light-dark(#f4f4f9, #0d0e1a);
+    --nm-surface: light-dark(#ffffff, #161728);
+    --nm-surface-2: light-dark(#f8f8fc, #1c1d31);
+    --nm-hover: light-dark(#f1f0f9, #23243b);
+    --nm-border: light-dark(rgba(22, 21, 59, 0.08), rgba(255, 255, 255, 0.08));
+    --nm-border-strong: light-dark(#d9d8e8, #34354f);
+    --nm-divider: light-dark(#efeef6, #24253a);
+
+    --nm-text: light-dark(#16153b, #ecebf7);
+    --nm-text-2: light-dark(#55546f, #b5b4cc);
+    --nm-text-3: light-dark(#696884, #9796b2);
+    --nm-text-inverse: light-dark(#ffffff, #16153b);
+    --nm-on-solid: light-dark(#ffffff, #0d0e1a);
+
+    --nm-navy: light-dark(#16153b, #e6e5f7);
+    --nm-navy-hover: light-dark(#2a2860, #ffffff);
+    --nm-brand: light-dark(#4f46e5, #9a94ff);
+    --nm-brand-soft: light-dark(#ecebff, #25244b);
+    --nm-brand-strong: light-dark(#3730a3, #cdcaff);
+    --nm-focus: color-mix(in srgb, var(--nm-brand) 45%, transparent);
+
+    --nm-up: light-dark(#0f7a45, #3ccf7f);
+    --nm-up-line: light-dark(#16a34a, #22c55e);
+    --nm-up-soft: light-dark(#e3f6ea, #11301f);
+    --nm-down: light-dark(#c22a3a, #ff7782);
+    --nm-down-line: light-dark(#e5484d, #f0525a);
+    --nm-down-soft: light-dark(#fdecee, #3a1a21);
+    --nm-warn: light-dark(#8a5a00, #f2b84b);
+    --nm-warn-soft: light-dark(#fff3da, #33270f);
+
+    --nm-series-1: light-dark(#16a34a, #22c55e);
+    --nm-series-2: light-dark(#4f46e5, #818cf8);
+    --nm-series-3: light-dark(#f59e0b, #fbbf24);
+    --nm-series-4: light-dark(#0ea5e9, #38bdf8);
+    --nm-series-5: light-dark(#db2777, #f472b6);
+    --nm-series-6: light-dark(#7c3aed, #a78bfa);
+    --nm-series-7: light-dark(#64748b, #94a3b8);
+
+    --nm-shadow: 0 1px 2px light-dark(rgba(22, 21, 59, 0.04), rgba(0, 0, 0, 0.4)), 0 12px 32px -24px light-dark(rgba(22, 21, 59, 0.3), rgba(0, 0, 0, 0.8));
+    --nm-shadow-pop: 0 24px 60px -24px light-dark(rgba(22, 21, 59, 0.5), rgba(0, 0, 0, 0.9));
+  }
+
+  /* ---- skins: the accent (links, focus, info) and the ink of selected tabs and primary buttons ---- */
+  [data-nm-mode][data-nm-skin="teal"] {
+    --nm-brand: light-dark(#0f766e, #2dd4bf);
+    --nm-brand-soft: light-dark(#ddf3f0, #0f2f2c);
+    --nm-brand-strong: light-dark(#115e59, #99f6e4);
+    --nm-navy: light-dark(#0d2b29, #d3f4ef);
+    --nm-navy-hover: light-dark(#164744, #ffffff);
+    --nm-text-inverse: light-dark(#ffffff, #0d2b29);
+  }
+
+  [data-nm-mode][data-nm-skin="ocean"] {
+    --nm-brand: light-dark(#0369a1, #4cc3f5);
+    --nm-brand-soft: light-dark(#e1f0fa, #0c2638);
+    --nm-brand-strong: light-dark(#075985, #bae6fd);
+    --nm-navy: light-dark(#0a2540, #d9edfc);
+    --nm-navy-hover: light-dark(#123a63, #ffffff);
+    --nm-text-inverse: light-dark(#ffffff, #0a2540);
+  }
+
+  [data-nm-mode][data-nm-skin="sunset"] {
+    --nm-brand: light-dark(#c2410c, #fb923c);
+    --nm-brand-soft: light-dark(#fdeee4, #38210f);
+    --nm-brand-strong: light-dark(#9a3412, #fed7aa);
+    --nm-navy: light-dark(#38170b, #fde6d6);
+    --nm-navy-hover: light-dark(#5a2714, #ffffff);
+    --nm-text-inverse: light-dark(#ffffff, #38170b);
+  }
+
+  /* Graphite also drops the blue tint from the greys */
+  [data-nm-mode][data-nm-skin="graphite"] {
+    --nm-bg: light-dark(#f4f4f5, #0b0b0d);
+    --nm-surface: light-dark(#ffffff, #151517);
+    --nm-surface-2: light-dark(#fafafa, #1b1b1e);
+    --nm-hover: light-dark(#f1f1f3, #232327);
+    --nm-border: light-dark(rgba(24, 24, 27, 0.08), rgba(255, 255, 255, 0.08));
+    --nm-border-strong: light-dark(#dcdce0, #36363b);
+    --nm-divider: light-dark(#ededf0, #252529);
+    --nm-text: light-dark(#18181b, #f4f4f5);
+    --nm-text-2: light-dark(#52525b, #b4b4bb);
+    --nm-text-3: light-dark(#6b6b74, #96969f);
+    --nm-brand: light-dark(#3f3f46, #d4d4d8);
+    --nm-brand-soft: light-dark(#efeff1, #27272b);
+    --nm-brand-strong: light-dark(#27272a, #e4e4e7);
+    --nm-navy: light-dark(#18181b, #ececee);
+    --nm-navy-hover: light-dark(#3f3f46, #ffffff);
+    --nm-text-inverse: light-dark(#ffffff, #18181b);
+  }
+
+  html:has([data-nm-skin="graphite"]) body {
+    background: light-dark(#f4f4f5, #0b0b0d);
+  }
 }

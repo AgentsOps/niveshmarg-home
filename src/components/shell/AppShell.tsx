@@ -1,15 +1,18 @@
 "use client";
 /**
  * The frame of every signed-in page: the sidebar (collapsible; icons only under 1280px; a drawer
- * under 768px with a bar to open it), the ticker tape, a top bar with search (⌘K) and the signals
- * bell, and the page.
+ * under 768px with a bar to open it), the ticker tape, a top bar with search (⌘K), the theme and
+ * the signals bell, and the page. It holds the theme (data-nm-mode and data-nm-skin on its root,
+ * which ui/tokens.css reads).
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
+import { formatTheme, THEME_COOKIE, type Theme } from "@/lib/theme";
 import CommandPalette from "./CommandPalette";
+import { ThemeContext, ThemeMenu } from "./theme";
 import type { ShellUser } from "./types";
 import { isActive, NAV, SIDEBAR_COOKIE } from "./nav";
 import UserCard from "./UserCard";
@@ -31,12 +34,15 @@ function Brand({ compact }: { compact: boolean }) {
 export default function AppShell({
   user,
   collapsed: initialCollapsed,
+  theme: initialTheme,
   ticker,
   bell,
   children,
 }: {
   user: ShellUser;
   collapsed: boolean;
+  /** From the theme cookie. */
+  theme: Theme;
   /** The ticker tape (streamed in by the layout). */
   ticker: ReactNode;
   /** The signals bell (streamed in by the layout). */
@@ -47,6 +53,17 @@ export default function AppShell({
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [drawer, setDrawer] = useState(false);
   const [drawerPath, setDrawerPath] = useState(pathname);
+  const [theme, setThemeState] = useState(initialTheme);
+  const themeState = useMemo(
+    () => ({
+      theme,
+      setTheme: (next: Theme) => {
+        setThemeState(next);
+        document.cookie = `${THEME_COOKIE}=${formatTheme(next)}; path=/; max-age=31536000; samesite=lax`;
+      },
+    }),
+    [theme],
+  );
 
   // a navigation closes the drawer (adjusted while rendering, not in an effect)
   if (drawerPath !== pathname) {
@@ -69,8 +86,8 @@ export default function AppShell({
 
   const sections = NAV.filter((sec) => !sec.adminOnly || user.role === "admin");
 
-  return (
-    <div className={s.shell} data-collapsed={collapsed || undefined} data-drawer={drawer || undefined}>
+  const frame = (
+    <div className={s.shell} data-nm-mode={theme.mode} data-nm-skin={theme.skin} data-collapsed={collapsed || undefined} data-drawer={drawer || undefined}>
       <header className={s.mobileBar}>
         <IconButton icon="menu" label="Open menu" plain onClick={() => setDrawer(true)} aria-expanded={drawer} aria-controls="app-sidebar" />
         <Brand compact={false} />
@@ -128,7 +145,10 @@ export default function AppShell({
         {ticker}
         <div className={s.topBar}>
           <CommandPalette role={user.role} />
-          <div className={s.topActions}>{bell}</div>
+          <div className={s.topActions}>
+            <ThemeMenu />
+            {bell}
+          </div>
         </div>
         <main className={s.main} id="main">
           {children}
@@ -136,4 +156,5 @@ export default function AppShell({
       </div>
     </div>
   );
+  return <ThemeContext value={themeState}>{frame}</ThemeContext>;
 }

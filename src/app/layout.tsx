@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import GoogleAnalyticsTracker from "@/components/GoogleAnalyticsTracker";
 import { GA_MEASUREMENT_ID } from "@/lib/analytics";
+import { GA_INLINE, MOTION_PENDING } from "@/lib/inlineScripts";
 import { SITE_URL } from "@/lib/nav";
 import { ORG_NAME, PAGES, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
@@ -24,7 +25,6 @@ export const metadata: Metadata = {
   },
 };
 
-const MOTION_PENDING = `if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var d=document.documentElement;d.classList.add("motion-pending");setTimeout(function(){d.classList.remove("motion-pending")},4000)}`;
 
 export const viewport: Viewport = {
   themeColor: "#f5f5fb",
@@ -49,12 +49,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} strategy="afterInteractive" />
         <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${GA_MEASUREMENT_ID}', { page_path: window.location.pathname, send_page_view: true });
-          `}
+          {GA_INLINE}
         </Script>
         <GoogleAnalyticsTracker />
         {children}

@@ -62,6 +62,25 @@ describe.skipIf(!url)("accounts and sessions (Postgres)", () => {
     expect(rows).toEqual([{ action: "user_created", target_id: String(root!.id), detail: { role: "admin", via: "bootstrap" } }]);
   });
 
+  it("gives a lost admin account back with ADMIN_RESET_EMAIL, keeping everything else", async () => {
+    const root = (await findUserByEmail(pool, "root@desk.io"))!;
+    await createSession(pool, root.id, META);
+    await pool.query("UPDATE users SET role = 'trader', disabled_at = now(), must_change_password = false WHERE id = $1", [root.id]);
+    const base = { ADMIN_BOOTSTRAP_EMAIL: "root@desk.io", ADMIN_BOOTSTRAP_PASSWORD: "a recovery password" };
+
+    expect(await bootstrapAdmin(pool, { ...base, ADMIN_RESET_EMAIL: "nobody@desk.io" })).toBe("invalid");
+    expect(await bootstrapAdmin(pool, { ADMIN_RESET_EMAIL: "root@desk.io", ADMIN_BOOTSTRAP_PASSWORD: "short" })).toBe("invalid");
+    expect(await bootstrapAdmin(pool, { ...base, ADMIN_RESET_EMAIL: " ROOT@desk.io " })).toBe("reset");
+
+    const after = (await findUserByEmail(pool, "root@desk.io"))!;
+    expect(after).toMatchObject({ id: root.id, role: "admin", disabled: false, mustChangePassword: true });
+    expect(await verifyPassword("a recovery password", after.passwordHash)).toBe(true);
+    expect((await pool.query("SELECT count(*)::int AS n FROM sessions WHERE user_id = $1", [root.id])).rows[0].n).toBe(0);
+    const { rows } = await pool.query("SELECT detail FROM audit_log WHERE action = 'password_reset'");
+    expect(rows).toEqual([{ detail: { via: "ADMIN_RESET_EMAIL", role: "admin" } }]);
+    expect(await countUsers(pool)).toBe(1);
+  });
+
   it("keeps emails unique whatever their case, and roles to admin or trader", async () => {
     const input = { email: "Tara@Desk.io", name: "Tara", role: "trader" as const, passwordHash: HASH, mustChangePassword: true, createdBy: null };
     const tara = await createUser(pool, input);

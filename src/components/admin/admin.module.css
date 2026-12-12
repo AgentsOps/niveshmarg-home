@@ -6,7 +6,7 @@
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--nm-navy);
-  color: #fff;
+  color: var(--nm-text-inverse);
 }
 
 .secret code {
@@ -20,9 +20,9 @@
   height: 32px;
   padding: 0 12px;
   border-radius: var(--nm-radius-pill);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid color-mix(in srgb, var(--nm-text-inverse) 30%, transparent);
   background: transparent;
-  color: #fff;
+  color: var(--nm-text-inverse);
   font: inherit;
   font-size: 13px;
   font-weight: 600;

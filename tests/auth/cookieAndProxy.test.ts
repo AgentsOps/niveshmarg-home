@@ -73,8 +73,8 @@ describe("proxy", () => {
     }
   });
 
-  it("covers the signed-in areas and nothing public", () => {
-    expect(config.matcher).toEqual(["/dashboard/:path*", "/admin/:path*", "/account/:path*", "/go/chart/:path*", "/api/gochart/:path*", "/api/dashboard/:path*"]);
+  it("covers the signed-in areas and /login (for its CSP), nothing else public", () => {
+    expect(config.matcher).toEqual(["/dashboard/:path*", "/admin/:path*", "/account/:path*", "/go/chart/:path*", "/login", "/api/gochart/:path*", "/api/dashboard/:path*"]);
   });
 });
 

@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
+import { SECURITY_HEADERS } from "./src/lib/security/headers";
 
 const nextConfig: NextConfig = {
+  // No X-Powered-By: Next.js
+  poweredByHeader: false,
+  // nosniff, referrer, framing, permissions, COOP and HSTS on every response; the signed-in
+  // pages' CSP comes from src/proxy.ts
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // Self-contained server bundle in .next/standalone for deployment.
   output: "standalone",
   // Enables forbidden() and src/app/forbidden.tsx (the 403 page).

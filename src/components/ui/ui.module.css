@@ -121,7 +121,7 @@
 
 .accent,
 .accent:hover {
-  color: #fff;
+  color: var(--nm-on-solid);
 }
 
 .accent {
@@ -129,7 +129,7 @@
 }
 
 .accent:hover {
-  background: #12873d;
+  background: color-mix(in srgb, var(--nm-up-line) 82%, var(--nm-text));
 }
 
 .secondary,
@@ -161,7 +161,7 @@
 
 .danger,
 .danger:hover {
-  color: #fff;
+  color: var(--nm-on-solid);
 }
 
 .danger {
@@ -169,7 +169,7 @@
 }
 
 .danger:hover {
-  background: #a51f2f;
+  background: color-mix(in srgb, var(--nm-down) 82%, var(--nm-text));
 }
 
 .iconBtn {
@@ -211,7 +211,7 @@
   border-radius: 8px;
   border: 2px solid var(--nm-surface);
   background: var(--nm-down-line);
-  color: #fff;
+  color: var(--nm-on-solid);
   font-size: 10px;
   font-weight: 700;
   line-height: 12px;
@@ -396,7 +396,7 @@
 .input:focus {
   outline: none;
   border-color: var(--nm-brand);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nm-brand) 18%, transparent);
 }
 
 .input[aria-invalid="true"] {
@@ -406,7 +406,7 @@
 .select {
   appearance: none;
   padding-right: 36px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2355546f' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a89a6' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
@@ -445,7 +445,7 @@
 
 .notice-info {
   background: var(--nm-brand-soft);
-  color: #3730a3;
+  color: var(--nm-brand-strong);
 }
 
 .notice-good {
@@ -467,7 +467,7 @@
 .skeleton {
   display: block;
   border-radius: 6px;
-  background: linear-gradient(90deg, #efeef6 0%, #f7f7fb 50%, #efeef6 100%);
+  background: linear-gradient(90deg, var(--nm-divider) 0%, var(--nm-surface-2) 50%, var(--nm-divider) 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }

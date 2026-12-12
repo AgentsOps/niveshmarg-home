@@ -5,9 +5,11 @@
  * saved layout). Signed-in users only.
  */
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { goChartingSettings } from "@/lib/gochart/config";
 import { findInstrument, GOCHARTING_INTERVALS, toGoChartingInterval } from "@/lib/gochart/instruments";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { requireUser } from "@/server/auth/dal";
 import type { SuiteConfig } from "@/gochart/types";
 import GoChartClient from "./GoChartClient";
@@ -51,5 +53,7 @@ export default async function GoChartPage(props: PageProps<"/go/chart/[symbol]">
     themePref: "auto",
     licenseKey: settings.licenseKey,
   };
-  return <GoChartClient config={config} sdkUrl={settings.sdkUrl} />;
+  // the app's theme mode (set in the dashboard); "system" follows the device, as before
+  const { mode } = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return <GoChartClient config={config} sdkUrl={settings.sdkUrl} mode={mode} />;
 }

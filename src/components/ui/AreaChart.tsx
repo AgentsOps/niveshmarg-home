@@ -272,7 +272,7 @@ export default function AreaChart({
               <line x1={0} x2={geo.plotW} y1={geo.y(h.v)} y2={geo.y(h.v)} className={s.cross} />
               <circle cx={geo.x(h.t)} cy={geo.y(h.v)} r={5} fill="var(--nm-surface)" stroke={colour} strokeWidth={2.5} />
               <rect x={geo.plotW + 2} y={geo.y(h.v) - 10} width={geo.axis - 4} height={20} rx={5} className={s.hoverTag} />
-              <text x={geo.plotW + geo.axis / 2} y={geo.y(h.v)} dy="0.35em" textAnchor="middle" className={s.tag}>
+              <text x={geo.plotW + geo.axis / 2} y={geo.y(h.v)} dy="0.35em" textAnchor="middle" className={`${s.tag} ${s.hoverTagText}`}>
                 {formatValue(h.v, valueFormat)}
               </text>
             </g>

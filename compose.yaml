@@ -2,10 +2,18 @@
 # Settings and secrets come from .env next to this file (copy .env.example); none are in the repo.
 name: niveshmarg
 
+# Docker keeps container logs forever by default; keep the last 3 × 10 MB per service
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-niveshmarg}
       POSTGRES_USER: ${POSTGRES_USER:-niveshmarg}
@@ -25,6 +33,9 @@ services:
     build: .
     image: niveshmarg-site
     restart: unless-stopped
+    logging: *logging
+    # passes stop signals on to Node and reaps child processes
+    init: true
     depends_on:
       db:
         condition: service_healthy
@@ -35,6 +46,13 @@ services:
         required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-niveshmarg}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-niveshmarg}
+    # up once it answers; `docker compose ps` shows healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/robots.txt || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
 
 volumes:
   pgdata:

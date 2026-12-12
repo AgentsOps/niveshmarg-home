@@ -121,9 +121,6 @@ database (they drop and recreate its tables), e.g. `createdb niveshmarg_test` th
 The dashboard and the chart are for signed-in users; the marketing pages and `/learn` stay public. There is no sign-up:
 an admin creates each account and gives it a role, `admin` or `trader` (plan: `docs/plans/crypto-dashboard-auth.md`).
 
-- **The first admin.** With no accounts yet, the server creates one on start from `ADMIN_BOOTSTRAP_EMAIL` and
-  `ADMIN_BOOTSTRAP_PASSWORD` (at least 12 characters). Sign in at `/login`, choose a new password when asked, then
-  remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`: it is ignored once any account exists, and the log says so.
 - **Sessions** live in Postgres (`sessions`): the browser holds a random token in an HttpOnly cookie
   (`__Host-nm_session`, or `nm_session` when not Secure) and the table only its SHA-256. A session lasts at most 7
   days and ends after 24 hours without use. Each request reads it afresh, so a disabled account or a revoked session
@@ -136,21 +133,46 @@ an admin creates each account and gives it a role, `admin` or `trader` (plan: `d
 - **Behind a proxy**, set `X-Forwarded-For` to the client's address, so the per-address limit counts visitors
   rather than the proxy. In nginx: `proxy_set_header X-Forwarded-For $remote_addr;`.
 
-- **Managing accounts** (admins, `/admin/users`): create a user with a role and a temporary password (typed, or
-  generated and shown once), make admin or trader, reset a password (new temporary one, signed out everywhere), sign a
-  user out everywhere, and disable or enable an account. An admin can't change their own role or disable themselves,
-  and the last active admin can't be demoted or disabled. "Recent activity" lists the audit log. Traders get the 403
-  page there.
-- **Every user's `/account`** shows their details, links to Change password, and lists the browsers signed in to the
-  account, with "Sign out other browsers".
+### First admin
 
-Lost the only admin password? Clear the accounts (with their sessions and the audit log) and start again with the
-bootstrap settings. The recorded signals stay:
+There is no sign-up, so the first account comes from the environment. On a new install:
 
-```bash
-docker compose exec db psql -U niveshmarg niveshmarg -c "TRUNCATE users CASCADE"
-docker compose restart app
-```
+1. In `.env` (Compose) or the server's environment, set `ADMIN_BOOTSTRAP_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` (at
+   least 12 characters; `openssl rand -base64 18` makes one), and optionally `ADMIN_BOOTSTRAP_NAME`.
+2. Start the site. With no accounts yet it creates that admin and logs
+   `[auth] created the first admin, <email>`. Other messages say what's missing: `no accounts yet: set …` (neither
+   is set) or `first admin not created: …` (not an email, or the password is too short).
+3. Sign in at `/login`. You're asked to choose a new password before anything else.
+4. Remove `ADMIN_BOOTSTRAP_PASSWORD` from the environment. Once any account exists it is ignored (the log warns while
+   it's still there), but it shouldn't be left lying around.
+
+Two instances starting together create one admin: the unique email index lets only one insert win.
+
+### Managing accounts
+
+- **Admins** (`/admin/users`) create each user with a role and a temporary password (typed, or generated and shown
+  once). The user must choose their own password at first sign-in. Admins can also:
+  - make a user admin or trader;
+  - reset a password (a new temporary one; the user is signed out everywhere);
+  - sign a user out everywhere;
+  - disable or enable an account (disabled users are signed out at once and can't sign in).
+
+  An admin can't change their own role or disable themselves, and the last active admin can't be demoted or
+  disabled. "Recent activity" lists the audit log. Traders get the 403 page there.
+- **Every user's `/account`** shows their details, links to Change password, lists the browsers signed in to the
+  account with "Sign out other browsers", and holds the theme (see "Themes").
+
+### Lost admin password
+
+If another admin can sign in, they reset it on `/admin/users`. If not, give the account back from the environment;
+nothing else changes (holdings, watchlists, signals and other accounts stay):
+
+1. Set `ADMIN_RESET_EMAIL` to the admin's email and `ADMIN_BOOTSTRAP_PASSWORD` to a temporary password (12+
+   characters), then restart: `docker compose up -d app` (Compose re-reads `.env`) or restart the service.
+2. The log says `[auth] reset <email>: …`. That account is now an active admin with that temporary password,
+   signed out everywhere; the audit log records it.
+3. Sign in, choose a new password, then **remove both settings** and restart. While `ADMIN_RESET_EMAIL` is set, every
+   start resets the password again.
 
 ## Holdings
 
@@ -197,6 +219,46 @@ Pages beside it:
 - **Signals** (`/dashboard/signals`): recorded signals, filtered by chart, timeframe, source, status and bar date
   (whole IST days), 50 a page, and each setup's outcomes for the same filters whatever their status: the 10 setups
   with the most signals, or all of them.
+
+## Security headers
+
+Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`X-Frame-Options: SAMEORIGIN`, a `Permissions-Policy` that turns off camera, microphone, geolocation, payment and USB,
+`Cross-Origin-Opener-Policy: same-origin` and HSTS (`max-age` one year; browsers honour it only over HTTPS). There is
+no `X-Powered-By`. The list is `src/lib/security/headers.ts`, applied in `next.config.ts`.
+
+The signed-in pages and `/login` also get a **Content Security Policy** from `src/proxy.ts`, with a fresh nonce per
+request (they render per request anyway, which nonces need; the public pages are static and get none):
+
+- Scripts run only with the nonce (Next.js puts it on its own scripts), by hash (the root layout's two inline
+  scripts, kept in `src/lib/inlineScripts.ts` so the hashes follow them), or when loaded by those
+  (`'strict-dynamic'`: gtag.js and the GoCharting SDK). No `eval`, no inline event handlers.
+- Connections go to this site, Binance's market-data streams (ticker tape, chart) and Google Analytics. Styles may be
+  inline (React's style attributes; they can't run code). Fonts from Google Fonts.
+- `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`.
+- `/go/chart` adds what the GoCharting SDK needs: its script's origin (from `GOCHARTING_SDK_URL`), `www.gocharting.com`
+  (logos), Bootstrap's CDN (an icon font) and `'unsafe-eval'`, which the SDK can't run without. Checked in Chrome
+  with no CSP reports on any signed-in page.
+- `next dev` also allows `eval` and the hot-reload websocket.
+
+Adding a third-party script or an embed to a signed-in page means adding its origin there; Chrome's console names
+what the policy blocked.
+
+## Themes
+
+The signed-in app has a light and a dark mode, or follows the device ("System", the default), and five skins:
+Indigo, Teal, Ocean, Sunset and Graphite. Pick them from the top bar's theme button or on `/account`. The choice is
+kept in the `nm_theme` cookie for that browser, so pages render in it from the first paint, and the chart
+(`/go/chart`) follows the mode too.
+
+- The shell puts `data-nm-mode` and `data-nm-skin` on its root. `src/components/ui/tokens.css` defines each colour as a
+  `light-dark()` pair, picked by the shell's `color-scheme`, so "System" needs no script. A skin changes the accent
+  (links, focus, info notices) and the ink of selected tabs and primary buttons; Graphite also drops the blue tint
+  from the greys. Gains and losses stay green and red in every skin.
+- Browsers without `light-dark()` (before Safari 17.5 and Chrome 123) show the light Indigo theme.
+- `tests/theme/tokens.test.ts` checks every mode and skin for contrast (4.5:1 for text, 3:1 for marks), and that each
+  colour has a dark value. Components use only the tokens; a new colour goes in `tokens.css` as a pair.
+- The public pages, `/login` and the password change page keep their own light design.
 
 ## Signal recording (Postgres)
 
@@ -312,6 +374,9 @@ docker compose logs -f app   # "[db] applied migrations", "[auth] created the fi
 The data lives in the `niveshmarg_pgdata` volume, so `docker compose down` and rebuilds keep it (`down -v` deletes
 it). `.env` is read by Compose and passed to the site; it is not copied into the image. To update:
 `git pull && docker compose up -d --build`.
+
+`docker compose ps` shows both services healthy once the site answers. The site runs under `init` (stop signals reach
+Node), and each service keeps its last 3 × 10 MB of logs.
 
 ### Docker, site only
 

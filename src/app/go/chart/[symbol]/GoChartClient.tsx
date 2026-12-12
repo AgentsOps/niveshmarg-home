@@ -9,17 +9,18 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { mountGoChart } from "@/gochart/mount";
 import type { SuiteConfig } from "@/gochart/types";
+import type { ThemeMode } from "@/lib/theme";
 
 function systemTheme(): "light" | "dark" {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-export default function GoChartClient({ config, sdkUrl }: { config: SuiteConfig; sdkUrl: string }) {
+export default function GoChartClient({ config, sdkUrl, mode = "system" }: { config: SuiteConfig; sdkUrl: string; mode?: ThemeMode }) {
   const chartRef = useRef<HTMLDivElement>(null);
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkFailed, setSdkFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const [theme, setTheme] = useState<"light" | "dark">(mode === "light" ? "light" : "dark");
 
   // The page is a full-screen app: no page scroll behind it
   useEffect(() => {
@@ -35,10 +36,10 @@ export default function GoChartClient({ config, sdkUrl }: { config: SuiteConfig;
 
   useEffect(() => {
     if (!sdkReady || !chartRef.current) return;
-    const t = systemTheme();
+    const t = mode === "system" ? systemTheme() : mode;
     setTheme(t);
     return mountGoChart(chartRef.current, config, { onNotice: setNotice, theme: t });
-  }, [sdkReady, config]);
+  }, [sdkReady, config, mode]);
 
   const shownNotice = sdkFailed ? "The GoCharting SDK could not be loaded. Check the network and GOCHARTING_SDK_URL." : notice;
   const dark = theme === "dark";

@@ -1,7 +1,8 @@
-/** /account: who you are signed in as, your password, and the browsers signed in to your account. */
+/** /account: who you are signed in as, your password, the theme, and the browsers signed in to your account. */
 import type { Metadata } from "next";
 import SignOutOthers from "@/components/account/SignOutOthers";
 import PageHeader from "@/components/shell/PageHeader";
+import { ThemePicker } from "@/components/shell/theme";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -44,6 +45,9 @@ export default async function AccountPage() {
           </Stack>
         </Card>
       </Grid>
+      <Card title="Appearance" subtitle="For this browser. The chart follows the mode too.">
+        <ThemePicker />
+      </Card>
       <Card title="Signed-in browsers" flush>
         <List label="Signed-in browsers">
           {sessions.map((s) => (
