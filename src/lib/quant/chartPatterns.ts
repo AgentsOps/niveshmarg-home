@@ -618,6 +618,8 @@ export interface PatternOptions {
   costPct: number;
   maxCostR?: number | null;
   intrabar?: IntrabarLookup | null;
+  /** Return every trade triggered on the last candle, without ranking limits. */
+  latestSignalsOnly?: boolean;
 }
 
 const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
@@ -683,7 +685,7 @@ export function buildPatternOverlayPayload(bars: Bar[], patterns: string[] | nul
     for (const it of items) {
       const barIdx: number = it.bar ?? -1;
       const barsAgo = barIdx >= 0 ? currentBar - barIdx : 999;
-      if (barsAgo > SIGNAL_LOOKBACK_BARS) continue;
+      if (opts.latestSignalsOnly ? barsAgo !== 0 : barsAgo > SIGNAL_LOOKBACK_BARS) continue;
       const bull = it.side === "bull";
       const [levels, reason, costR] = signalLevelsChecked(bull, closes[barIdx], Number(it.stop), Number(it.target), atr[barIdx], opts.costPct, opts.maxCostR ?? null);
       if (levels === null) {
@@ -739,6 +741,7 @@ export function buildPatternOverlayPayload(bars: Bar[], patterns: string[] | nul
   }
 
   // Active first, then newest, then highest score
+  if (opts.latestSignalsOnly) return { signals };
   const ranked = signals
     .map((s, i) => [s, i] as const)
     .sort((a, b) => {

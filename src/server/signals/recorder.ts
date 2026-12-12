@@ -2,35 +2,26 @@
  * The signal recorder: runs in the server process (started by src/instrumentation.ts) and
  * records every instrument's trade signals in Postgres, whether or not anyone has a chart open.
  *
- * Signals only change when a bar closes (the studies read closed bars), so each instrument and
- * timeframe is computed once per bar, SETTLE_SEC after its close: the SMC and ICT, chart pattern
- * and price action studies, the same payloads the chart's routes serve (and share a cache with).
+ * The recorder checks SMC, ICT, chart patterns and price action after a bar closes. The default
+ * path shares chart payloads. The durable BTC/ETH pilot processes closed candles in checkpoint
+ * order and persists signals independently of the chart's display limits.
  *
  * Settings: DATABASE_URL (unset: off), SIGNAL_RECORDER=off to record only what viewers request,
- * SIGNAL_RECORD_TIMEFRAMES (default 5m,15m,1h,4h,1d).
+ * SIGNAL_RECORD_TIMEFRAMES (default 5m,15m,1h,4h,1d), SIGNAL_RECORDER_DURABLE=on for the pilot.
  */
-import { INSTRUMENTS, isTimeframe, type Instrument } from "@/lib/gochart/instruments";
+import { INSTRUMENTS, type Instrument } from "@/lib/gochart/instruments";
 import { timeframeSeconds } from "@/lib/quant/core";
 import { ensureSchema } from "../db/migrate";
 import { getPool } from "../db/pool";
 import { patternsPayload, priceActionPayload, smcPayload } from "../market/studies";
+import { recordDurableChart } from "./durable";
+import { recorderConfig, usesDurableRecorder, type RecorderConfig } from "./settings";
 import { rowsFromPayload, saveSignals, type SaveResult } from "./store";
 
-export const DEFAULT_TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d"];
+export { recorderConfig, type RecorderConfig } from "./settings";
+
 const TICK_MS = 30_000;
 const SETTLE_SEC = 20; // after a bar's close, so the venue has published it
-
-export interface RecorderConfig {
-  enabled: boolean;
-  timeframes: string[];
-}
-
-export function recorderConfig(env: Record<string, string | undefined> = process.env): RecorderConfig {
-  const off = ["off", "false", "0", "no"].includes(String(env.SIGNAL_RECORDER || "").trim().toLowerCase());
-  const listed = String(env.SIGNAL_RECORD_TIMEFRAMES || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const timeframes = listed.length ? [...new Set(listed.filter(isTimeframe))] : DEFAULT_TIMEFRAMES;
-  return { enabled: !off && Boolean(env.DATABASE_URL?.trim()), timeframes };
-}
 
 /** The bar period a timeframe is in, counted SETTLE_SEC late: changes once per closed bar. */
 export function periodOf(tf: string, nowSec: number): number {
@@ -87,6 +78,20 @@ export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" |
       const period = periodOf(tf, nowSec);
       if (state.done.get(key) === period) continue;
       try {
+        const pool = getPool();
+        if (pool && usesDurableRecorder(cfg, inst.id, tf)) {
+          const through = (period - 1) * timeframeSeconds(tf);
+          const r = await recordDurableChart(pool, inst, tf, through, new Date(now));
+          recorded += r.written;
+          const issue = r.errors.join("; ");
+          if (issue && state.logged.get(key) !== issue) console.warn(`[signals] ${inst.short} ${tf}: ${issue}`);
+          state.logged.set(key, issue || (r.caughtUp ? "" : "Catching up missed candles"));
+          if (r.caughtUp) {
+            state.done.set(key, period);
+            state.doneAt?.set(key, now);
+          }
+          continue;
+        }
         const r = await recordChart(inst, tf, now);
         if (!r.errors.length) {
           state.done.set(key, period);

@@ -118,6 +118,10 @@ export class SignalsPanel implements Panel {
         hub.on('ready', () => this.load());
         hub.on('studiesStale', () => this.load(false, true)); // a bar closed (features/data.ts)
         hub.on('mtf', () => this.render()); // the trend strip reloaded: the badges change
+        hub.on('calendar', (events: CalendarEvent[]) => {
+            this.calendar = events;
+            this.render();
+        });
     }
 
     mount(body: HTMLElement, head: PanelHead): void {
@@ -160,9 +164,8 @@ export class SignalsPanel implements Panel {
     async load(force = false, quiet = false): Promise<void> {
         const seq = ++this.seq;
         if (!quiet) this.status.textContent = 'Loading…';
-        const [pat, smc, pa, cal] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force), this.data.priceAction(force), this.data.calendar()]);
+        const [pat, smc, pa] = await Promise.allSettled([this.data.patterns(force), this.data.smc(force), this.data.priceAction(force)]);
         if (seq !== this.seq) return;
-        this.calendar = cal.status === 'fulfilled' && Array.isArray(cal.value?.events) ? cal.value.events : [];
         const patterns = pat.status === 'fulfilled' ? pat.value : null;
         const smcData = smc.status === 'fulfilled' ? smc.value : null;
         this.signals = mergeSignals(patterns, smcData, pa.status === 'fulfilled' ? pa.value : null);

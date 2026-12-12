@@ -346,6 +346,26 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "010_signal_recorder_progress",
+    sql: `
+      ALTER TABLE gochart_signals ADD COLUMN recorder_version text;
+      ALTER TABLE gochart_signal_events ADD COLUMN candle_open_at timestamptz, ADD COLUMN exit_price double precision;
+      CREATE INDEX gochart_signals_recorder_open
+        ON gochart_signals (canonical_id, timeframe, source, signal_time)
+        WHERE recorder_version IS NOT NULL AND closed_at IS NULL;
+
+      CREATE TABLE gochart_signal_checkpoints (
+        canonical_id text NOT NULL,
+        timeframe text NOT NULL,
+        source text NOT NULL CHECK (source IN ('SMC', 'ICT', 'PATTERN', 'PRICE_ACTION')),
+        version text NOT NULL,
+        next_candle_open timestamptz NOT NULL,
+        updated_at timestamptz,
+        PRIMARY KEY (canonical_id, timeframe, source, version)
+      );
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

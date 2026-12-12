@@ -140,7 +140,7 @@ export function buildMorePatternsPayload(bars: Bar[], keys: string[] | null, opt
     const atr = atrSeries(bars.map((b) => b.high), bars.map((b) => b.low), closes, 14);
     for (const it of items) {
       const barsAgo = n - 1 - it.bar;
-      if (barsAgo > SIGNAL_LOOKBACK_BARS) break;
+      if (opts.latestSignalsOnly ? barsAgo !== 0 : barsAgo > SIGNAL_LOOKBACK_BARS) break;
       if (!BY_KEY.get(it.pattern)?.trades) continue;
       const bull = it.side === "bull";
       const [levels, reason, costR] = signalLevelsChecked(bull, closes[it.bar], it.stop, it.target, atr[it.bar], opts.costPct, opts.maxCostR ?? null);
@@ -179,6 +179,7 @@ export function buildMorePatternsPayload(bars: Bar[], keys: string[] | null, opt
       });
     }
   }
+  if (opts.latestSignalsOnly) return { signals };
   return {
     patterns: items.slice(0, opts.maxItems ?? 60).map((it) => {
       const rest = { ...it };

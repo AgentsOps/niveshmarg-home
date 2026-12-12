@@ -9,10 +9,11 @@
  * Unchanged signals are written again at most every REFRESH_MS (to move last_seen_at), so
  * viewers polling the same chart cost no database writes.
  */
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { ICT_LABELS } from "@/lib/quant/ict";
 import { ensureSchema } from "../db/migrate";
 import { getPool } from "../db/pool";
+import { recorderConfig, usesDurableRecorder } from "./settings";
 
 export const CLOSED_STATUSES = new Set(["TARGET_HIT", "STOPPED", "EXPIRED"]);
 const REFRESH_MS = 15 * 60 * 1000;
@@ -125,6 +126,23 @@ export interface SaveResult {
   skipped: number;
 }
 
+/** Insert the initial plan and return its ID if no writer has already recorded it. */
+export async function insertSignal(
+  client: PoolClient, r: SignalRow, at: Date, recorderVersion: string | null = null,
+): Promise<string | null> {
+  const { rows } = await client.query<{ id: string }>(
+    `INSERT INTO gochart_signals (signal_key, canonical_id, timeframe, source, setup_key, setup_label, direction, signal_time,
+       entry_price, stop_loss, tp1, tp2, reward_risk, quality, win_rate, reason, status,
+       first_seen_at, last_seen_at, status_changed_at, closed_at, payload, recorder_version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $18, $19, $20, $21)
+     ON CONFLICT (signal_key) DO NOTHING RETURNING id`,
+    [r.signal_key, r.canonical_id, r.timeframe, r.source, r.setup_key, r.setup_label, r.direction, r.signal_time,
+      r.entry_price, r.stop_loss, r.tp1, r.tp2, r.reward_risk, r.quality, r.win_rate, r.reason,
+      r.status, at, CLOSED_STATUSES.has(r.status) ? at : null, r.payload, recorderVersion],
+  );
+  return rows[0]?.id ?? null;
+}
+
 /** Insert new signals and update known ones; returns what was done. No database: all skipped. */
 export async function saveSignals(rows: SignalRow[], pool: Pool | null = getPool(), now = Date.now()): Promise<SaveResult> {
   if (!pool) return { inserted: 0, updated: 0, skipped: rows.length };
@@ -141,25 +159,21 @@ export async function saveSignals(rows: SignalRow[], pool: Pool | null = getPool
     await client.query("BEGIN");
     const existing = new Map<string, { id: string; status: string }>();
     const found = await client.query<{ id: string; signal_key: string; status: string }>(
-      "SELECT id, signal_key, status FROM gochart_signals WHERE signal_key = ANY($1::text[]) FOR UPDATE",
+      "SELECT id, signal_key, status FROM gochart_signals WHERE signal_key = ANY($1::text[]) AND recorder_version IS NULL ORDER BY signal_key FOR UPDATE",
       [due.map((r) => r.signal_key)],
     );
-    for (const r of found.rows) existing.set(r.signal_key, { id: r.id, status: r.status });
+    for (const r of found.rows) existing.set(r.signal_key, r);
     const at = new Date(now);
     for (const r of due) {
       const closedAt = CLOSED_STATUSES.has(r.status) ? at : null;
       const old = existing.get(r.signal_key);
       if (!old) {
-        const ins = await client.query<{ id: string }>(
-          `INSERT INTO gochart_signals (signal_key, canonical_id, timeframe, source, setup_key, setup_label, direction, signal_time,
-             entry_price, stop_loss, tp1, tp2, reward_risk, quality, win_rate, reason, status,
-             first_seen_at, last_seen_at, status_changed_at, closed_at, payload)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $18, $18, $19, $20)
-           RETURNING id`,
-          [r.signal_key, r.canonical_id, r.timeframe, r.source, r.setup_key, r.setup_label, r.direction, r.signal_time,
-            r.entry_price, r.stop_loss, r.tp1, r.tp2, r.reward_risk, r.quality, r.win_rate, r.reason, r.status, at, closedAt, r.payload],
-        );
-        await client.query("INSERT INTO gochart_signal_events (signal_id, status, at) VALUES ($1, $2, $3)", [ins.rows[0].id, r.status, at]);
+        const id = await insertSignal(client, r, at);
+        if (!id) {
+          result.skipped += 1;
+          continue;
+        }
+        await client.query("INSERT INTO gochart_signal_events (signal_id, status, at) VALUES ($1, $2, $3)", [id, r.status, at]);
         result.inserted += 1;
       } else {
         const changed = old.status !== r.status;
@@ -197,7 +211,7 @@ export async function saveSignals(rows: SignalRow[], pool: Pool | null = getPool
 
 /** Record a study payload's signals in the background (a route's response doesn't wait). */
 export function recordPayloadSignals(payload: Record<string, unknown> | null | undefined, canonicalId: string, timeframe: string): void {
-  if (!getPool()) return;
+  if (usesDurableRecorder(recorderConfig(), canonicalId, timeframe) || !getPool()) return;
   const rows = rowsFromPayload(payload, canonicalId, timeframe);
   if (!rows.length) return;
   saveSignals(rows).catch((err) => console.error(`[signals] could not record ${canonicalId} ${timeframe}:`, (err as Error).message));

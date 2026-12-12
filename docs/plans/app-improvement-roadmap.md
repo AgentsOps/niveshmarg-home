@@ -53,9 +53,76 @@ Provisional performance gates after the baseline are a 25% lower p95 time to fir
 ### First implementation pass
 
 - SMC, ICT, patterns and price action now use confirmed history for signals. Pattern confluence uses detections available on the trigger bar or the preceding bar. Latest candle pages expire at interval boundaries, and revisions to any OHLCV field can invalidate a cached study.
-- The recorder retries incomplete studies and waits for the expected Binance candle. The existing recorder still uses capped chart payloads and in-memory progress. Durable catch-up, immutable published plans and reconciliation of legacy rows are pending.
+- The default recorder retries incomplete studies and waits for the expected Binance candle. The opt-in BTC/ETH pilot on 15m and 1h now persists per-study checkpoints and uncapped confirmed detections, freezes their plans, and settles outcomes after signals leave the chart. Legacy records and charts outside the pilot still need reconciliation and rollout.
 - Chart studies refresh on the displayed interval's boundary and share concurrent requests. The fallback polling remains available. Market context starts after the SDK reports data ready or the existing first-page fallback runs.
 - Capture a browser Performance recording during a chart reload. The local User Timing marks use the `niveshmarg:chart:` prefix and cover client mount, SDK script ready, SDK chart ready, initial history ready, SDK data ready when available, and the first live bar. Check the first visible candles in the screenshot track and collect the study requests from the Network panel. Disable the browser cache for cold runs and use cache-enabled reloads for warm runs. The history-ready mark means decoded candles are ready to return to the SDK. The screenshot confirms the first visible paint.
+
+### Local BTC 15m startup baseline
+
+Six Chrome runs on 12 December 2026 used a local production build, the real GoCharting demo SDK and fixture responses for the chart APIs. The mobile profile used a 390 × 844 viewport, 4× CPU throttling, 150 ms latency and 200 KB/s download throughput. The table gives observed times from navigation. Canvas visibility is a proxy for the first candle paint.
+
+| Profile | Initial history ready | Chart canvas observed visible |
+| --- | --- | --- |
+| Desktop | 7.15 s on the first run, 1.24–1.29 s on two reloads | 7.67 s on the first run, 1.73–1.81 s on two reloads |
+| Throttled mobile | 12.60 s on the first run, 11.38–11.52 s on two reloads | 14.41 s on the first run, 12.49–12.73 s on two reloads |
+
+Every run requested history, calendar, patterns, SMC, price action, trend, market context, cycles and levels once. The calendar request preceded history. On mobile the SDK script became ready at 9.22–10.18 s, before history became ready at 11.38–12.60 s. Prioritize the SDK and history waterfall and defer the initial calendar request. These local samples provide a repeatable comparison point. Production timings, verified cache behavior, first candle paint and a larger sample for percentile estimates remain to be collected.
+
+A separate desktop reconnect smoke test used the real SDK, a simulated Binance socket disconnect, and a fixture response containing one missed candle. The chart opened a replacement socket, requested 30m and then 15m history, and recovered the missed 15m candle in 1.63 s. Production reconnect timing will depend on venue and network conditions.
+
+### Chart startup follow-up
+
+The chart now starts fetching its 200-candle viewport while the SDK loads. The SDK consumes that request once if the instrument, interval and page size match. Stale, failed and mismatched prefetches fall back to the regular history path. The economic calendar loads after chart readiness, unless the trader opens it first. Its news warnings update independently of the signal list.
+
+The follow-up repeated the six-run local browser setup. Each run made one initial history request, and history preceded the calendar. Desktop reloads delivered initial history in 0.70–0.91 s. Throttled mobile reloads delivered it in 11.45–11.52 s, similar to the earlier sample. The mobile first run took 24.38 s to history, with the SDK script ready at 19.87 s. This set showed an earlier request and faster desktop reloads. Mobile latency remains dominated by SDK loading and the time between SDK readiness and handing off candles. These small samples do not establish a production speedup.
+
+The browser loaded 50 older candles through the exclusive cursor and recovered a missed 15m candle after a simulated disconnect. The reconnect fetched 30m history and then 15m history, independently of the startup prefetch.
+
+### Throttled mobile trace
+
+Five local Chrome runs on 12 December 2026 used the real GoCharting SDK, the same 390 × 844 viewport and throttling profile, and fixture responses for the app's chart APIs. The chart now marks when the history prefetch finishes decoding, when SDK construction starts, and when the SDK requests history. Chrome did not report a disk-cache hit for the primary SDK request in these runs.
+
+| Stage | Observation |
+| --- | --- |
+| Main SDK resource | About 1.20 MB encoded and 7.60–7.77 s from request to download completion under throttling. |
+| SDK script execution | The traced run recorded 73 ms in the main SDK bundle's evaluation and 88 ms in the indicator catalogue's evaluation. |
+| SDK construction | The call to construct the chart reached SDK-ready in 23–142 ms across the five runs. |
+| SDK-ready to its history request | 2.02–2.15 s across the five runs. The candle page had finished decoding before the SDK requested it and handed off in 0–1 ms. |
+| Candles visible in the traced run | History-ready at 10.41 s. The last screenshot before handoff showed the loading state. The first sampled screenshot with candles was at about 11.20 s. A 459 ms main-thread task overlapped the handoff. |
+
+The two priorities are delivery of the main SDK resource and the SDK's work between chart-ready and requesting candles. The measured network and execution times make another history-prefetch change a lower priority. Before judging the 25% p95 target, collect matched traces across deployment cache states and repeat with a larger sample. The cause of the roughly two-second SDK request delay remains open.
+
+### Higher-timeframe trend experiment
+
+The offline replay uses the durable recorder's same detectors, lookbacks, and signal eligibility rules. It compares an unfiltered baseline with a fixed rule that retains only same-direction trends on the last confirmed 1h candle for 15m signals and 4h candle for 1h signals. It uses the chart's existing trend calculation on 400 confirmed higher-timeframe candles. Mixed and unavailable trends fail the filter. The rule and timeframe pairing were fixed for both windows.
+
+The reference window was 14–28 November 2026 UTC, followed by the 28 November–12 December held-out window. BTCUSDT and ETHUSDT use continuous spot OHLCV snapshots at 15m, 1h, and 4h. Each window allows the full 100-candle outcome horizon before its endpoint. There are 1,244 eligible signal candles per 15m cohort and 236 per 1h cohort in each window. The runner validates continuity and reports snapshot hashes. [Binance Spot candle endpoint](https://developers.binance.com/en/docs/catalog/core-trading-spot-trading/api/rest-api/market#klinecandlestick-data)
+
+The fill model enters at the next candle's open and counts opening gaps through the bracket as unfilled. It uses the recorder's stop-first rule, expires at 100 candles, and applies the app's assumed 0.07% cost per side. Net results are measured in units of the original planned risk. Drawdown comes from additive unit-risk outcomes ordered by exit, including overlapping trades. The model leaves out venue latency, financing and portfolio sizing. Short outcomes are directional simulations on spot prices.
+
+Run `node scripts/run-trend-alignment.mjs <snapshot-directory>` with the six `<pair>_<timeframe>.json` candle arrays. The output includes separate metrics for each pair, timeframe, and window.
+
+| Window | Rule | Filled signals | Net expectancy per fill | Target before stop | Total net result | Drawdown |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | Baseline | 1,537 | −0.204R | 35.36% | −312.93R | 325.35R |
+| Reference | Trend alignment | 779 | +0.079R | 44.76% | +61.25R | 107.92R |
+| Held-out | Baseline | 1,550 | −0.146R | 36.72% | −225.78R | 292.41R |
+| Held-out | Trend alignment | 673 | −0.198R | 35.18% | −133.29R | 173.58R |
+
+| Held-out cohort | Signals retained | Baseline net R per fill | Aligned net R per fill |
+| --- | ---: | ---: | ---: |
+| BTCUSDT 15m | 338 / 646 | −0.227 | −0.256 |
+| BTCUSDT 1h | 25 / 132 | +0.061 | −0.298 |
+| ETHUSDT 15m | 276 / 654 | −0.152 | −0.174 |
+| ETHUSDT 1h | 34 / 118 | +0.104 | +0.255 |
+
+Keep trend alignment out of live signal eligibility. The held-out filter retained 43.4% of signals, with smaller total losses and drawdown alongside worse expectancy per fill. Only ETHUSDT 1h improved on the held-out window, and its 34 retained fills make it a candidate for a separate test on fresh dates. The reference-window improvement reversed on the held-out sample.
+
+### Durable recorder rehearsal
+
+On 12 December 2026, a disposable PostgreSQL instance processed live Binance history snapshots for BTC and ETH on 15m and 1h. Each chart used 16 confirmed candles after its warm-up window. One run processed each candle in turn. Another committed the first candle, opened a new PostgreSQL connection pool, and caught up from its saved checkpoints. The two runs returned the same 31 signal identities and plans, 31 activation events, nine outcome events, and final checkpoints across all four charts. An automated fixture test exercises the same comparison.
+
+The same local setup also stopped one process before the 18:15 IST Binance close and started a new process after the settlement delay. BTC and ETH 15m each committed the newly confirmed candle and advanced all four study checkpoints. Shared-staging deployment remains pending.
 
 ## Delivery sequence and features
 
@@ -67,7 +134,7 @@ Provisional performance gates after the baseline are a 25% lower p95 time to fir
 | 3 · Alerts and journal | Add opt-in server-side confirmed-signal alerts with delivery history, deduplication and preferences. Follow with venue-aware price alerts and explicit signal-to-journal linking, including planned vs actual entry, fees and result. Add saved signal filters and watchlist-scoped alerts. | Selected alerts arrive with the chart closed and are delivered once per subscription/event. Journal links are user-scoped and preserve both original signal data and actual fills. |
 | 4 · Broader product coverage | Expand watchlist-to-chart coverage from demand and provider capacity. Pilot saved workspaces and a quick market screen for supported instruments. Improve broker sync coverage display and portfolio quote freshness. Ship public guide and contact fixes early if independent of the core milestones. | New chart symbols have market-data and workload coverage. Public journeys are verified end to end, including confirmed demo form delivery and guide destinations. |
 
-### Verification and remaining evidence
+### Initial repository review
 
 - Repository lint and type checking passed. All 406 tests across 37 files passed with a disposable local Postgres instance.
 - A temporary probe exercised the real pattern service with mocked history from the checked-in BTC fixture and confirmed the pre-close signal. It used the recorded candle snapshot as a simulated mid-bar input. The probe tested whether the release gate exists, independent of how the candle actually traded mid-bar.

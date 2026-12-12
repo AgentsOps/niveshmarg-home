@@ -4,7 +4,7 @@
  * src/gocharting/index.ts; GoCharting's trading mode stays off (paper trading isn't part of this
  * app). Returns a function that takes it all down again (React unmount, pagehide).
  */
-import { NiveshmargDatafeed } from './datafeed';
+import { NiveshmargDatafeed, type InitialHistory } from './datafeed';
 import { makeOpenSocket } from './live';
 import { mountSuite, type Suite } from './suite';
 import type { SuiteConfig } from './types';
@@ -23,7 +23,8 @@ export interface MountOptions {
     /** Shows a message over the chart (null hides it). */
     onNotice: (message: string | null) => void;
     theme: 'light' | 'dark';
-    onStartup?: (stage: 'sdk-chart-ready' | 'history-ready' | 'sdk-data-ready' | 'first-live-bar') => void;
+    initialHistory?: InitialHistory | null;
+    onStartup?: (stage: 'sdk-create-start' | 'sdk-chart-ready' | 'sdk-history-requested' | 'history-ready' | 'sdk-data-ready' | 'first-live-bar') => void;
 }
 
 /** Apply `interval` now and re-apply it while the SDK's layout restore settles (about 3s). */
@@ -59,6 +60,8 @@ export function mountGoChart(container: HTMLElement, cfg: SuiteConfig, opts: Mou
     });
     const datafeed = new NiveshmargDatafeed(cfg, {
         onNotice: opts.onNotice,
+        initialHistory: opts.initialHistory,
+        onInitialHistoryRequest: () => opts.onStartup?.('sdk-history-requested'),
         onInitialHistory: () => {
             if (!destroyed) opts.onStartup?.('history-ready');
         },
@@ -72,6 +75,7 @@ export function mountGoChart(container: HTMLElement, cfg: SuiteConfig, opts: Mou
         onBarClosed: (id, tf) => suite?.hub.onBarClosed(id, tf),
         onQuote: (id, spread) => suite?.hub.onQuote(id, spread),
     });
+    opts.onStartup?.('sdk-create-start');
     const chart = sdk.createChart(container, {
         symbol: cfg.canonicalId,
         interval: cfg.interval,

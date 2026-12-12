@@ -609,13 +609,21 @@ export interface SimSignal {
   tp1: number;
 }
 
+/** Gap opens fill at the open. If both levels are touched inside the bar, the stop takes precedence. */
+export function bracketExit(bar: Bar, long: boolean, stop: number, target: number): [number, "STOP" | "TP1"] | null {
+  if (long ? bar.open <= stop : bar.open >= stop) return [bar.open, "STOP"];
+  if (long ? bar.open >= target : bar.open <= target) return [bar.open, "TP1"];
+  if (long ? bar.low <= stop : bar.high >= stop) return [stop, "STOP"];
+  if (long ? bar.high >= target : bar.low <= target) return [target, "TP1"];
+  return null;
+}
+
 /**
  * Trade each signal from the next bar's open: a bar touching both levels is a stop, an open beyond
  * either fills there, after `maxHold` bars it closes at that bar's close; a trade the data ends
  * inside is 'OPEN'. With `oneAtATime`, signals while a trade is open are skipped.
  */
 export function simulateSignals(bars: Bar[], signals: SimSignal[], maxHold = 100, feePct = 0, oneAtATime = true): Record<string, any>[] {
-  const c = cols(bars);
   const n = bars.length;
   const trades: Record<string, any>[] = [];
   let busyUntil = -1;
@@ -634,25 +642,13 @@ export function simulateSignals(bars: Bar[], signals: SimSignal[], maxHold = 100
       trades.push({ ...base, outcome: "OPEN" });
       continue;
     }
-    const fill = c.open[k];
+    const fill = bars[k].open;
     let exit: [number, number, string] | null = null;
     const last = k + maxHold - 1;
     for (let j = k; j <= Math.min(n - 1, last); j++) {
-      const o = c.open[j];
-      if ((long && o <= stop) || (!long && o >= stop)) {
-        exit = [j, o, "STOP"];
-        break;
-      }
-      if ((long && o >= tp) || (!long && o <= tp)) {
-        exit = [j, o, "TP1"];
-        break;
-      }
-      if ((long && c.low[j] <= stop) || (!long && c.high[j] >= stop)) {
-        exit = [j, stop, "STOP"];
-        break;
-      }
-      if ((long && c.high[j] >= tp) || (!long && c.low[j] <= tp)) {
-        exit = [j, tp, "TP1"];
+      const hit = bracketExit(bars[j], long, stop, tp);
+      if (hit) {
+        exit = [j, ...hit];
         break;
       }
     }
@@ -662,7 +658,7 @@ export function simulateSignals(bars: Bar[], signals: SimSignal[], maxHold = 100
         busyUntil = n;
         continue;
       }
-      exit = [last, c.close[last], "TIMEOUT"];
+      exit = [last, bars[last].close, "TIMEOUT"];
     }
     const [j, px, outcome] = exit;
     const sign = long ? 1 : -1;
@@ -810,6 +806,7 @@ export interface OverlayOptions {
   costPct?: number;
   maxCostR?: number | null;
   params?: SetupParams;
+  latestSignalsOnly?: boolean;
 }
 
 const toDict = <T extends object>(x: T): Record<string, any> => ({ ...x });
@@ -1072,12 +1069,13 @@ export function buildSmcOverlayPayload(bars: Bar[], canonicalId = "", opts: Over
   markers = markers.map((m, i) => [m, i] as const).sort((a, b) => a[0].time - b[0].time || a[1] - b[1]).map(([m]) => m);
 
   const smcSignals: Record<string, any>[] = [];
-  if (signal !== null) smcSignals.push(signal);
+  const latestOnly = opts.latestSignalsOnly === true;
+  if (signal !== null && (!latestOnly || signal.signal_time === times[last])) smcSignals.push(signal);
   const statusOf: Record<string, string> = { TP1: "TARGET_HIT", STOP: "STOPPED", TIMEOUT: "EXPIRED" };
   for (let k = setupDicts.length - 1; k >= 0; k--) {
     const d = setupDicts[k];
-    if ((d.signal_index ?? 0) < last - 150) break;
-    if (signal !== null && d.time === signal.signal_time) continue;
+    if ((d.signal_index ?? 0) < last - (latestOnly ? 0 : 150)) break;
+    if (signal !== null && d.time === signal.signal_time && (!latestOnly || (d.direction === signal.direction && signal.setup === "OB_RETEST"))) continue;
     const dir = d.direction || "LONG";
     const entry = Number(d.entry ?? 0);
     const stop = Number(d.stop ?? 0);
@@ -1088,14 +1086,15 @@ export function buildSmcOverlayPayload(bars: Bar[], canonicalId = "", opts: Over
     const rr = risk > 0 ? reward / risk : Number(d.reward_risk ?? 2.0);
     const reasons: string[] = d.reasons || [];
     smcSignals.push({
-      id: `smc_${d.time}_${dir}`, symbol: canonicalId, action: dir === "LONG" ? "BUY" : "SELL", direction: dir, setup: d.break_type || "OB_RETEST",
+      id: `smc_${d.time}_${dir}`, symbol: canonicalId, action: dir === "LONG" ? "BUY" : "SELL", direction: dir, setup: latestOnly ? "OB_RETEST" : d.break_type || "OB_RETEST",
       entry_price: roundPx(entry), signal_price: roundPx(entry), price: roundPx(entry), stop_loss: roundPx(stop), tp1: roundPx(tp1), tp2: roundPx(tp2),
       risk_reward: `1:${pyFixed(rr, 1)}`, confluences: [...(d.confluences || [])], confluence_score: (d.confluences || []).length, confluence_max: CONFLUENCES.length,
       reasoning: [...reasons], primary_reason: reasons.length ? reasons[0] : `SMC ${dir} ${d.break_type || "OB_RETEST"}`, track_record: trackRecord,
-      time: String(d.time), signal_time: Math.trunc(d.time), status: statusOf[d.outcome] || "DETECTED", source: "SMC",
+      time: String(d.time), signal_time: Math.trunc(d.time), status: latestOnly ? "ACTIVE" : statusOf[d.outcome] || "DETECTED", source: "SMC",
     });
-    if (smcSignals.length >= 10) break;
+    if (!latestOnly && smcSignals.length >= 10) break;
   }
+  if (latestOnly) return { signals: smcSignals };
 
   return {
     ...empty,

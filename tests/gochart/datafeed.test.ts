@@ -3,8 +3,8 @@
  * tests/js/gocharting_datafeed.js harness: interval mapping, bar conversion, live folding,
  * history paging against this app's routes, and live subscriptions.
  */
-import { describe, expect, it } from "vitest";
-import { buildSymbolInfo, foldClosedBar, foldLiveTick, NiveshmargDatafeed, toBars, toTimeframe, type PageConfig } from "@/gochart/datafeed";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildSymbolInfo, foldClosedBar, foldLiveTick, NiveshmargDatafeed, prefetchInitialHistory, toBars, toTimeframe, type PageConfig } from "@/gochart/datafeed";
 
 const T0 = 1764131400; // a 15m bar start (epoch s)
 const iso = (s: number) => new Date(s * 1000).toISOString();
@@ -72,6 +72,65 @@ describe("NiveshmargDatafeed", () => {
     canonicalId: "BINANCE:BTCUSDT", symbol: "BTCUSDT", name: "Bitcoin / TetherUS", venue: "BINANCE", assetClass: "CRYPTO", tickSize: 0.01,
     interval: "15m", intervalFromUrl: true, intervals, session: { continuous: true }, themePref: "auto", licenseKey: "x",
   };
+
+  afterEach(() => vi.useRealTimers());
+
+  it("shares pending initial history with the SDK and uses the delivered page for the older cursor", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Math.floor(T0 / 900) * 900_000);
+    const fixture = [T0 - 1800, T0 - 900, T0].map((time) => ({ time, open: 1, high: 2, low: 1, close: 2, volume: 1 }));
+    const pending = Promise.withResolvers<Response>();
+    const fetcher = vi.fn<typeof fetch>()
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(Response.json({ candles: fixture.slice(0, 1) }))
+      .mockResolvedValueOnce(Response.json({ candles: fixture }));
+    const onReady = vi.fn();
+    const initialHistory = prefetchInitialHistory(cfg.canonicalId, cfg.interval, { fetchImpl: fetcher, onReady });
+    const feed = new NiveshmargDatafeed(cfg, { fetchImpl: fetcher, initialHistory });
+    const symbol = { source_id: cfg.canonicalId };
+    const initial = feed.getBars(symbol, "15m", { rows: 2 });
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/gochart/history/BINANCE%3ABTCUSDT?tf=15m&limit=200"]);
+    pending.resolve(Response.json({ candles: fixture }));
+    expect((await initial).bars.map((bar) => bar.time)).toEqual([(T0 - 900) * 1000, T0 * 1000]);
+    expect(onReady).toHaveBeenCalledOnce();
+    await feed.getBars(symbol, "15m", { firstDataRequest: false, rows: 2 });
+    expect(fetcher.mock.calls[1][0]).toBe(`/api/gochart/history/BINANCE%3ABTCUSDT?tf=15m&limit=2&to=${T0 - 900}`);
+    await feed.getBars(symbol, "15m", { rows: 2 });
+    expect(fetcher.mock.calls[2][0]).toBe("/api/gochart/history/BINANCE%3ABTCUSDT?tf=15m&limit=2");
+  });
+
+  it("uses normal history if the prefetch fails, starts before a boundary, or targets a different chart", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const open = Math.floor(T0 / 900) * 900;
+    const symbol = { source_id: cfg.canonicalId };
+    for (const scenario of ["failed", "boundary", "timeframe", "size"] as const) {
+      vi.setSystemTime((open + 899) * 1000);
+      const candle = { time: open, open: 1, high: 2, low: 1, close: 2, volume: 1 };
+      const fetcher = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(scenario === "failed" ? new Response(null, { status: 503 }) : Response.json({ candles: [candle] }))
+        .mockResolvedValueOnce(Response.json({ candles: [{ ...candle, close: 1.5 }] }));
+      const initialHistory = prefetchInitialHistory(cfg.canonicalId, "15m", { fetchImpl: fetcher });
+      const feed = new NiveshmargDatafeed(cfg, { fetchImpl: fetcher, initialHistory });
+      if (scenario === "boundary") vi.setSystemTime((open + 900) * 1000);
+      const result = await feed.getBars(symbol, scenario === "timeframe" ? "1h" : "15m", { rows: scenario === "size" ? 1500 : 100 });
+      expect(result.bars.map((bar) => bar.close), scenario).toEqual([1.5]);
+      expect(fetcher, scenario).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it("cancels a pending prefetch without fetching again after the chart is destroyed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Math.floor(T0 / 900) * 900_000);
+    const fetcher = vi.fn<typeof fetch>().mockImplementationOnce((_url, options) => new Promise((_resolve, reject) => {
+      options?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    }));
+    const initialHistory = prefetchInitialHistory(cfg.canonicalId, cfg.interval, { fetchImpl: fetcher });
+    const feed = new NiveshmargDatafeed(cfg, { fetchImpl: fetcher, initialHistory });
+    const history = feed.getBars({ source_id: cfg.canonicalId }, "15m", { rows: 200 });
+    feed.destroy();
+    await expect(history).resolves.toEqual({ bars: [], meta: { noData: true } });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
 
   it("pages history from /api/gochart/history, subscribes live, resolves and searches symbols", async () => {
     const requests: string[] = [];

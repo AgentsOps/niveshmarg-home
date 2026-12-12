@@ -7,6 +7,7 @@
  */
 import Script from "next/script";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { prefetchInitialHistory, type InitialHistory } from "@/gochart/datafeed";
 import { mountGoChart } from "@/gochart/mount";
 import type { SuiteConfig } from "@/gochart/types";
 import type { ThemeMode } from "@/lib/theme";
@@ -17,6 +18,7 @@ function systemTheme(): "light" | "dark" {
 
 export default function GoChartClient({ config, sdkUrl, mode = "system" }: { config: SuiteConfig; sdkUrl: string; mode?: ThemeMode }) {
   const chartRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<InitialHistory | null>(null);
   const startupMarks = useRef(new Set<string>());
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkFailed, setSdkFailed] = useState(false);
@@ -43,10 +45,23 @@ export default function GoChartClient({ config, sdkUrl, mode = "system" }: { con
   }, [markStartup]);
 
   useEffect(() => {
+    if (sdkFailed) return;
+    const initialHistory = prefetchInitialHistory(config.canonicalId, config.interval, {
+      onReady: () => markStartup("history-prefetch-ready"),
+    });
+    historyRef.current = initialHistory;
+    if (initialHistory) markStartup("history-prefetch-start");
+    return () => {
+      initialHistory?.cancel();
+      historyRef.current = null;
+    };
+  }, [config.canonicalId, config.interval, markStartup, sdkFailed]);
+
+  useEffect(() => {
     if (!sdkReady || !chartRef.current) return;
     const t = mode === "system" ? systemTheme() : mode;
     setTheme(t);
-    return mountGoChart(chartRef.current, config, { onNotice: setNotice, theme: t, onStartup: markStartup });
+    return mountGoChart(chartRef.current, config, { onNotice: setNotice, theme: t, onStartup: markStartup, initialHistory: historyRef.current });
   }, [sdkReady, config, mode, markStartup]);
 
   const shownNotice = sdkFailed ? "The GoCharting SDK could not be loaded. Check the network and GOCHARTING_SDK_URL." : notice;

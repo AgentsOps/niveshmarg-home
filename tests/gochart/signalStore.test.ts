@@ -3,11 +3,18 @@
  * The database tests run against a real Postgres when TEST_DATABASE_URL is set (a throwaway
  * database: they drop and recreate the tables), and are skipped otherwise.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Pool } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate, MIGRATIONS } from "@/server/db/migrate";
 import { periodOf, recorderConfig } from "@/server/signals/recorder";
+import { recordDurableChart } from "@/server/signals/durable";
+import { usesDurableRecorder } from "@/server/signals/settings";
 import { forgetWrittenSignals, rowsFromPayload, saveSignals, toSignalRow } from "@/server/signals/store";
+import { findInstrument } from "@/lib/gochart/instruments";
+import type { Bar } from "@/lib/quant/core";
+import { latestStudySignals, type StudyConfig } from "@/lib/quant/studyEvents";
 
 const BTC = "BINANCE:BTCUSDT";
 const PATTERN = {
@@ -48,10 +55,18 @@ describe("signal rows", () => {
 
 describe("the recorder", () => {
   it("reads its settings", () => {
-    expect(recorderConfig({})).toEqual({ enabled: false, timeframes: ["5m", "15m", "1h", "4h", "1d"] });
+    expect(recorderConfig({})).toEqual({ enabled: false, timeframes: ["5m", "15m", "1h", "4h", "1d"], durable: false });
     expect(recorderConfig({ DATABASE_URL: "postgres://x" }).enabled).toBe(true);
     expect(recorderConfig({ DATABASE_URL: "postgres://x", SIGNAL_RECORDER: "off" }).enabled).toBe(false);
     expect(recorderConfig({ SIGNAL_RECORD_TIMEFRAMES: " 1H, 4h,2h,4h " }).timeframes).toEqual(["1h", "4h"]);
+    const pilot = recorderConfig({ DATABASE_URL: "postgres://x", SIGNAL_RECORDER_DURABLE: "on", SIGNAL_RECORD_TIMEFRAMES: "15m,4h" });
+    expect(usesDurableRecorder(pilot, BTC, "15m")).toBe(true);
+    expect(usesDurableRecorder(pilot, BTC, "1h")).toBe(false);
+    expect(usesDurableRecorder(pilot, BTC, "4h")).toBe(false);
+    expect(usesDurableRecorder(pilot, "BINANCE:SOLUSDT", "15m")).toBe(false);
+    const webOnly = recorderConfig({ DATABASE_URL: "postgres://x", SIGNAL_RECORDER: "off", SIGNAL_RECORDER_DURABLE: "on" });
+    expect(webOnly.enabled).toBe(false);
+    expect(usesDurableRecorder(webOnly, BTC, "15m")).toBe(true);
   });
 
   it("records a chart once per closed bar, a little after the close", () => {
@@ -60,6 +75,17 @@ describe("the recorder", () => {
     expect(periodOf("1h", close + 25)).toBe(periodOf("1h", close - 60) + 1);
     expect(periodOf("1h", close + 3599)).toBe(periodOf("1h", close + 25));
   });
+});
+
+it("serializes all trades triggered at the latest close even if they exceed the chart cap", () => {
+  const keys = Array.from({ length: 9 }, (_, i) => `setup_${i}`);
+  const cfg: StudyConfig<string> = {
+    keys, trades: new Set(keys), labels: Object.fromEntries(keys.map((key) => [key, key])),
+    prefix: "PA", signal: ({ key }) => ({ source: "PRICE_ACTION", pa_key: key }),
+  };
+  const bars = [60, 120].map((time) => ({ time, open: 10, high: 12, low: 8, close: 10, volume: 1 }));
+  const trades = keys.map((key, index) => ({ key, signal_index: index === 0 ? 0 : 1, side: "bull" as const, entry: 10, stop: 8, target: 14, reason: key }));
+  expect(latestStudySignals(bars, trades, "1m", BTC, cfg).map((row) => [row.pa_key, row.signal_time])).toEqual(keys.slice(1).map((key) => [key, 120]));
 });
 
 /** A pool that answers like Postgres for the store's statements and keeps what was written. */
@@ -127,7 +153,7 @@ describe.skipIf(!url)("Postgres", () => {
 
   it("migrates once, then records and closes a signal with its history", async () => {
     await pool.query("DROP FUNCTION IF EXISTS enqueue_journal_attachment_cleanup() CASCADE");
-    await pool.query("DROP TABLE IF EXISTS chart_study_settings, journal_attachments, journal_attachment_cleanup, journal_trade_tags, journal_tags, journal_trade_fills, journal_trades, broker_sync_runs, broker_orders, broker_fills, broker_connections, gochart_signal_events, gochart_signals, watchlist, transactions, audit_log, sessions, users, schema_migrations CASCADE");
+    await pool.query("DROP TABLE IF EXISTS gochart_signal_checkpoints, chart_study_settings, journal_attachments, journal_attachment_cleanup, journal_trade_tags, journal_tags, journal_trade_fills, journal_trades, broker_sync_runs, broker_orders, broker_fills, broker_connections, gochart_signal_events, gochart_signals, watchlist, transactions, audit_log, sessions, users, schema_migrations CASCADE");
     expect(await migrate(pool)).toEqual(MIGRATIONS.map((m) => m.id));
     expect(await migrate(pool)).toEqual([]);
     forgetWrittenSignals();
@@ -142,4 +168,115 @@ describe.skipIf(!url)("Postgres", () => {
     const events = await pool.query("SELECT e.status FROM gochart_signal_events e JOIN gochart_signals s ON s.id = e.signal_id WHERE s.setup_key = 'ross_hook' ORDER BY e.at");
     expect(events.rows.map((r) => r.status)).toEqual(["ACTIVE", "TARGET_HIT"]);
   });
+
+  it("commits each bar once across runners and settles frozen plans during ordered catch-up", async () => {
+    const inst = findInstrument("btc")!;
+    const step = 900;
+    const start = 1795650300;
+    const now = new Date((start + 104 * step) * 1000);
+    const setup = { ...PATTERN, direction: "LONG", signal_time: start, signal_price: 100, stop_loss: 95, tp1: 110, tp2: 120 };
+    const history = async (_inst: unknown, _tf: string, count: number, before: number): Promise<Bar[]> =>
+      Array.from({ length: count }, (_, i) => {
+        const time = before - (count - i) * step;
+        return { time, open: 100, high: time === start + 2 * step ? 112 : 102, low: 98, close: 101, volume: 10 };
+      });
+    const detect = (source: string, bars: Bar[]) => source === "PATTERN" && bars.at(-1)?.time === start
+      ? Array.from({ length: 22 }, (_, i) => ({ ...setup, pattern_key: `pilot_${i}`, tp1: i === 0 ? 110 : 150 }))
+      : [];
+    const inputs = { history, detect };
+    const runs = await Promise.all(Array.from({ length: 2 }, () => recordDurableChart(pool, inst, "15m", start, now, inputs)));
+    expect(runs.flatMap((r) => r.errors)).toEqual([]);
+    expect(runs.reduce((sum, r) => sum + r.written, 0)).toBe(22);
+
+    const change = rowsFromPayload({ signals: [{ ...setup, pattern_key: "pilot_0", tp1: 105, status: "STOPPED" }] }, BTC, "15m");
+    expect(await saveSignals(change, pool, now.getTime())).toEqual({ inserted: 0, updated: 0, skipped: 1 });
+    // An independent caller has only the database to tell it where to resume.
+    const resume = await recordDurableChart(pool, inst, "15m", start + 101 * step, now, inputs);
+    expect(resume).toMatchObject({ written: 1, caughtUp: false, errors: [] });
+    for (let i = 0; i < 13; i++) {
+      const next = await recordDurableChart(pool, inst, "15m", start + 101 * step, now, inputs);
+      expect(next.errors).toEqual([]);
+      if (next.caughtUp) break;
+    }
+    const { rows } = await pool.query(
+      `SELECT s.setup_key, s.status, s.tp1, e.candle_open_at, e.exit_price
+         FROM gochart_signals s JOIN gochart_signal_events e ON e.signal_id = s.id AND e.status = s.status
+        WHERE s.canonical_id = $1 AND s.timeframe = '15m' AND s.setup_key IN ('pilot_0', 'pilot_1')
+        ORDER BY s.setup_key`, [BTC],
+    );
+    expect(rows).toEqual([
+      { setup_key: "pilot_0", status: "TARGET_HIT", tp1: 110, candle_open_at: new Date((start + 2 * step) * 1000), exit_price: 110 },
+      { setup_key: "pilot_1", status: "EXPIRED", tp1: 150, candle_open_at: new Date((start + 100 * step) * 1000), exit_price: 101 },
+    ]);
+    const progress = await pool.query("SELECT DISTINCT next_candle_open FROM gochart_signal_checkpoints WHERE canonical_id = $1 AND timeframe = '15m'", [BTC]);
+    expect(progress.rows).toEqual([{ next_candle_open: new Date((start + 102 * step) * 1000) }]);
+  });
+
+  it("rolls back a failed study write, leaves other checkpoints usable, and retries a missing candle", async () => {
+    const inst = findInstrument("eth")!;
+    const step = 3600;
+    const start = 1795651200;
+    const now = new Date((start + 3 * step) * 1000);
+    let missing = false;
+    let invalid = true;
+    const history = async (_inst: unknown, _tf: string, count: number, before: number): Promise<Bar[]> =>
+      Array.from({ length: count }, (_, i) => ({ time: before - (count - i) * step, open: 100, high: 105, low: 98, close: 100, volume: 1 }))
+        .filter((bar) => !missing || bar.time !== start + step);
+    const detect = (source: string, bars: Bar[]) => source === "PATTERN" && bars.at(-1)?.time === start
+      ? [{ ...PATTERN, signal_time: start, direction: "LONG", signal_price: 100, stop_loss: 95, tp1: 110, extra: invalid ? BigInt(1) : "ok" }]
+      : [];
+    const inputs = { history, detect };
+    expect((await recordDurableChart(pool, inst, "1h", start, now, inputs)).errors[0]).toMatch(/^PATTERN:/);
+    const getCursors = async () => (await pool.query(
+      "SELECT source, next_candle_open FROM gochart_signal_checkpoints WHERE canonical_id = $1 ORDER BY source", [inst.id],
+    )).rows;
+    expect(await getCursors()).toEqual(["ICT", "PATTERN", "PRICE_ACTION", "SMC"].map((source) => ({
+      source, next_candle_open: new Date((source === "PATTERN" ? start : start + step) * 1000),
+    })));
+
+    missing = true;
+    invalid = false;
+    const incomplete = await recordDurableChart(pool, inst, "1h", start + step, now, inputs);
+    expect(incomplete).toMatchObject({ written: 1, caughtUp: false });
+    expect(incomplete.errors).toHaveLength(4);
+    missing = false;
+    expect(await recordDurableChart(pool, inst, "1h", start + step, now, inputs)).toEqual({ written: 0, caughtUp: true, errors: [] });
+  });
+
+  it("produces identical detector events when the same confirmed candles arrive individually or after a restart", async () => {
+    const ordered = new Pool({ connectionString: url, options: "-c search_path=recorder_ordered_test" });
+    const resumed = new Pool({ connectionString: url, options: "-c search_path=recorder_resumed_test" });
+    await pool.query("CREATE SCHEMA recorder_ordered_test; CREATE SCHEMA recorder_resumed_test");
+    try {
+      await migrate(ordered);
+      await migrate(resumed);
+      const inst = findInstrument("btc")!;
+      const step = 900;
+      const start = 1795650300;
+      const end = start + 5 * step;
+      const fixture: Bar[] = JSON.parse(readFileSync(join(__dirname, "fixtures", "candles_BTCUSDT_15m.json"), "utf8"));
+      const first = fixture[0];
+      // Supply the recorder's full warm-up window with a flat prefix before the real fixture.
+      const warmup = Array.from({ length: 1500 }, (_, i) => ({
+        time: first.time - (1500 - i) * step, open: first.open, low: first.open, high: first.open, close: first.open, volume: 0,
+      }));
+      const snapshot = [...warmup, ...fixture];
+      const history = async (_inst: unknown, _tf: string, count: number, before: number) => snapshot.filter((bar) => bar.time < before).slice(-count);
+      const now = (candle: number) => new Date((candle + step + 25) * 1000);
+      for (let time = start; time <= end; time += step) {
+        expect(await recordDurableChart(ordered, inst, "15m", time, now(time), { history })).toMatchObject({ caughtUp: true, errors: [] });
+      }
+      expect(await recordDurableChart(resumed, inst, "15m", start, now(start), { history })).toMatchObject({ caughtUp: true, errors: [] });
+      expect(await recordDurableChart(resumed, inst, "15m", end, now(end), { history })).toMatchObject({ caughtUp: true, errors: [] });
+      const events = `SELECT s.signal_key, s.setup_key, s.entry_price, s.stop_loss, s.tp1, s.tp2, e.status, e.candle_open_at, e.exit_price
+                        FROM gochart_signals s JOIN gochart_signal_events e ON e.signal_id = s.id
+                       ORDER BY s.signal_key, e.candle_open_at, e.status`;
+      const original = (await ordered.query(events)).rows;
+      expect(original).toContainEqual(expect.objectContaining({ setup_key: "high_tight_flag", status: "ACTIVE" }));
+      expect((await resumed.query(events)).rows).toEqual(original);
+    } finally {
+      await Promise.all([ordered.end(), resumed.end()]);
+      await pool.query("DROP SCHEMA recorder_ordered_test CASCADE; DROP SCHEMA recorder_resumed_test CASCADE");
+    }
+  }, 20_000);
 });

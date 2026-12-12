@@ -3,6 +3,7 @@
  * best setup of the last 7 days, and the signals a user hasn't seen yet (the bell).
  */
 import type { Db } from "@/server/auth/store";
+import type { SignalSource } from "./store";
 import { istDayStart, pickBestSetup, type BestSetup } from "@/lib/signals/digest";
 
 export interface SignalsToday {
@@ -92,11 +93,12 @@ export interface RecorderStats {
   lastWriteAt: number | null;
   byStatus: { status: string; n: number }[];
   byChart: { canonicalId: string; timeframe: string; n: number; open: number; lastAt: number }[];
+  checkpoints: { canonicalId: string; timeframe: string; source: SignalSource; version: string; nextCandle: number }[];
 }
 
 /** What is in gochart_signals, for the admin Recorder page. */
 export async function recorderStats(db: Db, now = Date.now()): Promise<RecorderStats> {
-  const [totals, status, charts] = await Promise.all([
+  const [totals, status, charts, checkpoints] = await Promise.all([
     db.query<{ total: number; open: number; today: number; last_new: Date | null; last_write: Date | null }>(
       `SELECT count(*)::int AS total, count(*) FILTER (WHERE closed_at IS NULL)::int AS open,
               count(*) FILTER (WHERE first_seen_at >= $1)::int AS today,
@@ -109,6 +111,9 @@ export async function recorderStats(db: Db, now = Date.now()): Promise<RecorderS
       `SELECT canonical_id, timeframe, count(*)::int AS n, count(*) FILTER (WHERE closed_at IS NULL)::int AS open, max(first_seen_at) AS last_at
          FROM gochart_signals GROUP BY canonical_id, timeframe ORDER BY canonical_id, timeframe`,
     ),
+    db.query<{ canonical_id: string; timeframe: string; source: SignalSource; version: string; next_candle_open: Date }>(
+      "SELECT canonical_id, timeframe, source, version, next_candle_open FROM gochart_signal_checkpoints ORDER BY canonical_id, timeframe, source, version",
+    ),
   ]);
   const t = totals.rows[0];
   return {
@@ -119,5 +124,6 @@ export async function recorderStats(db: Db, now = Date.now()): Promise<RecorderS
     lastWriteAt: t?.last_write?.getTime() ?? null,
     byStatus: status.rows,
     byChart: charts.rows.map((r) => ({ canonicalId: r.canonical_id, timeframe: r.timeframe, n: r.n, open: r.open, lastAt: r.last_at.getTime() })),
+    checkpoints: checkpoints.rows.map((r) => ({ canonicalId: r.canonical_id, timeframe: r.timeframe, source: r.source, version: r.version, nextCandle: r.next_candle_open.getTime() })),
   };
 }

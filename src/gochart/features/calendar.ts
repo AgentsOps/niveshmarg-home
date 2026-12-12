@@ -20,6 +20,7 @@ import {
 
 const STORE_KEY = 'gcx.calendar';
 const TICK_MS = 30_000;
+const REFRESH_MS = 60_000;
 /** The rail's dot: a high-impact USD event this close */
 const SOON_SEC = 60 * 60;
 
@@ -68,21 +69,23 @@ export class CalendarPanel implements Panel {
     private timer: ReturnType<typeof setInterval>;
     private onDot: (on: boolean) => void;
     private seq = 0;
+    private nextRefresh = Infinity;
+    private destroyed = false;
 
     constructor(hub: ChartHub, data: MarketData, onDot: (on: boolean) => void = () => {}) {
         this.hub = hub;
         this.data = data;
         this.onDot = onDot;
         this.layer = new OverlayLayer(hub, 'calendar');
-        hub.on('ready', () => this.drawMarkers());
+        hub.on('ready', () => void this.load());
         hub.on('symbol', () => this.drawMarkers());
         hub.on('candles', () => this.drawMarkers());
         this.timer = setInterval(() => {
             if (document.visibilityState === 'hidden') return;
+            if (Date.now() >= this.nextRefresh) void this.load();
             this.updateDot();
             if (this.shown) this.render();
         }, TICK_MS);
-        void this.load();
     }
 
     /** This week's events, or [] before they load. */
@@ -103,15 +106,23 @@ export class CalendarPanel implements Panel {
     }
 
     async load(force = false): Promise<void> {
+        this.nextRefresh = Date.now() + REFRESH_MS;
+        const before = this.payload;
         try {
-            this.payload = await this.data.calendar(force);
+            const payload = await this.data.calendar(force);
+            if (this.destroyed) return;
+            this.payload = payload;
             this.error = this.payload?.error && !this.payload?.events?.length ? String(this.payload.error) : null;
         } catch (err: any) {
+            if (this.destroyed) return;
             this.error = String(err?.message || err);
         }
         this.updateDot();
         if (this.body) this.render();
-        await this.drawMarkers();
+        if (this.payload !== before) {
+            this.hub.emit('calendar', this.events());
+            await this.drawMarkers();
+        }
     }
 
     private updateDot(): void {
@@ -214,6 +225,8 @@ export class CalendarPanel implements Panel {
     }
 
     destroy(): void {
+        this.destroyed = true;
+        this.seq += 1;
         clearInterval(this.timer);
         this.layer.clear();
     }

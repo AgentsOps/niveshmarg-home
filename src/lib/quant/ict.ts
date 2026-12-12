@@ -22,7 +22,7 @@ import {
   causalSwings, detectFairValueGaps, detectLiquiditySweeps, detectOrderBlocks, detectStructureBreaks, roundPx,
   type FairValueGap, type OrderBlock, type StructureBreak, type SwingEvent,
 } from "./smc";
-import { buildStudyPayload, studyWinRates, type Side as StudySide, type StudyConfig, type StudyEvent, type StudyTrade } from "./studyEvents";
+import { buildStudyPayload, latestStudySignals, studyWinRates, type Side as StudySide, type StudyConfig, type StudyEvent, type StudyTrade } from "./studyEvents";
 import type { WinRate } from "./winRates";
 
 export const ICT_KEYS = [
@@ -765,6 +765,10 @@ const ICT_STUDY: StudyConfig<IctKey> = {
 /** Each trading key's win rate (target before stop) from replaying all its trades on `bars`. */
 export function ictWinRates(bars: Bar[], trades: IctTrade[], basis: string): Record<string, WinRate> {
   return studyWinRates(bars, trades, basis, ICT_STUDY);
+}
+
+export function latestIctSignals(bars: Bar[], timeframe: string, canonicalId: string): Record<string, unknown>[] {
+  return latestStudySignals(bars, detectIct(bars, timeframe).trades, timeframe, canonicalId, ICT_STUDY);
 }
 
 /**

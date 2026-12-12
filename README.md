@@ -106,6 +106,7 @@ Environment (all optional):
 | `DATABASE_POOL_MAX`                             | `5`                | Most connections the server opens.                             |
 | `SIGNAL_RECORDER`                               | on with a database | `off`: record only the signals viewers request.                |
 | `SIGNAL_RECORD_TIMEFRAMES`                      | `5m,15m,1h,4h,1d`  | Timeframes the recorder computes for every instrument.         |
+| `SIGNAL_RECORDER_DURABLE`                       | off                 | `on` enables the durable BTC/ETH 15m and 1h pilot.               |
 | `ADMIN_BOOTSTRAP_EMAIL` / `_PASSWORD`           | none               | The first admin, created on start while there are no accounts. |
 | `ADMIN_BOOTSTRAP_NAME`                          | `Administrator`    | That admin's name.                                             |
 | `AUTH_COOKIE_SECURE`                            | `true` in prod     | `false` lets a production build sign in over plain http.       |
@@ -377,6 +378,24 @@ instruments. The responses contain recent Smart Money Concepts, ICT, chart patte
   signals written, last error), each scheduled chart's last recording and any study it skipped, and the signals
   stored by chart and status. The pass figures are held in memory, so they restart with the server.
 
+### Durable recorder pilot
+
+Set `SIGNAL_RECORDER_DURABLE=on` and use the same `SIGNAL_RECORD_TIMEFRAMES` on every app instance when enabling
+the pilot. At least one instance must run the recorder. Web-only instances can set `SIGNAL_RECORDER=off`.
+The pilot applies to the scheduled
+BTCUSDT and ETHUSDT charts on 15m and 1h. On first activation it starts with the most recent eligible candle.
+After a restart it processes missed candles in order, up to eight per study per pass. A study waits at its
+checkpoint when the venue is missing the candle or its required history. Admin → Recorder shows the stored
+next candle per study.
+
+Pilot detections are saved before chart display limits and tagged `closed-candle-v1`. Entry, stop, and target
+levels are frozen at first write. Settlement starts with the next candle, uses the opening price on a gap
+through a level, treats both levels touched inside one candle as a stop, and expires after 100 candles. Outcome
+events store the candle opening time and exit price. These are modeled outcomes. The chart's historical
+pattern overlay still uses its existing intrabar rules. Older records keep their original provenance and
+existing keys. This pilot catches up from its own checkpoint and leaves reconciliation of older records for
+the next phase.
+
 Some queries:
 
 ```sql
@@ -385,10 +404,10 @@ SELECT signal_time, source, setup_label, direction, entry_price, stop_loss, tp1,
 FROM gochart_signals WHERE canonical_id = 'BINANCE:BTCUSDT' AND timeframe = '15m'
 ORDER BY signal_time DESC LIMIT 20;
 
--- how each setup has done since recording began
+-- how each durable pilot setup has done
 SELECT source, setup_label, count(*) FILTER (WHERE status = 'TARGET_HIT') AS won,
        count(*) FILTER (WHERE status = 'STOPPED') AS lost, count(*) FILTER (WHERE closed_at IS NULL) AS open
-FROM gochart_signals GROUP BY 1, 2 ORDER BY won + lost DESC;
+FROM gochart_signals WHERE recorder_version = 'closed-candle-v1' GROUP BY 1, 2 ORDER BY won + lost DESC;
 ```
 
 ## SEO

@@ -43,7 +43,7 @@ const COLUMNS: Column<RecorderChartRow>[] = [
     ),
   },
   { key: "last", header: "Newest signal", hideBelow: "md", cell: (r) => <span className={s.num}>{when(r.lastNewAt)}</span> },
-  { key: "issue", header: "Last pass", hideBelow: "md", cell: (r) => (r.issue ? <span title={r.issue}><Badge tone="warn">Study skipped</Badge><span className={s.sub}>{r.issue.length > 80 ? `${r.issue.slice(0, 80)}…` : r.issue}</span></span> : r.recordedAt ? <Badge tone="good">OK</Badge> : "—") },
+  { key: "issue", header: "Last pass", hideBelow: "md", cell: (r) => (r.issue ? <span title={r.issue}><Badge tone="warn">{r.issue === "Catching up missed candles" ? "Catching up" : "Incomplete"}</Badge><span className={s.sub}>{r.issue.length > 80 ? `${r.issue.slice(0, 80)}…` : r.issue}</span></span> : r.recordedAt ? <Badge tone="good">OK</Badge> : "—") },
 ];
 
 export function RecorderChartsTable({ rows }: { rows: RecorderChartRow[] }) {

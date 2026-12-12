@@ -61,6 +61,9 @@ export interface InstrumentInfo {
 export const SUPPORTED_TIMEFRAMES = ['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
 export const MAX_HISTORY_BARS = 5000; // the history API's own cap
 const DEFAULT_ROWS = 1000;
+// The current SDK asks for 200 candles for its initial viewport. Larger requests use the normal path.
+const PREFETCH_ROWS = 200;
+const PREFETCH_MAX_AGE_MS = 20_000;
 
 const UNIT_SECONDS: Record<string, number> = { m: 60, h: 3600, d: 86400, w: 604800 };
 const SCALE_UNITS: Record<string, string> = { minutes: 'm', m: 'm', hours: 'h', h: 'h', days: 'd', d: 'd', D: 'd', weeks: 'w', w: 'w', W: 'w' };
@@ -262,11 +265,65 @@ function epochSeconds(value: unknown): number | null {
     return n > 1e12 ? Math.floor(n / 1000) : Math.floor(n);
 }
 
+function historyRequest(fetcher: typeof fetch, id: string, tf: string, rows: number, before: number | null, signal?: AbortSignal) {
+    const params = new URLSearchParams({ tf, limit: String(rows) });
+    if (before !== null) params.set('to', String(before));
+    return fetcher(`/api/gochart/history/${encodeURIComponent(id)}?${params}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        signal,
+    });
+}
+
+export interface InitialHistory {
+    take(id: string, tf: string, rows: number): Promise<Bar[] | null>;
+    cancel(): void;
+}
+
+/** A single speculative newest page. Only a matching initial SDK request can consume it. */
+export function prefetchInitialHistory(
+    id: string, resolution: string, { fetchImpl = fetch, onReady }: { fetchImpl?: typeof fetch; onReady?: () => void } = {},
+): InitialHistory | null {
+    const tf = toTimeframe(resolution);
+    if (!tf) return null;
+    const controller = new AbortController();
+    const stepMs = timeframeSeconds(tf) * 1000;
+    const nextBoundary = (Math.floor(Date.now() / stepMs) + 1) * stepMs;
+    const request = historyRequest(fetchImpl, id, tf, PREFETCH_ROWS, null, controller.signal)
+        .then(async (response) => {
+            if (!response.ok) return null;
+            const data = await response.json();
+            const bars = toBars(data?.candles);
+            if (!bars.length || controller.signal.aborted) return null;
+            onReady?.();
+            return { bars, at: Date.now() };
+        })
+        .catch(() => null);
+    let consumed = false;
+    const cancel = () => controller.abort();
+    return {
+        cancel,
+        async take(requestId, requestTf, rows) {
+            if (consumed || controller.signal.aborted) return null;
+            consumed = true;
+            if (requestId !== id || requestTf !== tf || rows > PREFETCH_ROWS || Date.now() >= nextBoundary) {
+                cancel();
+                return null;
+            }
+            const page = await request;
+            if (!page || controller.signal.aborted || Date.now() >= nextBoundary || Date.now() - page.at >= PREFETCH_MAX_AGE_MS) return null;
+            return page.bars.slice(-rows);
+        },
+    };
+}
+
 export interface DatafeedHooks {
     /** A message for the page (no history yet, a failed request), or null to clear it. */
     onNotice?: (message: string | null) => void;
     /** The SDK's initial history request has a non-empty page ready. */
     onInitialHistory?: () => void;
+    onInitialHistoryRequest?: () => void;
+    initialHistory?: InitialHistory | null;
     /** Opens the live socket; the default is the chart workspace's ChartWebSocket. */
     openSocket?: (canonicalId: string, handlers: { onTick: (t: any, o?: { snapshot?: boolean }) => void; onBarClosed: (b: any) => void; onReconnected: () => void }) => { disconnect(): void };
     fetchImpl?: typeof fetch;
@@ -292,6 +349,7 @@ export class NiveshmargDatafeed {
     private sockets = new Map<string, { disconnect(): void }>();
     private loaded = new Map<string, Bar[]>(); // `${id}|${tf}` -> bars served so far, oldest first
     private loads = new Map<string, number>(); // `${id}|${tf}` -> first (newest) history pages served
+    private destroyed = false;
 
     constructor(cfg: PageConfig, hooks: DatafeedHooks = {}) {
         this.cfg = cfg;
@@ -402,24 +460,48 @@ export class NiveshmargDatafeed {
     async getBars(symbolInfo: any, resolution: unknown, periodParams: any): Promise<{ bars: Bar[]; meta: { noData: boolean } }> {
         const canonicalId = this.canonicalIdOf(symbolInfo);
         const tf = toTimeframe(resolution);
-        if (!canonicalId || !tf) return { bars: [], meta: { noData: true } };
+        if (!canonicalId || !tf || this.destroyed) return { bars: [], meta: { noData: true } };
         const key = `${canonicalId}|${tf}`;
         const first = periodParams?.firstDataRequest !== false;
         const rows = Math.min(Math.max(parseInt(periodParams?.rows, 10) || DEFAULT_ROWS, 1), MAX_HISTORY_BARS);
+        if (first) this.hooks.onInitialHistoryRequest?.();
 
-        const params = new URLSearchParams({ tf, limit: String(rows) });
         let before: number | null = null;
         if (!first) {
             // Older pages: everything before the oldest bar already served (the API's `to` is exclusive)
             before = this.oldest.get(key) ?? epochSeconds(periodParams?.to);
             if (before === null) return { bars: [], meta: { noData: true } };
-            params.set('to', String(before));
         }
 
-        const resp = await this.fetcher(`/api/gochart/history/${encodeURIComponent(canonicalId)}?${params}`, {
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json' },
-        });
+        let bars = first ? await this.hooks.initialHistory?.take(canonicalId, tf, rows) : null;
+        if (this.destroyed) return { bars: [], meta: { noData: true } };
+        if (!bars) {
+            bars = await this.fetchBars(canonicalId, tf, rows, before, first);
+        }
+        if (this.destroyed) return { bars: [], meta: { noData: true } };
+        if (before !== null) bars = bars.filter((b) => b.time < before! * 1000);
+
+        if (bars.length) {
+            this.keep(key, bars, first);
+            const oldestSeen = this.oldest.get(key);
+            const oldestNow = bars[0].time / 1000;
+            this.oldest.set(key, oldestSeen === undefined ? oldestNow : Math.min(oldestSeen, oldestNow));
+            // The newest bar of any page (older pages never beat it): the seed for live folding
+            const last = bars[bars.length - 1];
+            const newest = this.newest.get(key);
+            if (!newest || last.time >= newest.time) this.newest.set(key, last);
+        }
+        if (first) {
+            this.loads.set(key, (this.loads.get(key) || 0) + 1);
+            if (bars.length) this.hooks.onInitialHistory?.();
+            this.hooks.onNotice?.(bars.length ? null : `No ${tf} history for ${canonicalId}.`);
+        }
+        return { bars, meta: { noData: bars.length === 0 } };
+    }
+
+    private async fetchBars(canonicalId: string, tf: string, rows: number, before: number | null, first: boolean): Promise<Bar[]> {
+        const resp = await historyRequest(this.fetcher, canonicalId, tf, rows, before);
+        if (this.destroyed) return [];
         handleSignedOut(resp.status);
         if (!resp.ok) {
             // The server says why (no OANDA token, the source unreachable): show that
@@ -437,27 +519,7 @@ export class NiveshmargDatafeed {
             throw new Error(message);
         }
         const data = await resp.json();
-        let bars = toBars(data?.candles);
-        if (before !== null) bars = bars.filter((b) => b.time < before! * 1000);
-
-        if (bars.length) {
-            this.keep(key, bars, first);
-            const oldestSeen = this.oldest.get(key);
-            const oldestNow = bars[0].time / 1000;
-            this.oldest.set(key, oldestSeen === undefined ? oldestNow : Math.min(oldestSeen, oldestNow));
-            // The newest bar of any page (older pages never beat it): the seed for live folding
-            const last = bars[bars.length - 1];
-            const newest = this.newest.get(key);
-            if (!newest || last.time >= newest.time) this.newest.set(key, last);
-        }
-        if (first) {
-            this.loads.set(key, (this.loads.get(key) || 0) + 1);
-            if (bars.length) this.hooks.onInitialHistory?.();
-        }
-        // Any symbol's first page clears or sets the notice: edge only did this for the page's own
-        // instrument, so an error notice stayed up after switching to another symbol that loaded
-        if (first) this.hooks.onNotice?.(bars.length ? null : `No ${tf} history for ${canonicalId}.`);
-        return { bars, meta: { noData: bars.length === 0 } };
+        return toBars(data?.candles);
     }
 
     subscribeBars(symbolInfo: any, resolution: unknown, onRealtime: (bar: Bar) => void, subscriberUID: string, onResetCacheNeeded?: () => void): void {
@@ -556,6 +618,8 @@ export class NiveshmargDatafeed {
     }
 
     destroy(): void {
+        this.destroyed = true;
+        this.hooks.initialHistory?.cancel();
         for (const uid of Array.from(this.sockets.keys())) this.unsubscribeBars(uid);
     }
 }

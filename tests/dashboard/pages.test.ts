@@ -91,7 +91,7 @@ describe("signal filters", () => {
 
 describe("recorder status", () => {
   it("lists every scheduled chart, even before the recorder has run", () => {
-    const st = recorderStatus({ enabled: false, timeframes: ["15m", "1h"] });
+    const st = recorderStatus({ enabled: false, timeframes: ["15m", "1h"], durable: false });
     expect(st.running).toBe(false);
     expect(st.charts.length).toBe(INSTRUMENTS.length * 2);
     expect(st.charts[0]).toEqual({ instrument: INSTRUMENTS[0].short, canonicalId: INSTRUMENTS[0].id, timeframe: "15m", recordedAt: null, issue: "" });

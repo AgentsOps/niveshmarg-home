@@ -69,6 +69,32 @@ const MAX_SIGNALS = 6;
 const simulate = <K extends string>(bars: Bar[], trades: StudyTrade<K>[]) =>
   simulateSignals(bars, trades.map((tr) => ({ signal_index: tr.signal_index, direction: tr.side === "bull" ? "LONG" : "SHORT", entry: tr.entry, stop: tr.stop, tp1: tr.target })), MAX_HOLD, 0, false);
 
+function tradeSignal<K extends string>(
+  tr: StudyTrade<K>, time: number, timeframe: string, canonicalId: string, cfg: StudyConfig<K>,
+  barsAgo: number, status: string, winRate: WinRate | null,
+): Record<string, unknown> {
+  const long = tr.side === "bull";
+  const risk = Math.abs(tr.entry - tr.stop);
+  const rr = risk > 0 ? Math.abs(tr.target - tr.entry) / risk : 0;
+  return {
+    id: `${cfg.prefix.toLowerCase()}_${tr.key}_${time}_${long ? "LONG" : "SHORT"}`, symbol: canonicalId, action: long ? "BUY" : "SELL", direction: long ? "LONG" : "SHORT",
+    setup_label: cfg.labels[tr.key], ...cfg.signal(tr),
+    entry_price: roundPx(tr.entry), signal_price: roundPx(tr.entry), price: roundPx(tr.entry), stop_loss: roundPx(tr.stop), tp1: roundPx(tr.target), tp2: null,
+    risk_reward: `1:${rr.toFixed(1)}`, reward_risk: Math.round(rr * 100) / 100, primary_reason: tr.reason, reasoning: [tr.reason],
+    time: String(time), signal_time: time, bars_ago: barsAgo, status, timeframe, win_rate: winRate,
+  };
+}
+
+/** Trades triggered at the last close, with no chart display limit. */
+export function latestStudySignals<K extends string>(
+  bars: Bar[], trades: StudyTrade<K>[], timeframe: string, canonicalId: string, cfg: StudyConfig<K>,
+): Record<string, unknown>[] {
+  const index = bars.length - 1;
+  if (index < 0) return [];
+  return trades.filter((tr) => tr.signal_index === index)
+    .map((tr) => tradeSignal(tr, bars[index].time, timeframe, canonicalId, cfg, 0, "ACTIVE", null));
+}
+
 /** Each trading key's win rate (target before stop) from replaying all its trades on `bars`. */
 export function studyWinRates<K extends string>(bars: Bar[], trades: StudyTrade<K>[], basis: string, cfg: StudyConfig<K>): Record<string, WinRate> {
   const tally = new Map<K, [number, number]>();
@@ -134,18 +160,8 @@ export function buildStudyPayload<K extends string>(
     if (tr.signal_index < last - SIGNAL_BARS) break;
     const sim = sims[k];
     const barsAgo = last - tr.signal_index;
-    const long = tr.side === "bull";
-    const risk = Math.abs(tr.entry - tr.stop);
-    const rr = risk > 0 ? Math.abs(tr.target - tr.entry) / risk : 0;
     const status = STATUS[String(sim?.outcome)] || (barsAgo <= 15 ? "ACTIVE" : "DETECTED");
-    signals.push({
-      id: `${cfg.prefix.toLowerCase()}_${tr.key}_${t(tr.signal_index)}_${long ? "LONG" : "SHORT"}`, symbol: canonicalId, action: long ? "BUY" : "SELL", direction: long ? "LONG" : "SHORT",
-      setup_label: cfg.labels[tr.key], ...cfg.signal(tr),
-      entry_price: roundPx(tr.entry), signal_price: roundPx(tr.entry), price: roundPx(tr.entry), stop_loss: roundPx(tr.stop), tp1: roundPx(tr.target), tp2: null,
-      risk_reward: `1:${rr.toFixed(1)}`, reward_risk: Math.round(rr * 100) / 100, primary_reason: tr.reason, reasoning: [tr.reason],
-      time: String(t(tr.signal_index)), signal_time: t(tr.signal_index), bars_ago: barsAgo, status, timeframe,
-      win_rate: winRates[`${cfg.prefix}:${tr.key}`] ?? null,
-    });
+    signals.push(tradeSignal(tr, t(tr.signal_index), timeframe, canonicalId, cfg, barsAgo, status, winRates[`${cfg.prefix}:${tr.key}`] ?? null));
   }
   return { events: draw, counts, signals, win_rates: winRates, basis, bars: n };
 }

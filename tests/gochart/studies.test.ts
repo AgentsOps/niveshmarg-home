@@ -15,6 +15,7 @@ import { DEFAULT_SETUP_PARAMS } from "@/lib/quant/smc";
 import { forgetHistory } from "@/server/market/history";
 import { costPctFor, forgetStudies, isSessionDay, levelsPayload, patternsPayload, smcPayload } from "@/server/market/studies";
 import { recordChart } from "@/server/signals/recorder";
+import { detectClosedCandleSignals } from "@/server/signals/durable";
 
 const candles = (key: string): Bar[] => JSON.parse(readFileSync(join(__dirname, "fixtures", `candles_${key}.json`), "utf8"));
 const bar = (time: number, open: number, high: number, low: number, close: number): Bar => ({ time, open, high, low, close, volume: 1 });
@@ -150,7 +151,8 @@ describe("the study service", () => {
     forgetStudies(btc);
     const open = 1795650300;
     const close = (open + 900) * 1000;
-    stubBinance({ "15m": candles("BTCUSDT_15m").filter((b) => b.time <= open) });
+    const fixture = candles("BTCUSDT_15m").filter((b) => b.time <= open);
+    stubBinance({ "15m": fixture });
     const matching = { pattern_key: "high_tight_flag", signal_time: open };
 
     vi.setSystemTime(close - 1000);
@@ -162,6 +164,7 @@ describe("the study service", () => {
     const confirmed = await patternsPayload(btc, "15m", null);
     expect(confirmed.confirmed_through).toBe(open);
     expect(confirmed.signals).toContainEqual(expect.objectContaining({ ...matching, status: "ACTIVE" }));
+    expect(detectClosedCandleSignals("PATTERN", fixture.slice(-500), btc, "15m")).toContainEqual(expect.objectContaining(matching));
   });
 
   it("reports missing expected Binance candles as incomplete recorder work", async () => {

@@ -24,7 +24,7 @@ import {
   type Ctx, type Detector, type Hit, type Pending, type Pivot,
 } from "./patternScan";
 import { roundPx } from "./smc";
-import { buildStudyPayload, studyWinRates, type StudyConfig, type StudyEvent, type StudyTrade } from "./studyEvents";
+import { buildStudyPayload, latestStudySignals, studyWinRates, type StudyConfig, type StudyEvent, type StudyTrade } from "./studyEvents";
 import type { WinRate } from "./winRates";
 
 export const PA_KEYS = [
@@ -659,6 +659,10 @@ const PA_STUDY: StudyConfig<PaKey> = {
 
 export function priceActionWinRates(bars: Bar[], trades: PaTrade[], basis: string): Record<string, WinRate> {
   return studyWinRates(bars, trades, basis, PA_STUDY);
+}
+
+export function latestPriceActionSignals(bars: Bar[], timeframe: string, canonicalId: string): Record<string, unknown>[] {
+  return latestStudySignals(bars, detectPriceAction(bars).trades, timeframe, canonicalId, PA_STUDY);
 }
 
 /**

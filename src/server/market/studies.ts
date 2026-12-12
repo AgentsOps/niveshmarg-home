@@ -72,8 +72,12 @@ export function forgetStudies(inst: Instrument): void {
   for (const key of Array.from(cache.keys())) if (key.split("|")[1] === inst.id) cache.delete(key);
 }
 
-function smcParams(inst: Instrument): SetupParams {
+export function smcParams(inst: Instrument): SetupParams {
   return { ...DEFAULT_SETUP_PARAMS, cost_pct: costPctFor(inst), max_cost_r: MAX_COST_R };
+}
+
+export function patternOptions(inst: Instrument): PatternOptions {
+  return { canonicalId: inst.id, costPct: costPctFor(inst), maxCostR: MAX_COST_R };
 }
 
 /** A candle needs both an elapsed period and a snapshot that is eligible to be final. */
@@ -185,7 +189,7 @@ export async function patternsPayload(inst: Instrument, tf: string, kinds: strin
     more === null || more.length ? buildMorePatternsPayload(bars, more, opts) : {},
   );
   const payload = await memo(`pat|${inst.id}|${tf}|${(kinds || []).join(",")}|${digest(bars)}`, async () => {
-    const opts = { canonicalId: inst.id, costPct: costPctFor(inst), maxCostR: MAX_COST_R };
+    const opts = patternOptions(inst);
     if (!INTRABAR_TIMEFRAMES.has(tf)) return { ...base, ...build(opts) };
     // First pass notes which bars need their 1m bars; the second settles them with those
     const wanted = new Map<string, [number, number]>();

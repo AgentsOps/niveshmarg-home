@@ -55,7 +55,7 @@ export default async function RecorderPage() {
     <>
       <PageHeader title="Recorder" lead="The signal recorder computes each chart's studies once per closed bar and stores their signals, whether or not anyone has the chart open." />
       {!status.config.enabled ? (
-        <Notice tone="warn">The recorder is off in this server (SIGNAL_RECORDER=off, or no DATABASE_URL). Signals are still stored while someone has a chart open.</Notice>
+        <Notice tone="warn">The recorder is off in this server (SIGNAL_RECORDER=off, or no DATABASE_URL). {status.config.durable ? "Pilot charts use the dedicated recorder." : "Viewer-triggered recording remains available with a database."}</Notice>
       ) : !status.running ? (
         <Notice tone="warn">The recorder is enabled but hasn&apos;t started in this server process. It starts with the server; check the server log for &ldquo;[signals]&rdquo;.</Notice>
       ) : null}
@@ -76,6 +76,15 @@ export default async function RecorderPage() {
       <Card title="Charts" subtitle={`${INSTRUMENTS.length} instruments on ${status.config.timeframes.join(", ")}; each is recorded about 20 seconds after its bar closes`} flush>
         <RecorderChartsTable rows={rows} />
       </Card>
+
+      {db?.checkpoints.length ? (
+        <Card title="Durable recorder checkpoints" subtitle="Opening time of the next candle to process for each study">
+          <KeyValue items={db.checkpoints.map((c) => [
+            `${instrumentName(c.canonicalId)} ${c.timeframe} · ${c.source.replaceAll("_", " ")} · ${c.version}`,
+            when(c.nextCandle),
+          ])} />
+        </Card>
+      ) : null}
 
       {db ? (
         <Card title="By status">
