@@ -1,0 +1,113 @@
+.filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.formGrid {
+  display: grid;
+  gap: 14px;
+  min-inline-size: 0;
+}
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--trade-field-min, 136px)), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.formDates {
+  --trade-field-min: 260px;
+}
+.formAmounts {
+  --trade-field-min: 110px;
+}
+.formGrid input,
+.formGrid select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.filterActions,
+.actions,
+.pager {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions {
+  margin-block: 16px 0;
+}
+.pager {
+  justify-content: flex-end;
+}
+.pageFooter {
+  padding: 12px 16px;
+}
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.weekday {
+  font-size: 0.72rem;
+  color: var(--nm-muted);
+  text-align: center;
+}
+.day {
+  display: grid;
+  gap: 3px;
+  min-height: 40px;
+  padding: 4px;
+  border: 1px solid var(--nm-border);
+  border-radius: 5px;
+  text-align: center;
+  font-size: 0.75rem;
+  text-decoration: none;
+  color: var(--nm-muted);
+}
+.day strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.day[data-tone="win"] {
+  color: var(--nm-up);
+  background: color-mix(in srgb, var(--nm-up) 10%, transparent);
+}
+.day[data-tone="loss"] {
+  color: var(--nm-down);
+  background: color-mix(in srgb, var(--nm-down) 10%, transparent);
+}
+.day[data-tone="flat"] {
+  color: inherit;
+}
+.day[aria-current],
+a.day:hover {
+  border-color: currentColor;
+}
+.tradeLink {
+  color: var(--nm-accent);
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+.pnl {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.pnl[data-tone="up"] {
+  color: var(--nm-up);
+}
+.pnl[data-tone="down"] {
+  color: var(--nm-down);
+}
+.delete {
+  border-top: 1px solid var(--nm-border);
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.delete summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--nm-down);
+}

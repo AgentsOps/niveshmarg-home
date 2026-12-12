@@ -141,7 +141,7 @@ export function deltaFill(r: Record<string, unknown>, p: DeltaProduct | null): F
     liquidity: role === "maker" || role === "taker" ? role : null,
     kind: KINDS[String(r.fill_type ?? "")] ?? "trade",
     executedAt: at,
-    raw: r,
+    raw: p.notional_type === "inverse" && !r.product ? { ...r, product: p } : r,
   };
 }
 

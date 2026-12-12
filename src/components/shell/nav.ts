@@ -28,6 +28,7 @@ export const NAV: NavSection[] = [
       { href: "/dashboard/watchlist", label: "Watchlist", icon: "watchlist" },
       { href: "/dashboard/performance", label: "Performance", icon: "performance" },
       { href: "/dashboard/transactions", label: "Transactions", icon: "transactions" },
+      { href: "/dashboard/journal", label: "Trading journal", icon: "transactions", prefix: true },
     ],
   },
   {

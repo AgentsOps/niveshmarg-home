@@ -8,6 +8,7 @@
  */
 import { ensureSchema } from "../db/migrate";
 import { getPool } from "../db/pool";
+import { refreshPendingJournals } from "../journal/rebuild";
 import { brokerKey } from "./crypto";
 import type { Env } from "./http";
 import { syncConnection, syncSettings, type SyncSettings } from "./sync";
@@ -72,6 +73,7 @@ async function pass(state: State, cfg: SchedulerConfig): Promise<void> {
       // two were due: there may be more waiting
       if (ids.length === CONCURRENCY) state.again = true;
     } while (state.again);
+    await refreshPendingJournals(pool);
   } catch (err) {
     state.lastError = { at: Date.now(), message: (err as Error).message };
     console.error("[brokers] sync pass failed:", (err as Error).message);

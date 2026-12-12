@@ -54,6 +54,21 @@ export function subDec(a: string, b: string): string {
   return format(x.units * TEN ** BigInt(scale - x.scale) - y.units * TEN ** BigInt(scale - y.scale), scale);
 }
 
+export function addDec(a: string, b: string): string {
+  return subDec(a, b.startsWith("-") ? b.slice(1) : `-${b}`);
+}
+
+/** a ÷ b, rounded to 18 decimal places. */
+export function divDec(a: string, b: string): string {
+  const x = parts(a);
+  const y = parts(b);
+  const numerator = x.units * TEN ** BigInt(y.scale + 18);
+  const denominator = y.units * TEN ** BigInt(x.scale);
+  const magnitude = (n: bigint) => n < ZERO ? -n : n;
+  const rounded = (magnitude(numerator) + magnitude(denominator) / BigInt(2)) / magnitude(denominator);
+  return format((numerator < ZERO) !== (denominator < ZERO) ? -rounded : rounded, 18);
+}
+
 /** |a| */
 export function absDec(a: string): string {
   return a.startsWith("-") ? a.slice(1) : a;

@@ -260,6 +260,18 @@ sync three fills and one order, visible in **Admin → Brokers**. After the 30-s
 add zero rows. Add another Delta connection using `FLIPKEY002` with the same test secret. It should pass
 verification and then show **Needs attention** on the Brokers page and in the notification bell.
 
+## Trading journal
+
+Open **Dashboard → Trading journal** to review synced trades or add a closed trade manually. Broker fills are grouped
+from opening to flat per market. A fill that reverses the position is split between the closing trade and the new
+one. The first visit also builds trades from fills already stored by broker sync. Removing a broker archives its
+journal trades and deletes the underlying fills and orders.
+
+The equity curve and calendar use realised net P&L in the selected currency. Choose USD + USDT to display those two
+together. Other currencies remain separate. Trades with an unknown entry or fees that cannot be expressed in the
+P&L currency stay visible but do not count toward stats. The calendar and date filters use IST, and CSV timestamps
+are in UTC.
+
 ## Dashboard
 
 `/dashboard` is where sign-in lands. Each widget loads on its own, with a skeleton meanwhile and "Try again" if its

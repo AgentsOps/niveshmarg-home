@@ -32,18 +32,23 @@ export async function saveFills(db: Db, conn: { id: number; userId: number }, fi
     executed_at: f.executedAt.toISOString(),
     raw: f.raw ?? {},
   }));
-  const { rowCount } = await db.query(
-    `INSERT INTO broker_fills (connection_id, user_id, external_id, order_id, symbol, base, quote, settle, market, side, quantity, price,
+  const { rows: [result] } = await db.query<{ count: number }>(
+    `WITH inserted AS (
+     INSERT INTO broker_fills (connection_id, user_id, external_id, order_id, symbol, base, quote, settle, market, side, quantity, price,
                                fee, fee_asset, realized_pnl, liquidity, kind, executed_at, raw)
      SELECT $1, $2, x.external_id, x.order_id, x.symbol, x.base, x.quote, x.settle, x.market, x.side, x.quantity, x.price,
             x.fee, x.fee_asset, x.realized_pnl, x.liquidity, x.kind, x.executed_at, x.raw
        FROM jsonb_to_recordset($3::jsonb) AS x(external_id text, order_id text, symbol text, base text, quote text, settle text, market text,
             side text, quantity numeric, price numeric, fee numeric, fee_asset text, realized_pnl numeric, liquidity text, kind text,
             executed_at timestamptz, raw jsonb)
-     ON CONFLICT (connection_id, external_id) DO NOTHING`,
+     ON CONFLICT (connection_id, external_id) DO NOTHING RETURNING 1
+     ), pending AS (
+       UPDATE broker_connections SET journal_rebuild_pending = true WHERE id = $1 AND EXISTS (SELECT 1 FROM inserted)
+     )
+     SELECT count(*)::int AS count FROM inserted`,
     [conn.id, conn.userId, json(rows)],
   );
-  return rowCount ?? 0;
+  return result.count;
 }
 
 /** Inserts new orders and updates known ones (their status changes); returns how many were new. */
@@ -68,7 +73,8 @@ export async function saveOrders(db: Db, conn: { id: number; userId: number }, o
     raw: o.raw ?? {},
   }));
   const { rows: written } = await db.query<{ inserted: boolean }>(
-    `INSERT INTO broker_orders AS o (connection_id, user_id, external_id, symbol, side, type, status, quantity, filled, avg_price, limit_price,
+    `WITH written AS (
+     INSERT INTO broker_orders AS o (connection_id, user_id, external_id, symbol, side, type, status, quantity, filled, avg_price, limit_price,
                                      stop_price, take_profit_price, created_at_ex, updated_at_ex, raw)
      SELECT $1, $2, x.external_id, x.symbol, x.side, x.type, x.status, x.quantity, x.filled, x.avg_price, x.limit_price,
             x.stop_price, x.take_profit_price, x.created_at_ex, x.updated_at_ex, x.raw
@@ -80,7 +86,11 @@ export async function saveOrders(db: Db, conn: { id: number; userId: number }, o
             limit_price = EXCLUDED.limit_price, stop_price = EXCLUDED.stop_price, take_profit_price = EXCLUDED.take_profit_price,
             created_at_ex = COALESCE(EXCLUDED.created_at_ex, o.created_at_ex), updated_at_ex = EXCLUDED.updated_at_ex,
             raw = EXCLUDED.raw, synced_at = now()
-     RETURNING (xmax = 0) AS inserted`,
+     RETURNING (xmax = 0) AS inserted
+     ), pending AS (
+       UPDATE broker_connections SET journal_rebuild_pending = true WHERE id = $1 AND EXISTS (SELECT 1 FROM written WHERE inserted)
+     )
+     SELECT inserted FROM written`,
     [conn.id, conn.userId, json(rows)],
   );
   return written.filter((r) => r.inserted).length;

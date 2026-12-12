@@ -1,7 +1,7 @@
 # Broker connections, order sync and a trading journal
 
-Status: broker connections and background sync are implemented. Journal core, annotations and live exchange checks
-are pending. Decided with the user on 2026-12-12:
+Status: broker connections, background sync and journal core are implemented. Editable annotations, screenshots
+and live exchange checks are pending. Decided with the user on 2026-12-12:
 
 - each user connects their **own** broker accounts with their own API keys;
 - synced trades feed the **journal only**, never the hand-entered Portfolio;
@@ -168,7 +168,8 @@ Each adapter turns its exchange's records into one normalised fill:
   - It fetches fills, then orders, from where the last sync stopped. The resume point (cursor, last id or time) is
     stored in `broker_connections.sync_state`, and the first sync starts 90 days back (`BROKER_BACKFILL_DAYS`).
   - New rows are upserted on `(connection_id, external_id)`, so a repeated window adds nothing.
-  - Phase 3 adds the journal rebuild for that connection (section 6.2).
+  - Saved fills are used to rebuild journal trades. Existing Phase 2 fills are picked up after migration, including
+    paused connections.
 - **Failures:**
   - **Auth errors** (bad key, expired, IP not whitelisted): the connection becomes `needs_attention` with the
     reason, stops syncing until the key is replaced, and the bell shows it.
@@ -195,7 +196,7 @@ Migration `005_brokers` adds the connections table, and `006_broker_sync` adds t
   limit_price, stop_price, created_at_ex, updated_at_ex, raw; unique on (connection_id, external_id).
 - **`broker_sync_runs`**: as in section 5.
 
-The journal migration will add:
+Migration `007_journal` adds:
 
 - **`journal_trades`**: id, user_id, source (broker or manual), connection_id, trade_key (stable, section 6.2),
   symbol, base, quote, settle, market, direction (long or short), status (open or closed), opened_at, closed_at,
@@ -208,7 +209,8 @@ The journal migration will add:
   - planned_stop and planned_target, for R.
 - **`journal_trade_fills`**: (trade_id, fill_id).
 - **`journal_tags`**: (user_id, name), plus **`journal_trade_tags`**: (trade_id, tag_id).
-- **`journal_attachments`**: id, trade_id, user_id, file name, mime type, bytes, stored name, created_at.
+
+Phase 4 adds **`journal_attachments`**: id, trade_id, user_id, file name, mime type, bytes, stored name, created_at.
 
 ### 6.2 Trades from fills
 
@@ -216,11 +218,15 @@ The journal migration will add:
   base units.
   - A trade opens when the position leaves zero and closes when it returns to zero.
   - A fill that flips the position from long to short is split: one part closes the trade, the rest opens the next.
+  - Inverse Delta fills with product metadata are matched by contract size because their coin equivalent changes
+    with price.
 - **Prices, P&L and fees:**
   - Entry and exit are volume-weighted averages.
   - Gross P&L is (exit − entry) × quantity closed, with the sign set by direction; net P&L subtracts fees.
   - The exchange's own realised P&L, when it gives one, is stored beside ours. If the two differ by more than 0.5%,
     the trade is flagged on its page.
+  - Fees in another currency are left unresolved when a fill does not supply a conversion. The journal shows gross
+    P&L, and net stats exclude that trade.
 - **Stable keys:** a trade's `trade_key` is its first fill's `external_id`, so a rebuild finds the same trades. Notes,
   tags, ratings and screenshots therefore survive every sync.
   - If a trade disappears in a rebuild (for example, fills were deleted with a connection), its journal fields are

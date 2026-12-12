@@ -240,6 +240,73 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX broker_sync_runs_started ON broker_sync_runs (started_at DESC);
     `,
   },
+  {
+    id: "007_journal",
+    sql: `
+      ALTER TABLE broker_connections ADD COLUMN journal_rebuild_pending boolean NOT NULL DEFAULT false;
+      UPDATE broker_connections c SET journal_rebuild_pending = true
+        WHERE EXISTS (SELECT 1 FROM broker_fills f WHERE f.connection_id = c.id);
+      CREATE INDEX broker_connections_journal_pending ON broker_connections (id) WHERE journal_rebuild_pending;
+
+      CREATE TABLE journal_trades (
+        id                  bigserial PRIMARY KEY,
+        user_id             bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        source              text NOT NULL CHECK (source IN ('manual', 'broker')),
+        broker              text,
+        connection_id       bigint REFERENCES broker_connections (id) ON DELETE SET NULL,
+        trade_key           text,
+        symbol              text NOT NULL,
+        base                text,
+        quote               text,
+        settle              text,
+        market              text,
+        direction           text NOT NULL CHECK (direction IN ('long', 'short')),
+        opened_at           timestamptz,
+        closed_at           timestamptz,
+        quantity            numeric NOT NULL,
+        closed_quantity     numeric NOT NULL,
+        open_quantity       numeric NOT NULL,
+        entry_avg           numeric,
+        exit_avg            numeric,
+        open_entry_avg      numeric,
+        fees                numeric,
+        gross_pnl           numeric,
+        net_pnl             numeric,
+        pnl_currency        text,
+        exchange_pnl        numeric,
+        missing_entry       boolean NOT NULL DEFAULT false,
+        orphaned            boolean NOT NULL DEFAULT false,
+        notes               text,
+        setup               text,
+        rating              smallint CHECK (rating BETWEEN 1 AND 5),
+        mistakes            text[] NOT NULL DEFAULT '{}',
+        planned_stop        numeric,
+        planned_target      numeric,
+        UNIQUE (connection_id, trade_key)
+      );
+      CREATE INDEX journal_trades_user_time ON journal_trades (user_id, (COALESCE(closed_at, opened_at)) DESC, id DESC);
+
+      CREATE TABLE journal_trade_fills (
+        trade_id bigint NOT NULL REFERENCES journal_trades (id) ON DELETE CASCADE,
+        fill_id  bigint NOT NULL REFERENCES broker_fills (id) ON DELETE CASCADE,
+        quantity numeric NOT NULL CHECK (quantity > 0),
+        PRIMARY KEY (trade_id, fill_id)
+      );
+      CREATE INDEX journal_trade_fills_fill ON journal_trade_fills (fill_id);
+
+      CREATE TABLE journal_tags (
+        id      bigserial PRIMARY KEY,
+        user_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        name    text NOT NULL,
+        UNIQUE (user_id, name)
+      );
+      CREATE TABLE journal_trade_tags (
+        trade_id bigint NOT NULL REFERENCES journal_trades (id) ON DELETE CASCADE,
+        tag_id   bigint NOT NULL REFERENCES journal_tags (id) ON DELETE CASCADE,
+        PRIMARY KEY (trade_id, tag_id)
+      );
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances
