@@ -51,11 +51,20 @@ interface State {
   running: boolean;
   done: Map<string, number>;
   logged: Map<string, string>;
+  /** When each chart was last recorded (ms). */
+  doneAt?: Map<string, number>;
+  startedAt?: number;
+  passes?: number;
+  lastPassAt?: number;
+  lastPassMs?: number;
+  /** Signals inserted or updated by the last pass. */
+  lastRecorded?: number;
+  lastError?: { at: number; message: string } | null;
 }
 const g = globalThis as unknown as { __nmRecorder?: State };
 
 /** One pass: every chart whose bar has closed since it was last recorded. */
-export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" | "logged">, now = Date.now()): Promise<number> {
+export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" | "logged" | "doneAt" | "lastError">, now = Date.now()): Promise<number> {
   const nowSec = Math.floor(now / 1000);
   let recorded = 0;
   for (const inst of INSTRUMENTS) {
@@ -66,6 +75,7 @@ export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" |
       try {
         const r = await recordChart(inst, tf, now);
         state.done.set(key, period);
+        state.doneAt?.set(key, now);
         recorded += r.inserted + r.updated;
         if (r.inserted) console.log(`[signals] ${inst.short} ${tf}: ${r.inserted} new`);
         // a study that can't run (metals without an OANDA token) is said once, not every bar
@@ -74,6 +84,7 @@ export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" |
         state.logged.set(key, msg);
       } catch (err) {
         console.error(`[signals] ${inst.short} ${tf} not recorded:`, (err as Error).message); // tried again next pass
+        state.lastError = { at: Date.now(), message: `${inst.short} ${tf}: ${(err as Error).message}` };
       }
     }
   }
@@ -83,17 +94,22 @@ export async function recordDue(cfg: RecorderConfig, state: Pick<State, "done" |
 /** Start recording (once per process); a no-op without a database or with SIGNAL_RECORDER=off. */
 export function startSignalRecorder(cfg = recorderConfig()): boolean {
   if (!cfg.enabled || !getPool() || g.__nmRecorder) return false;
-  const state: State = (g.__nmRecorder = { timer: null, running: false, done: new Map(), logged: new Map() });
+  const state: State = (g.__nmRecorder = { timer: null, running: false, done: new Map(), logged: new Map(), doneAt: new Map(), startedAt: Date.now(), passes: 0, lastError: null });
   const tick = async () => {
     if (state.running) return;
     state.running = true;
+    const began = Date.now();
     try {
       await ensureSchema();
-      await recordDue(cfg, state);
+      state.lastRecorded = await recordDue(cfg, state);
     } catch (err) {
       console.error("[signals] recorder pass failed:", (err as Error).message);
+      state.lastError = { at: Date.now(), message: (err as Error).message };
     } finally {
       state.running = false;
+      state.passes = (state.passes ?? 0) + 1;
+      state.lastPassAt = Date.now();
+      state.lastPassMs = state.lastPassAt - began;
     }
   };
   state.timer = setInterval(tick, TICK_MS);
@@ -101,6 +117,52 @@ export function startSignalRecorder(cfg = recorderConfig()): boolean {
   void tick();
   console.log(`[signals] recording ${INSTRUMENTS.length} instruments on ${cfg.timeframes.join(", ")}`);
   return true;
+}
+
+export interface ChartStatus {
+  instrument: string;
+  canonicalId: string;
+  timeframe: string;
+  /** When its signals were last recorded (ms); null if not yet in this process. */
+  recordedAt: number | null;
+  /** A study that couldn't run on its last pass (e.g. metals without an OANDA token); "" if none. */
+  issue: string;
+}
+
+export interface RecorderStatus {
+  config: RecorderConfig;
+  /** Recording in this server process. */
+  running: boolean;
+  inPass: boolean;
+  startedAt: number | null;
+  passes: number;
+  lastPassAt: number | null;
+  lastPassMs: number | null;
+  lastRecorded: number | null;
+  lastError: { at: number; message: string } | null;
+  charts: ChartStatus[];
+}
+
+/** What the recorder in this process is doing, for the admin Recorder page. */
+export function recorderStatus(cfg = recorderConfig()): RecorderStatus {
+  const st = g.__nmRecorder;
+  return {
+    config: cfg,
+    running: Boolean(st),
+    inPass: Boolean(st?.running),
+    startedAt: st?.startedAt ?? null,
+    passes: st?.passes ?? 0,
+    lastPassAt: st?.lastPassAt ?? null,
+    lastPassMs: st?.lastPassMs ?? null,
+    lastRecorded: st?.lastRecorded ?? null,
+    lastError: st?.lastError ?? null,
+    charts: INSTRUMENTS.flatMap((inst) =>
+      cfg.timeframes.map((tf) => {
+        const key = `${inst.id}|${tf}`;
+        return { instrument: inst.short, canonicalId: inst.id, timeframe: tf, recordedAt: st?.doneAt?.get(key) ?? null, issue: st?.logged.get(key) ?? "" };
+      }),
+    ),
+  };
 }
 
 export function stopSignalRecorder(): void {

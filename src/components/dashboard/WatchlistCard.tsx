@@ -19,22 +19,12 @@ import Notice from "@/components/ui/Notice";
 import Sparkline from "@/components/ui/Sparkline";
 import { EmptyState } from "@/components/ui/States";
 import { coinByPair, COINS } from "@/lib/crypto/coins";
+import type { CoinRow } from "@/lib/crypto/rows";
 import { formatCompact, formatPrice } from "@/lib/format/numbers";
 import { unwatchAction, watchAction } from "@/server/watchlist/actions";
 import s from "./dashboard.module.css";
 
-export interface WatchRow {
-  pair: string;
-  /** Null when Binance had no data for it. */
-  price: number | null;
-  changePct: number | null;
-  low: number | null;
-  high: number | null;
-  volume: number | null;
-  /** 4-hour closes over 7 days. */
-  week: number[];
-  held: boolean;
-}
+export type WatchRow = CoinRow;
 
 const STARTERS = ["BTCUSDT", "ETHUSDT", "SOLUSDT"];
 

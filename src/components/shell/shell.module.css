@@ -773,6 +773,20 @@ a.tick:hover {
   text-overflow: ellipsis;
 }
 
+.bellAll {
+  display: block;
+  padding: 10px 14px;
+  border-top: 1px solid var(--nm-divider);
+  font-size: var(--nm-text-sm);
+  font-weight: 600;
+  color: var(--nm-brand);
+  text-decoration: none;
+}
+
+.bellAll:hover {
+  background: var(--nm-surface-2);
+}
+
 .bellEmpty {
   margin: 0;
   padding: 16px 14px;

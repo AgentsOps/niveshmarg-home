@@ -184,3 +184,43 @@
   font-size: var(--nm-text-md);
   margin: 2px 0;
 }
+
+/* ---- markets ---- */
+.toolbar {
+  padding: var(--nm-3) var(--nm-5);
+  border-bottom: 1px solid var(--nm-divider);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.starOn {
+  color: var(--nm-warn, #b7791f) !important;
+}
+
+.starOn svg path {
+  fill: currentColor;
+}
+
+.emptyRow {
+  margin: 0;
+  padding: var(--nm-4) 0;
+  color: var(--nm-text-muted);
+}
+
+.toolbar button {
+  white-space: nowrap;
+}
+
+.narrowOnly {
+  display: none !important;
+}
+
+@media (max-width: 719px) {
+  .narrowOnly {
+    display: block !important;
+  }
+
+  .wideOnly {
+    display: none;
+  }
+}

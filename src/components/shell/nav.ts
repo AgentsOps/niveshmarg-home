@@ -25,18 +25,25 @@ export const NAV: NavSection[] = [
     links: [
       { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
       { href: "/dashboard/portfolio", label: "Portfolio", icon: "portfolio" },
+      { href: "/dashboard/watchlist", label: "Watchlist", icon: "watchlist" },
+      { href: "/dashboard/performance", label: "Performance", icon: "performance" },
       { href: "/dashboard/transactions", label: "Transactions", icon: "transactions" },
     ],
   },
   {
     title: "Explore",
-    links: [{ href: "/go/chart", label: "Chart", icon: "chart", external: true }],
+    links: [
+      { href: "/dashboard/markets", label: "Markets", icon: "markets" },
+      { href: "/dashboard/signals", label: "Signals", icon: "signals" },
+      { href: "/go/chart", label: "Chart", icon: "chart", external: true },
+    ],
   },
   {
     title: "Admin",
     adminOnly: true,
     links: [
       { href: "/admin/users", label: "Users", icon: "users", prefix: true },
+      { href: "/admin/recorder", label: "Recorder", icon: "database" },
       { href: "/admin/ui", label: "Components", icon: "components", prefix: true },
     ],
   },

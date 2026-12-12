@@ -9,7 +9,7 @@ import AllocationCard from "@/components/dashboard/AllocationCard";
 import BalanceCard from "@/components/dashboard/BalanceCard";
 import PerformanceCard from "@/components/dashboard/PerformanceCard";
 import SignalsTodayCard from "@/components/dashboard/SignalsTodayCard";
-import WatchlistCard, { type WatchRow } from "@/components/dashboard/WatchlistCard";
+import WatchlistCard from "@/components/dashboard/WatchlistCard";
 import { WidgetError, WidgetSkeleton } from "@/components/dashboard/WidgetStates";
 import s from "@/components/dashboard/dashboard.module.css";
 import { AddTransactionButton } from "@/components/portfolio/TransactionButtons";
@@ -18,11 +18,10 @@ import { ButtonLink } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/States";
 import { authDb, requireUser } from "@/server/auth/dal";
-import { getMarketTickers, getWeekSparks } from "@/server/market/tickers";
+import { loadCoinRows } from "@/server/market/rows";
 import { loadPortfolio } from "@/server/portfolio/load";
 import { loadPerformance } from "@/server/portfolio/performance";
 import { signalsToday } from "@/server/signals/digest";
-import { listWatchlist } from "@/server/watchlist/store";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -85,17 +84,9 @@ async function Allocation({ userId }: { userId: number }) {
 }
 
 async function Watchlist({ userId }: { userId: number }) {
-  const rows = await settle("watchlist", async () => {
-    const [pairs, tickers, weeks, { summary }] = await Promise.all([db().then((d) => listWatchlist(d, userId)), getMarketTickers(), getWeekSparks(), portfolio(userId)]);
-    const byPair = new Map(tickers.map((t) => [t.pair, t]));
-    const held = new Set(summary.open.map((h) => h.symbol));
-    return pairs.map((pair): WatchRow => {
-      const t = byPair.get(pair);
-      return { pair, price: t?.price ?? null, changePct: t?.changePct ?? null, low: t?.low ?? null, high: t?.high ?? null, volume: t?.volume ?? null, week: weeks[pair] ?? [], held: held.has(pair) };
-    });
-  });
-  if (!rows) return <WidgetError title="Watchlist" />;
-  return <WatchlistCard rows={rows} />;
+  const data = await settle("watchlist", () => loadCoinRows(userId));
+  if (!data) return <WidgetError title="Watchlist" />;
+  return <WatchlistCard rows={data.watched} />;
 }
 
 async function Signals() {

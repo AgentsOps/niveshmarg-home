@@ -131,3 +131,49 @@
     margin-top: 4px;
   }
 }
+
+/* ---- realized gains by month ---- */
+.months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--nm-3);
+}
+
+.month {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--nm-4);
+}
+
+.monthName {
+  font-size: var(--nm-text-md);
+  color: var(--nm-text);
+}
+
+.monthName small {
+  display: block;
+  font-size: var(--nm-text-xs);
+  color: var(--nm-text-muted);
+}
+
+.monthBar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--nm-surface-2);
+  overflow: hidden;
+}
+
+.barUp,
+.barDown {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--nm-up-line, var(--nm-up));
+}
+
+.barDown {
+  background: var(--nm-down-line, var(--nm-down));
+}

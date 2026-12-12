@@ -81,3 +81,43 @@ export async function signalFeed(db: Db, userId: number, limit = 8): Promise<Sig
 export async function markSignalsSeen(db: Db, userId: number): Promise<void> {
   await db.query("UPDATE users SET signals_seen_at = now() WHERE id = $1", [userId]);
 }
+
+export interface RecorderStats {
+  total: number;
+  open: number;
+  /** Recorded since midnight IST. */
+  today: number;
+  /** When a signal was last first recorded, and last written at all (ms); null with none. */
+  lastNewAt: number | null;
+  lastWriteAt: number | null;
+  byStatus: { status: string; n: number }[];
+  byChart: { canonicalId: string; timeframe: string; n: number; open: number; lastAt: number }[];
+}
+
+/** What is in gochart_signals, for the admin Recorder page. */
+export async function recorderStats(db: Db, now = Date.now()): Promise<RecorderStats> {
+  const [totals, status, charts] = await Promise.all([
+    db.query<{ total: number; open: number; today: number; last_new: Date | null; last_write: Date | null }>(
+      `SELECT count(*)::int AS total, count(*) FILTER (WHERE closed_at IS NULL)::int AS open,
+              count(*) FILTER (WHERE first_seen_at >= $1)::int AS today,
+              max(first_seen_at) AS last_new, max(last_seen_at) AS last_write
+         FROM gochart_signals`,
+      [new Date(istDayStart(now))],
+    ),
+    db.query<{ status: string; n: number }>("SELECT status, count(*)::int AS n FROM gochart_signals GROUP BY status ORDER BY n DESC"),
+    db.query<{ canonical_id: string; timeframe: string; n: number; open: number; last_at: Date }>(
+      `SELECT canonical_id, timeframe, count(*)::int AS n, count(*) FILTER (WHERE closed_at IS NULL)::int AS open, max(first_seen_at) AS last_at
+         FROM gochart_signals GROUP BY canonical_id, timeframe ORDER BY canonical_id, timeframe`,
+    ),
+  ]);
+  const t = totals.rows[0];
+  return {
+    total: t?.total ?? 0,
+    open: t?.open ?? 0,
+    today: t?.today ?? 0,
+    lastNewAt: t?.last_new?.getTime() ?? null,
+    lastWriteAt: t?.last_write?.getTime() ?? null,
+    byStatus: status.rows,
+    byChart: charts.rows.map((r) => ({ canonicalId: r.canonical_id, timeframe: r.timeframe, n: r.n, open: r.open, lastAt: r.last_at.getTime() })),
+  };
+}

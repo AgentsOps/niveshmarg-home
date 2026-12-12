@@ -96,6 +96,9 @@ export default function NotificationBell({ feed }: { feed: SignalFeed | null }) 
               ))}
             </ul>
           )}
+          <Link href="/dashboard/signals" className={s.bellAll} onClick={() => setOpen(null)}>
+            All signals and how they did
+          </Link>
         </div>
       ) : null}
     </div>

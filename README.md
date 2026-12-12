@@ -18,9 +18,9 @@ Marketing site for Niveshmarg Edge, built with Next.js 16 (App Router) from the 
 | `/docs`         | `UI_PROTO/Docs.dc.html`         |
 | `/contact`      | `UI_PROTO/Contact.dc.html`      |
 
-Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard`, `/dashboard/portfolio`,
-`/dashboard/transactions`, `/account`, `/account/password`, `/admin/users` and `/admin/ui` (admins), and the chart,
-`/go/chart`.
+Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard` and under it `portfolio`, `watchlist`,
+`performance`, `transactions`, `markets` and `signals`; `/account`, `/account/password`; `/admin/users`,
+`/admin/recorder` and `/admin/ui` (admins); and the chart, `/go/chart`.
 
 Old `/features/*` URLs from the previous site redirect permanently to the closest new page (`next.config.ts`).
 
@@ -186,6 +186,18 @@ data couldn't be loaded.
 - **Bell**: signals recorded since the user last opened it (`users.signals_seen_at`).
 - **Search** (⌘K or Ctrl+K): pages, admin pages for admins, and the coins' charts.
 
+Pages beside it:
+
+- **Watchlist** (`/dashboard/watchlist`): the watchlist widget on its own page.
+- **Markets** (`/dashboard/markets`): all 10 coins, sortable, filtered by watched, held or category; the star adds a
+  coin to the watchlist or takes it off.
+- **Performance** (`/dashboard/performance`): the performance chart, each coin's return (realized plus unrealized,
+  against what was paid, coins sold out included) and realized gains by month (IST). The months add up to the
+  realized total.
+- **Signals** (`/dashboard/signals`): recorded signals, filtered by chart, timeframe, source, status and bar date
+  (whole IST days), 50 a page, and each setup's outcomes for the same filters whatever their status: the 10 setups
+  with the most signals, or all of them.
+
 ## Signal recording (Postgres)
 
 With `DATABASE_URL` set, every trade signal /go/chart gives is kept in Postgres: Smart Money Concepts, ICT, chart
@@ -203,6 +215,9 @@ patterns and price action, for all five instruments.
   outcome (the first start also picks up the recent signals already closed, with `closed_at` at that start).
 - The tables are created when the server starts (`src/server/db/migrate.ts`, recorded in `schema_migrations`).
 - Gold and silver need `OANDA_API_TOKEN`; without it they are skipped, said once in the log.
+- `/admin/recorder` (admins) shows whether the recorder runs in this server process, its last pass (time, duration,
+  signals written, last error), each scheduled chart's last recording and any study it skipped, and the signals
+  stored by chart and status. The pass figures are held in memory, so they restart with the server.
 
 Some queries:
 

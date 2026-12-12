@@ -51,8 +51,11 @@ export function orderTrades<T extends Pick<Trade, "executedAt" | "id">>(trades: 
   return [...trades].sort((a, b) => a.executedAt - b.executedAt || a.id - b.id);
 }
 
-/** Each coin's position, for every coin ever traded (closed ones have quantity 0). */
-export function computePositions(trades: Trade[]): Position[] {
+/**
+ * Each coin's position, for every coin ever traded (closed ones have quantity 0). `onSell`, when
+ * given, hears each sell's realized gain as it is booked.
+ */
+export function computePositions(trades: Trade[], onSell?: (trade: Trade, realized: number) => void): Position[] {
   const out = new Map<string, Position>();
   const held = new Map<string, bigint>();
   for (const t of orderTrades(trades)) {
@@ -75,7 +78,9 @@ export function computePositions(trades: Trade[]): Position[] {
       // never more than is held (findOversell keeps stored trades from doing this)
       const take = units > have ? have : units;
       const tq = unitsToNumber(take);
-      p.realized += (t.price - p.avgCost) * tq - t.fee;
+      const booked = (t.price - p.avgCost) * tq - t.fee;
+      p.realized += booked;
+      onSell?.(t, booked);
       p.sold += tq * t.price - t.fee;
       have -= take;
       p.costBasis = have === ZERO ? 0 : p.costBasis - p.avgCost * tq;

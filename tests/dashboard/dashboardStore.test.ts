@@ -3,7 +3,9 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createUser, type User } from "@/server/auth/store";
 import { migrate } from "@/server/db/migrate";
-import { markSignalsSeen, signalFeed, signalsToday } from "@/server/signals/digest";
+import { parseSignalFilter } from "@/lib/signals/filters";
+import { markSignalsSeen, recorderStats, signalFeed, signalsToday } from "@/server/signals/digest";
+import { listSignals, setupOutcomes } from "@/server/signals/query";
 import { listWatchlist, unwatch, watch } from "@/server/watchlist/store";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -107,6 +109,38 @@ describe.skipIf(!url)("dashboard data (Postgres)", () => {
       const after = await signalFeed(pool, ana.id, 3);
       expect(after.unseen).toBe(0);
       expect(after.latest.every((s) => !s.unseen)).toBe(true);
+    });
+
+    it("lists signals by filter, newest bar first, a page at a time", async () => {
+      const all = await listSignals(pool, parseSignalFilter({}));
+      expect(all.total).toBe(12);
+      expect(all.rows[0]).toMatchObject({ canonicalId: "BINANCE:BTCUSDT", timeframe: "15m", direction: "LONG", status: "TARGET_HIT", setup: "FVG" });
+      expect(all.rows.map((r) => r.at)).toEqual([...all.rows.map((r) => r.at)].sort((a, b) => b - a));
+
+      expect((await listSignals(pool, parseSignalFilter({ status: "open" }))).total).toBe(2);
+      expect((await listSignals(pool, parseSignalFilter({ status: "STOPPED" }))).total).toBe(2);
+      expect((await listSignals(pool, parseSignalFilter({ inst: "ETH" }))).total).toBe(0);
+      // dates are on the bar's time, whole IST days: 11 Dec IST holds the two from today
+      expect((await listSignals(pool, parseSignalFilter({ from: "2026-12-11", to: "2026-12-11" }))).total).toBe(2);
+      // page 2 of 50 is empty, but the total still counts everything
+      const p2 = await listSignals(pool, parseSignalFilter({ page: "2" }));
+      expect(p2.rows).toEqual([]);
+      expect(p2.total).toBe(12);
+    });
+
+    it("sums up each setup's outcomes, whatever the status filter", async () => {
+      const out = await setupOutcomes(pool, parseSignalFilter({ status: "STOPPED" }));
+      const fvg = out.find((o) => o.setupKey === "fvg");
+      expect(fvg).toMatchObject({ total: 4, open: 0, hits: 3, stops: 1, expired: 0, winRate: 75 });
+      expect(out.find((o) => o.setupKey === "ob")).toMatchObject({ total: 5, open: 2, hits: 2, stops: 1 });
+      expect(out[0].total).toBeGreaterThanOrEqual(out[out.length - 1].total);
+    });
+
+    it("counts what the recorder has stored", async () => {
+      const st = await recorderStats(pool, NOW);
+      expect(st).toMatchObject({ total: 12, open: 2, today: 2 });
+      expect(st.byChart).toEqual([{ canonicalId: "BINANCE:BTCUSDT", timeframe: "15m", n: 12, open: 2, lastAt: MIDNIGHT + 2 * HOUR }]);
+      expect(st.byStatus.find((r) => r.status === "TARGET_HIT")?.n).toBe(8);
     });
   });
 });
