@@ -1,0 +1,186 @@
+/* The dashboard: a wide column (performance, watchlist) beside a narrow one (balance, allocation, signals) */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--nm-6);
+  align-items: start;
+}
+
+.col {
+  display: grid;
+  gap: var(--nm-6);
+  min-width: 0;
+}
+
+@media (max-width: 1199px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- balance ---- */
+.balance {
+  display: grid;
+  gap: var(--nm-3);
+}
+
+.big {
+  font-family: var(--nm-mono);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--nm-text);
+  line-height: 1.1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--nm-2);
+  flex-wrap: wrap;
+  font-size: var(--nm-text-sm);
+  color: var(--nm-text-muted);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--nm-3);
+  padding-top: var(--nm-3);
+  border-top: 1px solid var(--nm-divider);
+}
+
+.label {
+  display: block;
+  font-size: var(--nm-text-xs);
+  color: var(--nm-text-muted);
+  margin-bottom: 2px;
+}
+
+.num {
+  font-family: var(--nm-mono);
+  font-weight: 700;
+  font-size: var(--nm-text-md);
+  color: var(--nm-text);
+}
+
+.up {
+  color: var(--nm-up);
+}
+
+.down {
+  color: var(--nm-down);
+}
+
+/* ---- performance ---- */
+.perfHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nm-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--nm-4);
+}
+
+.perfValue {
+  display: grid;
+  gap: 4px;
+}
+
+.chartBox {
+  position: relative;
+  min-height: 300px;
+}
+
+.chartBusy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--nm-surface) 60%, transparent);
+  font-size: var(--nm-text-sm);
+  color: var(--nm-text-muted);
+}
+
+.stats {
+  margin-top: var(--nm-4);
+}
+
+/* ---- watchlist ---- */
+.coin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.coin strong {
+  display: block;
+  color: var(--nm-text);
+  font-size: var(--nm-text-md);
+  white-space: nowrap;
+}
+
+.coin small {
+  display: block;
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-xs);
+  white-space: nowrap;
+}
+
+.held {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+
+.mono {
+  font-family: var(--nm-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sub {
+  display: block;
+  font-size: var(--nm-text-xs);
+  color: var(--nm-text-muted);
+}
+
+/* rows of coins the chart doesn't have: not a link */
+.noClick,
+.noClick:hover td {
+  cursor: default !important;
+}
+
+/* ---- signals today ---- */
+.signals {
+  display: grid;
+  gap: var(--nm-3);
+}
+
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--nm-2);
+}
+
+.count strong {
+  font-family: var(--nm-mono);
+  font-size: 32px;
+  line-height: 1;
+  color: var(--nm-text);
+}
+
+.best {
+  padding: var(--nm-3);
+  border-radius: var(--nm-radius-sm);
+  background: var(--nm-surface-2);
+  font-size: var(--nm-text-sm);
+  color: var(--nm-text-muted);
+}
+
+.best strong {
+  display: block;
+  color: var(--nm-text);
+  font-size: var(--nm-text-md);
+  margin: 2px 0;
+}

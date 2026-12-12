@@ -169,6 +169,23 @@ Portfolio is worked out from that list and live Binance prices, in US dollars. T
 - The dialog fills in the price: the live price, or for a past time that minute's close
   (`/api/dashboard/price`). Transactions export to CSV (`/api/dashboard/transactions`, same filters as the page).
 
+## Dashboard
+
+`/dashboard` is where sign-in lands. Each widget loads on its own, with a skeleton meanwhile and "Try again" if its
+data couldn't be loaded.
+
+- **Portfolio performance**: the holdings' value over 1D, 1W, 1M, 3M, 1Y or ALL (Binance candles for the coins held,
+  cached a minute; `/api/dashboard/performance?range=`). The dashed line is what the holdings cost; bars are money
+  put in (green) or taken out (red). The range's gain leaves out money put in or taken out, so buying doesn't count as
+  a gain. 1D starts from Binance's price 24 hours ago, so it matches "today" everywhere.
+- **Balance** and **Allocation** (by coin or by category), from the same numbers as Portfolio.
+- **Watchlist**: each user's own coins (table `watchlist`, migration `004_watchlist`), with price, 24h change and
+  range, volume and a 7-day line; coins held are marked. Binance has no market cap, so the 24h range stands in for it.
+- **Signals today**: signals the chart's studies recorded since midnight IST, and the setup with the best win rate
+  over the last 7 days (at least 3 signals that reached a target or a stop).
+- **Bell**: signals recorded since the user last opened it (`users.signals_seen_at`).
+- **Search** (⌘K or Ctrl+K): pages, admin pages for admins, and the coins' charts.
+
 ## Signal recording (Postgres)
 
 With `DATABASE_URL` set, every trade signal /go/chart gives is kept in Postgres: Smart Money Concepts, ICT, chart

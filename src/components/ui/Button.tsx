@@ -1,6 +1,6 @@
 /** Buttons and button-looking links, in one set of variants and sizes. */
 import Link from "next/link";
-import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode, Ref } from "react";
 import Icon, { type IconName } from "./Icon";
 import s from "./ui.module.css";
 
@@ -11,6 +11,11 @@ interface Look {
   size?: "sm" | "md";
   icon?: IconName;
   iconRight?: IconName;
+}
+
+/** The classes of a button look, for an element that can't be a Button (e.g. a Menu's trigger). */
+export function buttonClass(look: Pick<Look, "variant" | "size">, extra?: string): string {
+  return classes(look, extra);
 }
 
 function classes({ variant = "primary", size = "md" }: Look, extra?: string): string {
@@ -68,7 +73,7 @@ export function IconButton({
   className,
   type = "button",
   ...rest
-}: { icon: IconName; label: string; size?: "sm" | "md"; plain?: boolean; count?: number } & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { icon: IconName; label: string; size?: "sm" | "md"; plain?: boolean; count?: number; ref?: Ref<HTMLButtonElement> } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type={type}

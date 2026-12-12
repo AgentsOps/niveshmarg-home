@@ -125,6 +125,18 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX transactions_user ON transactions (user_id, executed_at);
     `,
   },
+  {
+    id: "004_watchlist",
+    sql: `
+      -- The coins each user watches on the dashboard, in the order they added them
+      CREATE TABLE watchlist (
+        user_id   bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        symbol    text NOT NULL,                          -- a dashboard coin pair, e.g. BTCUSDT
+        added_at  timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, symbol)
+      );
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

@@ -1,13 +1,15 @@
 "use client";
 /**
  * The frame of every signed-in page: the sidebar (collapsible; icons only under 1280px; a drawer
- * under 768px with a bar to open it), the ticker tape, and the page.
+ * under 768px with a bar to open it), the ticker tape, a top bar with search (⌘K) and the signals
+ * bell, and the page.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
+import CommandPalette from "./CommandPalette";
 import type { ShellUser } from "./types";
 import { isActive, NAV, SIDEBAR_COOKIE } from "./nav";
 import UserCard from "./UserCard";
@@ -30,12 +32,15 @@ export default function AppShell({
   user,
   collapsed: initialCollapsed,
   ticker,
+  bell,
   children,
 }: {
   user: ShellUser;
   collapsed: boolean;
   /** The ticker tape (streamed in by the layout). */
   ticker: ReactNode;
+  /** The signals bell (streamed in by the layout). */
+  bell: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -121,6 +126,10 @@ export default function AppShell({
 
       <div className={s.column}>
         {ticker}
+        <div className={s.topBar}>
+          <CommandPalette role={user.role} />
+          <div className={s.topActions}>{bell}</div>
+        </div>
         <main className={s.main} id="main">
           {children}
         </main>

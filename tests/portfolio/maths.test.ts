@@ -135,6 +135,30 @@ describe("the portfolio at current prices", () => {
     expect(s.dayChangePct).toBeCloseTo(100 / 3); // against 300 a day ago
   });
 
+  it("counts a coin bought or sold today only for the time it was held", () => {
+    // 1 BTC held all day; 1 more bought today at 250 (fee 2); ETH: 4 of 10 sold today at 12 (fee 1)
+    const buy = trade("buy", "1", 250, 2, { fee: 2 });
+    const sell = trade("sell", "4", 12, 2, { symbol: "ETHUSDT", fee: 1 });
+    const q = new Map<string, Quote>([
+      ["BTCUSDT", { price: 300, changePct: 50 }], // 200 a day ago
+      ["ETHUSDT", { price: 11, changePct: 10 }], // 10 a day ago
+    ]);
+    const s = summarize(computePositions([...trades, buy, sell]), q, [buy, sell]);
+    // BTC: 2 × 300 − 1 × 200 − 252 = 148; ETH: 6 × 11 − 10 × 10 + 47 = 13
+    expect(s.open.find((h) => h.symbol === "BTCUSDT")?.dayChange).toBeCloseTo(148);
+    expect(s.dayChange).toBeCloseTo(161);
+    // against what was at stake: 200 + 252 for BTC, 100 for ETH
+    expect(s.dayChangePct).toBeCloseTo((161 / 552) * 100);
+  });
+
+  it("counts a coin sold out today", () => {
+    const all = [trade("buy", "1", 100, 0), trade("sell", "1", 130, 2)];
+    const s = summarize(computePositions(all), new Map([["BTCUSDT", { price: 150, changePct: 25 }]]), [all[1]]);
+    // worth 120 a day ago, sold at 130
+    expect(s.open).toEqual([]);
+    expect(s.dayChange).toBeCloseTo(10);
+  });
+
   it("leaves out coins without a price, and says so", () => {
     const s = summarize(computePositions(trades), new Map([["BTCUSDT", { price: 300, changePct: 0 }]]));
     expect(s.balance).toBeCloseTo(300);

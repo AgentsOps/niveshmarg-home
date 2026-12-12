@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { Suspense, type ReactNode } from "react";
 import AppShell from "@/components/shell/AppShell";
 import { SIDEBAR_COOKIE } from "@/components/shell/nav";
+import BellLoader, { BellFallback } from "@/components/shell/BellLoader";
 import TickerTapeLoader, { TickerTapeFallback } from "@/components/shell/TickerTapeLoader";
 import { getUser } from "@/server/auth/dal";
 import "@/components/ui/tokens.css";
@@ -23,6 +24,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       ticker={
         <Suspense fallback={<TickerTapeFallback />}>
           <TickerTapeLoader />
+        </Suspense>
+      }
+      bell={
+        <Suspense fallback={<BellFallback />}>
+          <BellLoader userId={user.id} />
         </Suspense>
       }
     >

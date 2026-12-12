@@ -72,3 +72,23 @@ export function getMarketTickers(now = Date.now()): Promise<MarketTicker[]> {
   cache = { at: now, data };
   return data;
 }
+
+const WEEK_TTL_MS = 10 * 60_000;
+let weekCache: { at: number; data: Promise<Record<string, number[]>> } | null = null;
+
+/** Each dashboard coin's 4-hour closes over the last 7 days, oldest first (the watchlist's trend line). */
+export function getWeekSparks(now = Date.now()): Promise<Record<string, number[]>> {
+  if (weekCache && now - weekCache.at < WEEK_TTL_MS) return weekCache.data;
+  const data = Promise.all(
+    COINS.map((c) =>
+      fetchBinanceKlines(c.pair, "4h", 42)
+        .then((rows) => rows.map((x) => x.close))
+        .catch(() => [] as number[]),
+    ),
+  ).then((all) => {
+    if (all.every((a) => !a.length)) weekCache = null; // nothing came back: try again next time
+    return Object.fromEntries(COINS.map((c, i) => [c.pair, all[i]]));
+  });
+  weekCache = { at: now, data };
+  return data;
+}

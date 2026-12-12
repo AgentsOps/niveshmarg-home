@@ -11,12 +11,16 @@ export interface PortfolioData {
   trades: Trade[];
   /** Live price by pair, for the transaction dialog. */
   prices: Record<string, number>;
+  /** Price and 24h change by pair. */
+  quotes: Record<string, Quote>;
   summary: Summary;
   /** False when Binance couldn't be reached (values are then missing). */
   pricesLoaded: boolean;
 }
 
-export async function loadPortfolio(userId: number): Promise<PortfolioData> {
+const DAY = 86_400_000;
+
+export async function loadPortfolio(userId: number, now = Date.now()): Promise<PortfolioData> {
   const db = await authDb();
   if (!db) throw new Error("No database configured.");
   const [trades, tickers] = await Promise.all([listTrades(db, userId), getMarketTickers()]);
@@ -24,7 +28,12 @@ export async function loadPortfolio(userId: number): Promise<PortfolioData> {
   return {
     trades,
     prices: Object.fromEntries(tickers.map((t) => [t.pair, t.price])),
-    summary: summarize(computePositions(trades), quotes),
+    quotes: Object.fromEntries(quotes),
+    summary: summarize(
+      computePositions(trades),
+      quotes,
+      trades.filter((t) => t.executedAt > now - DAY),
+    ),
     pricesLoaded: tickers.length > 0,
   };
 }

@@ -126,7 +126,7 @@ describe.skipIf(!url)("Postgres", () => {
   afterAll(() => pool.end());
 
   it("migrates once, then records and closes a signal with its history", async () => {
-    await pool.query("DROP TABLE IF EXISTS gochart_signal_events, gochart_signals, transactions, audit_log, sessions, users, schema_migrations");
+    await pool.query("DROP TABLE IF EXISTS gochart_signal_events, gochart_signals, watchlist, transactions, audit_log, sessions, users, schema_migrations");
     expect(await migrate(pool)).toEqual(MIGRATIONS.map((m) => m.id));
     expect(await migrate(pool)).toEqual([]);
     forgetWrittenSignals();
