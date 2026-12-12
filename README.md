@@ -19,8 +19,8 @@ Marketing site for Niveshmarg Edge, built with Next.js 16 (App Router) from the 
 | `/contact`      | `UI_PROTO/Contact.dc.html`      |
 
 Signed-in pages (see "Sign-in and accounts"): `/login`, `/dashboard` and under it `portfolio`, `watchlist`,
-`performance`, `transactions`, `markets` and `signals`; `/account`, `/account/password`; `/admin/users`,
-`/admin/recorder` and `/admin/ui` (admins); and the chart, `/go/chart`.
+`performance`, `transactions`, `markets` and `signals`; `/account`, `/account/password`, `/account/brokers`;
+`/admin/users`, `/admin/brokers`, `/admin/recorder` and `/admin/ui` (admins); and the chart, `/go/chart`.
 
 Old `/features/*` URLs from the previous site redirect permanently to the closest new page (`next.config.ts`).
 
@@ -190,6 +190,36 @@ Portfolio is worked out from that list and live Binance prices, in US dollars. T
   other users' holdings. Deleting a user deletes their transactions.
 - The dialog fills in the price: the live price, or for a past time that minute's close
   (`/api/dashboard/price`). Transactions export to CSV (`/api/dashboard/transactions`, same filters as the page).
+
+## Broker connections
+
+Each user connects their own exchange accounts on **Account → Brokers** with an API key: Delta Exchange India,
+Shark Exchange and CoinDCX. Their trades will be read in the background for the trading journal; the plan is
+`docs/plans/brokers-journal.md`. So far: connections, key checks and the admin view (the sync and the journal come
+next).
+
+- **Turning it on**: set `BROKER_KEY_SECRET` to 32 random bytes in base64 (`openssl rand -base64 32`) in `.env` or
+  the Docker environment, and restart. Without it the Brokers page says connections are off. Keep the value safe and
+  stable: it decrypts every stored key, and if it is lost or changed each user must enter their keys again.
+- **Keys are encrypted** with AES-256-GCM (`src/server/brokers/crypto.ts`), bound to their owner and exchange. Only
+  the key's last 4 characters are ever shown, to the user or to admins; the secret is never shown again.
+- **Checked before saving**: adding or replacing a key makes one read call to the exchange (the same trade-history
+  read the sync uses), so a key that saves is a key that can sync. A refusal says why: wrong key, Delta's India-only
+  keys, IP not whitelisted, missing read permission, or the server's clock being off (Delta allows 5 seconds; keep
+  NTP on). Each check is audited, and a user may make 10 an hour.
+- **Read-only by construction**: the clients in `src/server/brokers/` have no code to place orders or move funds,
+  and a test fails if any exchange write endpoint appears there. Users are still told to create read-only keys.
+- **Whitelisting**: Delta requires whitelisted (Indian) IPs on trading keys, and CoinDCX can bind a key to an IP. The
+  Brokers page shows the server's outgoing IP, looked up once an hour from `api.ipify.org`; set `BROKER_EGRESS_IP` to
+  show a fixed address and skip the lookup.
+- **Users** see and change only their own connections: replace the key, pause or resume, remove (which deletes the
+  key at once). **Admins** see every connection's status on `/admin/brokers` and can turn one off, which the user
+  can't undo; they never see keys.
+- **Testnets and testing**: `BROKER_DELTA_URL`, `BROKER_SHARK_URL` and `BROKER_COINDCX_URL` point an exchange
+  elsewhere (https, or http to localhost only), e.g. Delta's testnet `https://cdn-ind.testnet.deltaex.org` with a
+  testnet key.
+
+The table is `broker_connections` (migration `005_brokers`).
 
 ## Dashboard
 

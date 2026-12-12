@@ -204,7 +204,13 @@ export type AuditAction =
   | "user_disabled"
   | "user_enabled"
   | "password_reset"
-  | "sessions_revoked";
+  | "sessions_revoked"
+  | "broker_connected"
+  | "broker_key_replaced"
+  | "broker_key_rejected"
+  | "broker_removed"
+  | "broker_disabled"
+  | "broker_enabled";
 
 export async function audit(
   db: Db,

@@ -1,5 +1,5 @@
 "use client";
-/** The signed-in user at the foot of the sidebar; opens Account, Change password and Sign out. */
+/** The signed-in user at the foot of the sidebar; opens Account, Brokers, Change password and Sign out. */
 import Avatar from "@/components/ui/Avatar";
 import Icon from "@/components/ui/Icon";
 import Menu from "@/components/ui/Menu";
@@ -15,6 +15,7 @@ export default function UserCard({ user }: { user: ShellUser }) {
       align="start"
       items={[
         { label: "Account", icon: "account", href: "/account" },
+        { label: "Brokers", icon: "link", href: "/account/brokers" },
         { label: "Change password", icon: "eye", href: "/account/password?next=%2Faccount" },
         "separator",
         { label: "Sign out", icon: "logout", onSelect: () => void logout() },

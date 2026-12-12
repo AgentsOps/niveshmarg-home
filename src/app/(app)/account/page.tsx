@@ -48,6 +48,14 @@ export default async function AccountPage() {
       <Card title="Appearance" subtitle="For this browser. The chart follows the mode too.">
         <ThemePicker />
       </Card>
+      <Card title="Brokers" subtitle="Delta Exchange India, Shark Exchange and CoinDCX">
+        <Stack>
+          <p className={dialogTextClass}>Connect your exchange accounts with a read-only API key to bring their trades into your journal.</p>
+          <ButtonLink href="/account/brokers" variant="secondary" icon="link">
+            Manage brokers
+          </ButtonLink>
+        </Stack>
+      </Card>
       <Card title="Signed-in browsers" flush>
         <List label="Signed-in browsers">
           {sessions.map((s) => (

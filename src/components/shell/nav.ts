@@ -43,6 +43,7 @@ export const NAV: NavSection[] = [
     adminOnly: true,
     links: [
       { href: "/admin/users", label: "Users", icon: "users", prefix: true },
+      { href: "/admin/brokers", label: "Brokers", icon: "link" },
       { href: "/admin/recorder", label: "Recorder", icon: "database" },
       { href: "/admin/ui", label: "Components", icon: "components", prefix: true },
     ],

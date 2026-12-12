@@ -20,6 +20,15 @@ function plural(n: unknown, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+const BROKER_NAMES: Record<string, string> = { delta: "Delta Exchange India", shark: "Shark Exchange", coindcx: "CoinDCX" };
+
+/** "Delta Exchange India (Main account)" from an entry's detail. */
+function broker(detail: Record<string, unknown>, fallback = "a broker connection"): string {
+  const name = BROKER_NAMES[String(detail.broker)];
+  if (!name) return fallback;
+  return detail.label ? `${name} (${String(detail.label)})` : name;
+}
+
 export function auditSentence(e: AuditLike): string {
   const actor = e.actor?.name || e.actor?.email || "Someone";
   const target = e.target?.email || "a deleted account";
@@ -49,6 +58,18 @@ export function auditSentence(e: AuditLike): string {
       return self
         ? `${actor} signed out ${plural(e.detail.sessions, "other browser", "other browsers")}`
         : `${actor} signed ${target} out of ${plural(e.detail.sessions, "browser", "browsers")}`;
+    case "broker_connected":
+      return `${actor} connected ${broker(e.detail)}`;
+    case "broker_key_replaced":
+      return `${actor} replaced the key of ${broker(e.detail)}`;
+    case "broker_key_rejected":
+      return `${broker(e.detail, "An exchange")} rejected a key from ${actor}${e.detail.kind ? ` (${String(e.detail.kind)})` : ""}`;
+    case "broker_removed":
+      return `${actor} removed ${broker(e.detail)}`;
+    case "broker_disabled":
+      return `${actor} turned off ${target}'s ${broker(e.detail)}`;
+    case "broker_enabled":
+      return `${actor} turned on ${target}'s ${broker(e.detail)}`;
     default:
       return `${actor}: ${e.action.replace(/_/g, " ")}${e.target ? ` (${target})` : ""}`;
   }
@@ -56,5 +77,5 @@ export function auditSentence(e: AuditLike): string {
 
 /** Whether an entry is worth a second look (shown in red). */
 export function auditIsWarning(action: string): boolean {
-  return action === "login_failed" || action === "user_disabled";
+  return action === "login_failed" || action === "user_disabled" || action === "broker_key_rejected" || action === "broker_disabled";
 }

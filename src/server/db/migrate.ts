@@ -137,6 +137,37 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: "005_brokers",
+    sql: `
+      -- Each user's own exchange accounts, read with their API key (docs/plans/brokers-journal.md).
+      -- The key and secret are encrypted with BROKER_KEY_SECRET (src/server/brokers/crypto.ts);
+      -- only the key's last 4 characters are kept readable. The sync fields are used by the
+      -- background sync.
+      CREATE TABLE broker_connections (
+        id               bigserial PRIMARY KEY,
+        user_id          bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        broker           text NOT NULL CHECK (broker IN ('delta', 'shark', 'coindcx')),
+        label            text NOT NULL CHECK (char_length(label) BETWEEN 1 AND 60),
+        key_hint         text NOT NULL,                  -- the API key's last 4 characters
+        key_fingerprint  text NOT NULL,                  -- sha256 of the API key, to spot a key added twice
+        secret_enc       bytea NOT NULL,                 -- version, IV, tag and ciphertext of {apiKey, apiSecret}
+        status           text NOT NULL DEFAULT 'active'
+                           CHECK (status IN ('active', 'needs_attention', 'paused', 'disabled_by_admin')),
+        status_reason    text,
+        sync_state       jsonb NOT NULL DEFAULT '{}',    -- where the next sync resumes, per feed
+        last_sync_at     timestamptz,
+        last_success_at  timestamptz,
+        last_error       text,
+        next_sync_at     timestamptz NOT NULL DEFAULT now(),
+        created_at       timestamptz NOT NULL DEFAULT now(),
+        updated_at       timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX broker_connections_user ON broker_connections (user_id);
+      CREATE UNIQUE INDEX broker_connections_key ON broker_connections (user_id, broker, key_fingerprint);
+      CREATE INDEX broker_connections_due ON broker_connections (next_sync_at) WHERE status = 'active';
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

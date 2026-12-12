@@ -31,6 +31,7 @@ export function paletteItems(role: Role): PaletteItem[] {
     sec.links.filter((l) => !l.external).map((l) => ({ id: l.href, group: "Pages" as const, label: l.label, href: l.href, keywords: sec.title, icon: l.icon })),
   );
   pages.push({ id: "/account", group: "Pages", label: "Account", href: "/account", keywords: "password profile sign out", icon: "account" });
+  pages.push({ id: "/account/brokers", group: "Pages", label: "My brokers", href: "/account/brokers", keywords: "exchange api key delta shark coindcx connect", icon: "link" });
   const charts: PaletteItem[] = COINS.filter((c) => c.chartId).map((c) => ({
     id: c.pair,
     group: "Charts",

@@ -1,0 +1,108 @@
+"use client";
+/** The ⋯ menu on one of the user's connections: replace key, pause or resume, remove. */
+import { useActionState, useState } from "react";
+import { keepTyped } from "./keepTyped";
+import ActionDialog from "@/components/admin/ActionDialog";
+import Button from "@/components/ui/Button";
+import Dialog, { dialogActionsClass } from "@/components/ui/Dialog";
+import { Field, Input } from "@/components/ui/Field";
+import Icon from "@/components/ui/Icon";
+import Menu from "@/components/ui/Menu";
+import Notice from "@/components/ui/Notice";
+import btn from "@/components/ui/ui.module.css";
+import type { BrokerId, ConnectionStatus } from "@/lib/brokers/brokers";
+import { BROKERS } from "@/lib/brokers/brokers";
+import { removeBrokerAction, replaceKeyAction, setPausedAction, type BrokerActionResult } from "@/server/brokers/actions";
+import KeySteps from "./KeySteps";
+import s from "./brokers.module.css";
+
+export interface RowConnection {
+  id: number;
+  broker: BrokerId;
+  label: string;
+  status: ConnectionStatus;
+}
+
+function ReplaceKey({ conn, ip, onClose }: { conn: RowConnection; ip: string | null; onClose: () => void }) {
+  const [state, run, pending] = useActionState<BrokerActionResult, FormData>(replaceKeyAction, {});
+  return (
+    <Dialog open onClose={onClose} title={`New key for ${conn.label}`} description={`The old key is deleted from this server once ${BROKERS[conn.broker].name} accepts the new one.`} wide>
+      {state.message ? (
+        <>
+          <Notice tone="good">{state.message}</Notice>
+          <div className={dialogActionsClass}>
+            <Button onClick={onClose} autoFocus>
+              Done
+            </Button>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={keepTyped(run)} className={s.form}>
+          <input type="hidden" name="connectionId" value={conn.id} />
+          <KeySteps broker={conn.broker} ip={ip} />
+          <Field label="API key">
+            <Input name="apiKey" required autoComplete="off" spellCheck={false} autoCapitalize="off" autoFocus />
+          </Field>
+          <Field label="API secret">
+            <Input name="apiSecret" type="password" required autoComplete="new-password" spellCheck={false} />
+          </Field>
+          {state.error ? <Notice tone="bad">{state.error}</Notice> : null}
+          <div className={dialogActionsClass}>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" busy={pending}>
+              {pending ? "Checking…" : "Check & save"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+type Kind = "replace" | "pause" | "resume" | "remove";
+
+export default function ConnectionActions({ conn, ip }: { conn: RowConnection; ip: string | null }) {
+  const [open, setOpen] = useState<Kind | null>(null);
+  const adminOff = conn.status === "disabled_by_admin";
+  const items: { kind: Kind; label: string; danger?: boolean }[] = [
+    { kind: "replace", label: "Replace key" },
+    ...(adminOff ? [] : conn.status === "paused" ? [{ kind: "resume" as const, label: "Resume syncing" }] : [{ kind: "pause" as const, label: "Pause syncing" }]),
+    { kind: "remove", label: "Remove", danger: true },
+  ];
+  const fields = { connectionId: String(conn.id) };
+  return (
+    <>
+      <Menu
+        label={`Actions for ${conn.label}`}
+        className={`${btn.iconBtn} ${btn.iconBtnPlain}`}
+        items={items.map((i) => ({ label: i.label, danger: i.danger, onSelect: () => setOpen(i.kind) }))}
+      >
+        <Icon name="more" size={18} />
+      </Menu>
+      {open === "replace" ? <ReplaceKey conn={conn} ip={ip} onClose={() => setOpen(null)} /> : null}
+      {open === "pause" || open === "resume" ? (
+        <ActionDialog
+          action={setPausedAction}
+          fields={{ ...fields, paused: String(open === "pause") }}
+          title={open === "pause" ? `Pause ${conn.label}?` : `Resume ${conn.label}?`}
+          text={open === "pause" ? "Nothing syncs from this account until you resume it. Trades already synced stay." : "Syncing starts again from where it stopped."}
+          confirmLabel={open === "pause" ? "Pause" : "Resume"}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open === "remove" ? (
+        <ActionDialog
+          action={removeBrokerAction}
+          fields={fields}
+          title={`Remove ${conn.label}?`}
+          text={`Its API key is deleted from this server at once. To be safe, also delete the key on ${BROKERS[conn.broker].name}.`}
+          confirmLabel="Remove"
+          danger
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+    </>
+  );
+}

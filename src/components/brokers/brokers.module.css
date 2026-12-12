@@ -1,0 +1,89 @@
+/* The Brokers pages: connection rows, the add/replace dialogs and the how-to steps */
+.who {
+  display: grid;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.who span {
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--nm-text-3);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--nm-mono);
+  font-size: var(--nm-text-sm);
+}
+
+.reason {
+  display: block;
+  max-width: 34ch;
+  margin-top: 4px;
+  color: var(--nm-text-3);
+  font-size: var(--nm-text-xs);
+  line-height: 1.4;
+}
+
+.form {
+  display: grid;
+  gap: var(--nm-4);
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: var(--nm-3) var(--nm-4) var(--nm-3) calc(var(--nm-4) + 18px);
+  border-radius: var(--nm-radius);
+  background: var(--nm-surface-2);
+  border: 1px solid var(--nm-divider);
+  color: var(--nm-text-2);
+  font-size: var(--nm-text-sm);
+  line-height: 1.45;
+}
+
+.steps a {
+  color: var(--nm-brand);
+}
+
+.ip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--nm-text-2);
+  font-size: var(--nm-text-sm);
+}
+
+.ip code {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--nm-surface-2);
+  border: 1px solid var(--nm-divider);
+  color: var(--nm-text);
+  font-family: var(--nm-mono);
+  font-size: var(--nm-text-sm);
+}
+
+.points {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--nm-text-2);
+  font-size: var(--nm-text-md);
+  line-height: 1.5;
+}
+
+.dim td {
+  opacity: 0.62;
+}
