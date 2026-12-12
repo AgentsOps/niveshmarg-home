@@ -91,7 +91,8 @@
 }
 
 .filters > label {
-  width: 170px;
+  flex: 1 1 136px;
+  max-width: 200px;
 }
 
 /* date inputs have a wide built-in minimum; let them fit their field */
@@ -106,7 +107,9 @@
 
 @media (max-width: 719px) {
   .filters > label {
+    flex: none;
     width: calc(50% - 6px);
+    max-width: none;
   }
 }
 

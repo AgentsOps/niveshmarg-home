@@ -84,6 +84,7 @@
 
 .nav {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--nm-4);
   flex: 1;
   min-height: 0;
@@ -210,12 +211,6 @@
   gap: var(--nm-2);
 }
 
-.shell[data-collapsed] .sectionTitle {
-  height: 0;
-  margin: 0;
-  overflow: hidden;
-}
-
 .shell[data-collapsed] .section + .section {
   border-top: 1px solid var(--nm-divider);
   padding-top: var(--nm-3);
@@ -226,6 +221,7 @@
   padding: 0;
 }
 
+.shell[data-collapsed] .sectionTitle,
 .shell[data-collapsed] .linkText,
 .shell[data-collapsed] .userText,
 .shell[data-collapsed] .userMore {

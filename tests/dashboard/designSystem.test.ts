@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { shares } from "@/components/ui/Allocation";
-import { formatTime, formatValue, niceTicks } from "@/components/ui/AreaChart";
+import { axisTime, formatTime, formatValue, niceTicks, valueRange } from "@/components/ui/AreaChart";
 import { avatarColour, initials } from "@/components/ui/Avatar";
 import { ICON_NAMES } from "@/components/ui/Icon";
 import { sparkPath } from "@/components/ui/Sparkline";
@@ -71,6 +71,27 @@ describe("chart helpers", () => {
     expect(formatTime(t, "time")).toBe("12:00");
     expect(formatTime(t, "date")).toBe("11 Dec");
     expect(formatTime(t, "date", true)).toBe("11 Dec 2026");
+  });
+
+  it("scales to the line, taking in a reference only when it is close by", () => {
+    // a day's value between 4,320 and 4,480, with money invested far above it: left off the scale
+    expect(valueRange([4_320, 4_400, 4_480], [7_244])).toEqual([4_320, 4_480]);
+    // a month's value with the invested line running through it: on the scale
+    expect(valueRange([3_600, 5_000, 6_870], [5_000, 7_244])).toEqual([3_600, 7_244]);
+    // just below the line, within 60% of its range: on the scale
+    expect(valueRange([100, 110], [95])).toEqual([95, 110]);
+    // a flat line still gets a span to measure "close by" against
+    expect(valueRange([50, 50], [50.5])).toEqual([50, 50.5]);
+    expect(valueRange([50, 50], [80])).toEqual([50, 50]);
+  });
+
+  it("dates the clock times that start a day on the time axis", () => {
+    const at = (h: number, m = 0) => Date.UTC(2026, 11, 11, h, m) - 5.5 * 3600e3; // IST clock times on 11 Dec
+    const day = [at(8, 26), at(20, 26), at(32, 26)]; // 11 Dec 08:26 to 12 Dec 08:26
+    expect(day.map((_, i) => axisTime(day, i, "time"))).toEqual(["11 Dec, 08:26", "20:26", "12 Dec, 08:26"]);
+    const hours = [at(9), at(12), at(15)]; // within one day: clock times only
+    expect(hours.map((_, i) => axisTime(hours, i, "time"))).toEqual(["09:00", "12:00", "15:00"]);
+    expect(axisTime([at(9), at(240)], 0, "date")).toBe("11 Dec");
   });
 
   it("draws a sparkline within its box", () => {

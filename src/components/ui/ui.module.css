@@ -299,6 +299,7 @@
   background: var(--nm-surface-2);
   border: 1px solid var(--nm-divider);
   min-width: 0;
+  container-type: inline-size;
 }
 
 .statLabel {
@@ -310,7 +311,8 @@
 }
 
 .statValue {
-  font-size: var(--nm-text-xl);
+  /* shrinks with the tile, so a phone's half-width tile shows the whole figure */
+  font-size: clamp(15px, 16cqi, var(--nm-text-xl));
   font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -321,8 +323,9 @@
 
 .statFoot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   color: var(--nm-text-3);
   font-size: var(--nm-text-xs);
 }

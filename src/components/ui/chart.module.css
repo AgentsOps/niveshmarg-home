@@ -42,6 +42,16 @@
   opacity: 0.6;
 }
 
+/* the reference's value, pinned to the top or bottom edge when it is off the scale */
+.refEdge {
+  fill: var(--nm-text-2);
+  font: 600 11px var(--nm-font);
+  paint-order: stroke;
+  stroke: var(--nm-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
 .tag {
   fill: var(--nm-on-solid);
   font-size: 11px;

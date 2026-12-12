@@ -65,12 +65,13 @@
 }
 
 /* the role column hides on phones; the role badge then shows in the status cell */
-.narrowOnly {
+/* (doubled so it outranks the badge's own display) */
+.narrowOnly.narrowOnly {
   display: none;
 }
 
 @media (max-width: 719px) {
-  .narrowOnly {
+  .narrowOnly.narrowOnly {
     display: inline-flex;
   }
 }

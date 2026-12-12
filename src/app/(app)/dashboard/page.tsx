@@ -111,23 +111,33 @@ export default async function DashboardPage() {
       />
       <div className={s.grid}>
         <div className={s.col}>
-          <Suspense fallback={<WidgetSkeleton title="Portfolio performance" lines={8} />}>
-            <Performance userId={user.id} />
-          </Suspense>
-          <Suspense fallback={<WidgetSkeleton title="Watchlist" lines={5} />}>
-            <Watchlist userId={user.id} />
-          </Suspense>
+          <div className={`${s.slot} ${s.perfSlot}`}>
+            <Suspense fallback={<WidgetSkeleton title="Portfolio performance" lines={8} />}>
+              <Performance userId={user.id} />
+            </Suspense>
+          </div>
+          <div className={`${s.slot} ${s.watchSlot}`}>
+            <Suspense fallback={<WidgetSkeleton title="Watchlist" lines={5} />}>
+              <Watchlist userId={user.id} />
+            </Suspense>
+          </div>
         </div>
         <div className={s.col}>
-          <Suspense fallback={<WidgetSkeleton title="Balance" lines={3} />}>
-            <Balance userId={user.id} />
-          </Suspense>
-          <Suspense fallback={<WidgetSkeleton title="Allocation" lines={3} />}>
-            <Allocation userId={user.id} />
-          </Suspense>
-          <Suspense fallback={<WidgetSkeleton title="Signals today" lines={3} />}>
-            <Signals />
-          </Suspense>
+          <div className={`${s.slot} ${s.balanceSlot}`}>
+            <Suspense fallback={<WidgetSkeleton title="Balance" lines={3} />}>
+              <Balance userId={user.id} />
+            </Suspense>
+          </div>
+          <div className={`${s.slot} ${s.allocSlot}`}>
+            <Suspense fallback={<WidgetSkeleton title="Allocation" lines={3} />}>
+              <Allocation userId={user.id} />
+            </Suspense>
+          </div>
+          <div className={`${s.slot} ${s.signalsSlot}`}>
+            <Suspense fallback={<WidgetSkeleton title="Signals today" lines={3} />}>
+              <Signals />
+            </Suspense>
+          </div>
         </div>
       </div>
     </>

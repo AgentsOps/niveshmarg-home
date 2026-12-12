@@ -49,6 +49,27 @@ export function formatTime(t: number, f: TimeFormat, long = false): string {
   return long ? `${DATE_Y.format(t)}, ${TIME.format(t)}` : DATE.format(t);
 }
 
+/**
+ * The values the chart's scale covers: the line's own range, plus any reference values within 60%
+ * of that range beyond it. A far-off reference is left off the scale (and labelled at the edge).
+ */
+export function valueRange(values: number[], reference: number[] = []): [number, number] {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || Math.abs(hi) * 0.02 || 1;
+  const near = reference.filter((v) => v >= lo - span * 0.6 && v <= hi + span * 0.6);
+  return [Math.min(lo, ...near), Math.max(hi, ...near)];
+}
+
+/** A time-axis label; clock times carry the date on the first tick and wherever a new day starts. */
+export function axisTime(ticks: number[], i: number, f: TimeFormat): string {
+  const t = ticks[i];
+  if (f !== "time") return formatTime(t, f);
+  const day = DATE.format(t);
+  const newDay = i === 0 ? day !== DATE.format(ticks[ticks.length - 1]) : day !== DATE.format(ticks[i - 1]);
+  return newDay ? `${day}, ${TIME.format(t)}` : TIME.format(t);
+}
+
 /** Round axis steps: 1, 2, 2.5, 5 × 10^n, about `count` of them across [min, max]. */
 export function niceTicks(min: number, max: number, count = 4): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max)) return [];
@@ -113,9 +134,15 @@ export default function AreaChart({
   const geo = useMemo(() => {
     if (data.length < 2 || width < 40) return null;
     const barBand = bars?.length ? Math.round((height - TOP - XAXIS) * 0.2) : 0;
-    const all = [...data.map((p) => p.v), ...(reference ?? []).map((p) => p.v)].filter(Number.isFinite);
-    let lo = Math.min(...all);
-    let hi = Math.max(...all);
+    const t0 = data[0].t;
+    const t1 = data[data.length - 1].t;
+    // scale to the line itself; the reference joins the scale only when it is close by, so a far-off
+    // reference (say, money invested well above today's value) cannot squash the line flat
+    const refIn = (reference ?? []).filter((p) => p.t >= t0 && p.t <= t1 && Number.isFinite(p.v));
+    let [lo, hi] = valueRange(
+      data.map((p) => p.v),
+      refIn.map((p) => p.v),
+    );
     const ticks = niceTicks(lo, hi, 4);
     const tickDecimals = ticks.length > 1 ? stepDecimals(ticks[1] - ticks[0]) : undefined;
     // the right axis is as wide as its longest label (axis ticks, or the tagged last value)
@@ -123,8 +150,6 @@ export default function AreaChart({
     const axis = Math.ceil(longest * 6.6) + 18;
     const plotW = width - axis;
     const plotH = height - TOP - XAXIS - barBand - (barBand ? 6 : 0);
-    const t0 = data[0].t;
-    const t1 = data[data.length - 1].t;
     const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
     lo -= pad;
     hi += pad;
@@ -141,13 +166,16 @@ export default function AreaChart({
         .join("");
     const line = path(data);
     const area = `${line}L${x(t1).toFixed(2)},${TOP + plotH}L${x(t0).toFixed(2)},${TOP + plotH}Z`;
-    const ref = reference?.length ? path(reference.filter((p) => p.t >= t0 && p.t <= t1)) : "";
+    const ref = refIn.length ? path(refIn) : "";
+    // where the latest reference value sits when it is off the scale: shown as a label at that edge
+    const refLast = refIn[refIn.length - 1];
+    const refOff = !refLast ? null : refLast.v > hi ? { side: "above" as const, v: refLast.v } : refLast.v < lo ? { side: "below" as const, v: refLast.v } : null;
     const barMax = Math.max(1e-12, ...(bars ?? []).map((b) => Math.abs(b.v)));
     const barW = Math.max(1, Math.min(10, (plotW / Math.max(1, data.length)) * 0.6));
     const barTop = TOP + plotH + 6;
     const xTickCount = Math.max(2, Math.min(6, Math.floor(plotW / 110)));
     const xTicks = Array.from({ length: xTickCount }, (_, i) => t0 + ((t1 - t0) * i) / (xTickCount - 1));
-    return { axis, tickDecimals, plotW, plotH, barBand, barMax, barW, barTop, x, y, line, area, ref, ticks, xTicks };
+    return { axis, tickDecimals, plotW, plotH, barBand, barMax, barW, barTop, x, y, line, area, ref, refOff, ticks, xTicks };
   }, [data, reference, bars, width, height, curve, valueFormat]);
 
   const pick = (clientX: number) => {
@@ -210,6 +238,9 @@ export default function AreaChart({
               <stop offset="0" stopColor={colour} stopOpacity="0.24" />
               <stop offset="1" stopColor={colour} stopOpacity="0" />
             </linearGradient>
+            <clipPath id={`ac${gid}`}>
+              <rect x={0} y={TOP} width={geo.plotW} height={geo.plotH} />
+            </clipPath>
           </defs>
 
           {/* grid and value axis */}
@@ -230,7 +261,7 @@ export default function AreaChart({
               className={s.axis}
               textAnchor={i === 0 ? "start" : i === geo.xTicks.length - 1 ? "end" : "middle"}
             >
-              {formatTime(t, timeFormat)}
+              {axisTime(geo.xTicks, i, timeFormat)}
             </text>
           ))}
 
@@ -251,7 +282,12 @@ export default function AreaChart({
           })}
 
           <path d={geo.area} fill={`url(#ag${gid})`} />
-          {geo.ref ? <path d={geo.ref} className={s.reference} /> : null}
+          {geo.ref ? <path d={geo.ref} className={s.reference} clipPath={`url(#ac${gid})`} /> : null}
+          {geo.refOff ? (
+            <text x={6} y={geo.refOff.side === "above" ? TOP + 12 : TOP + geo.plotH - 8} className={s.refEdge}>
+              {geo.refOff.side === "above" ? "↑" : "↓"} {referenceLabel} {formatValue(geo.refOff.v, valueFormat)}
+            </text>
+          ) : null}
           <path d={geo.line} fill="none" stroke={colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
 
           {/* last value tag */}

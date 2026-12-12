@@ -12,9 +12,39 @@
   min-width: 0;
 }
 
+.slot {
+  display: grid;
+  min-width: 0;
+}
+
+/* one column: the balance first, then the chart, allocation, watchlist and signals */
 @media (max-width: 1199px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .col {
+    display: contents;
+  }
+
+  .balanceSlot {
+    order: 1;
+  }
+
+  .perfSlot {
+    order: 2;
+  }
+
+  .allocSlot {
+    order: 3;
+  }
+
+  .watchSlot {
+    order: 4;
+  }
+
+  .signalsSlot {
+    order: 5;
   }
 }
 
