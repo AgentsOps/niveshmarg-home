@@ -4,12 +4,13 @@ import { formatPrice } from "@/lib/format/numbers";
 import { JOURNAL_PATH, journalHref, type JournalFilters } from "@/lib/journal/filters";
 import { TABLE_PAGE_SIZE } from "@/lib/pagination";
 import { COMBINED_CURRENCY } from "@/lib/journal/trades";
-import Button, { ButtonLink } from "@/components/ui/Button";
+import Button, { ButtonLink, buttonClass } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import AreaChart from "@/components/ui/AreaChart";
 import { Field, Input, Select } from "@/components/ui/Field";
 import { Grid, StatGrid } from "@/components/ui/Layout";
 import StatTile from "@/components/ui/StatTile";
+import JournalSymbolSelect from "./JournalSymbolSelect";
 import type { summarizeJournal } from "@/server/journal/stats";
 import s from "./journal.module.css";
 
@@ -25,20 +26,11 @@ export function money(value: string | number | null, code: string | null, decima
   return `${formatPrice(Number(value), { currency: false, decimals })}${code ? " " + currencyName(code) : ""}`;
 }
 
-export function JournalFilterForm({ filter, currencies }: { filter: JournalFilters; currencies: string[] }) {
+export function JournalFilterForm({ filter, symbols }: { filter: JournalFilters; symbols: string[] }) {
   return (
     <form action={JOURNAL_PATH} className={s.filter}>
       {filter.size !== TABLE_PAGE_SIZE && <input type="hidden" name="size" value={filter.size} />}
       {filter.month && <input type="hidden" name="month" value={filter.month} />}
-      <Field label="Stats currency">
-        <Select name="currency" defaultValue={filter.currency}>
-          {currencies.map((code) => (
-            <option key={code} value={code}>
-              {currencyName(code)}
-            </option>
-          ))}
-        </Select>
-      </Field>
       <Field label="Exchange">
         <Select name="exchange" defaultValue={filter.exchange}>
           <option value="">All sources</option>
@@ -50,29 +42,13 @@ export function JournalFilterForm({ filter, currencies }: { filter: JournalFilte
           <option value="manual">Manual</option>
         </Select>
       </Field>
-      <Field label="Symbol">
-        <Input name="symbol" defaultValue={filter.symbol} placeholder="BTC" maxLength={100} />
-      </Field>
+      <JournalSymbolSelect symbols={symbols} symbol={filter.symbol} exactSymbol={filter.exactSymbol} />
       <Field label="Direction">
         <Select name="direction" defaultValue={filter.direction}>
           <option value="">Any direction</option>
           <option value="long">Long</option>
           <option value="short">Short</option>
         </Select>
-      </Field>
-      <Field label="Status">
-        <Select name="status" defaultValue={filter.status}>
-          <option value="">Any status</option>
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="orphaned">Archived</option>
-        </Select>
-      </Field>
-      <Field label="Setup">
-        <Input name="setup" defaultValue={filter.setup} maxLength={100} />
-      </Field>
-      <Field label="Tag">
-        <Input name="tag" defaultValue={filter.tag} maxLength={100} />
       </Field>
       <Field label="From (IST)">
         <Input type="date" name="from" defaultValue={filter.from} />
@@ -84,9 +60,10 @@ export function JournalFilterForm({ filter, currencies }: { filter: JournalFilte
         <Button type="submit" variant="secondary">
           Apply
         </Button>
-        <ButtonLink href={JOURNAL_PATH} variant="ghost">
+        {/* Reload the form even when the journal URL is already clear. */}
+        <a href={JOURNAL_PATH} className={buttonClass({ variant: "ghost" })}>
           Reset
-        </ButtonLink>
+        </a>
       </div>
     </form>
   );

@@ -17,9 +17,95 @@
   min-width: 0;
 }
 
+.analytics,
+.analyticsGrid {
+  display: grid;
+  gap: var(--nm-6);
+  min-width: 0;
+}
+
+.analyticsGrid {
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.analyticsHeader,
+.analyticsControls,
+.analyticsOptions,
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.analyticsHeader {
+  justify-content: space-between;
+  gap: var(--nm-4);
+}
+
+.analyticsControls {
+  gap: var(--nm-4);
+}
+
+.analyticsHeader h2,
+.analyticsHeader p {
+  margin: 0;
+}
+
+.analyticsHeader p,
+.chartLegend {
+  color: var(--nm-text-muted);
+  font-size: var(--nm-text-sm);
+}
+
+.analyticsStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+  gap: var(--nm-3);
+}
+
+.analyticsStats > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chartLegend {
+  margin-block: var(--nm-4) var(--nm-2);
+  gap: var(--nm-4);
+}
+
+.chartLegend span::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  margin-inline-end: 6px;
+  vertical-align: middle;
+  border-top: 2px solid var(--nm-up-line);
+}
+
+.chartLegend[data-negative="true"] span:first-child::before {
+  border-color: var(--nm-down-line);
+}
+
+.chartLegend span:last-child::before {
+  border-top: 2px dashed var(--nm-text-3);
+}
+
+.analyticsSymbol {
+  color: var(--nm-accent);
+  font-weight: 650;
+}
+
+@media (max-width: 767px) {
+  .analytics {
+    scroll-margin-top: 72px;
+  }
+}
+
 /* one column: the balance first, then the chart, allocation, watchlist and signals */
 @media (max-width: 1199px) {
-  .grid {
+  .grid,
+  .analyticsGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 

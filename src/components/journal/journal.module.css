@@ -1,8 +1,62 @@
 .filter {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   align-items: end;
+}
+.filter > label,
+.symbolSelect {
+  flex: 1 1 150px;
+  min-inline-size: 0;
+}
+.filterActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.symbolSelect {
+  position: relative;
+}
+.symbolSelect .symbolInput {
+  padding-inline-end: 32px;
+}
+.symbolChevron {
+  position: absolute;
+  inset-inline-end: 12px;
+  bottom: 14px;
+  transform: rotate(90deg);
+  color: var(--nm-text-3);
+  pointer-events: none;
+}
+.symbolOptions {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  max-block-size: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--nm-border-strong);
+  border-radius: 10px;
+  background: var(--nm-surface);
+  box-shadow: var(--nm-shadow);
+  list-style: none;
+}
+.symbolOptions li {
+  padding: 8px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.symbolOptions [role="option"] {
+  cursor: pointer;
+}
+.symbolOptions [aria-selected="true"] {
+  font-weight: 600;
+}
+.symbolOptions [role="option"]:hover,
+.symbolOptions [data-active="true"] {
+  background: var(--nm-hover);
 }
 .formGrid {
   display: grid;
@@ -26,7 +80,6 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
-.filterActions,
 .actions,
 .pager {
   display: flex;

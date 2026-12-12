@@ -2,7 +2,7 @@
  * What the Market info drawer shows:
  * - mtfPayload: trend on 5m, 15m, 1h, 4h and 1d from closed bars.
  * - contextPayload: today's range against the 14-day ATR and change since prior daily close,
- *   plus OANDA market hours for metals or Delta Exchange live stats for crypto.
+ *   plus Delta Exchange live stats for crypto.
  */
 import type { Instrument } from "@/lib/gochart/instruments";
 import { atr, type Bar } from "@/lib/quant/core";
@@ -56,20 +56,6 @@ export function mtfPayload(inst: Instrument, now = Date.now()): Promise<MtfPaylo
   }, now);
 }
 
-/** Whether OANDA's metals market is open at `nowMs`. */
-export function metalsOpen(nowMs: number): { open: boolean; reason: string } {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" })
-    .formatToParts(new Date(nowMs));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
-  const day = get("weekday");
-  const minutes = Number(get("hour")) * 60 + Number(get("minute"));
-  if (day === "Sat") return { open: false, reason: "Weekend: reopens Sunday 18:00 New York time" };
-  if (day === "Sun" && minutes < 18 * 60) return { open: false, reason: "Weekend: reopens Sunday 18:00 New York time" };
-  if (day === "Fri" && minutes >= 17 * 60) return { open: false, reason: "Weekend: reopens Sunday 18:00 New York time" };
-  if (minutes >= 17 * 60 && minutes < 18 * 60) return { open: false, reason: "Daily break, 17:00–18:00 New York time" };
-  return { open: true, reason: "" };
-}
-
 /** Today's range, the 14-day ATR of completed days and the change since the prior close. */
 export function dayStats(daily: Bar[]): { high: number; low: number; open: number; prior_close: number | null; change_pct: number | null; atr14: number | null; range_atr: number | null } | null {
   if (!daily.length) return null;
@@ -90,30 +76,19 @@ export function dayStats(daily: Bar[]): { high: number; low: number; open: numbe
 }
 
 /** Market info's market context for one instrument. */
-export function contextPayload(inst: Instrument, now = Date.now()): Promise<Record<string, any>> {
+export function contextPayload(inst: Instrument, now = Date.now()): Promise<Record<string, unknown>> {
   return cached(`ctx|${inst.source}|${inst.id}`, async () => {
-    let daily: Bar[] = [];
-    let dayError: string | null = null;
-    try {
-      daily = await getHistory(inst, "1d", 40, null);
-    } catch (err) {
-      if (inst.source !== "oanda") throw err;
-      dayError = err instanceof Error ? err.message : String(err);
-    }
+    const daily = await getHistory(inst, "1d", 40, null);
     const day = daily.length ? dayStats(daily) : null;
-    const out: Record<string, any> = {
+    return {
       canonical_id: inst.id,
       asset_class: inst.assetClass,
       source: inst.source,
       venue: inst.venueName,
       quote: inst.quote,
       day,
-      day_error: dayError,
+      day_error: null,
       computed_at: Math.floor(now / 1000),
     };
-    if (inst.assetClass === "METAL") {
-      out.session = metalsOpen(now);
-    }
-    return out;
   }, now);
 }

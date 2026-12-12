@@ -129,7 +129,7 @@ describe("correlation", () => {
     expect(out.every((p) => Math.abs(p.value - 1) < 1e-9)).toBe(true);
   });
 
-  it("builds the drawer's rows: daily, rolling and the chart's interval, with the metals' reason", async () => {
+  it("builds the drawer's rows: daily and rolling correlations across crypto instruments", async () => {
     const daily = candles("BTCUSDT_1d");
     const hourly = candles("ETHUSDT_1h");
     // ETH moves with BTC (the same closes scaled); SOL opposite (their inverse)
@@ -140,16 +140,13 @@ describe("correlation", () => {
     vi.spyOn(deltaMod, "fetchDeltaCandles").mockImplementation(async (sym, tf, limit = 1000) => {
       return shape(tf === "1d" ? daily : hourly, sym).slice(-limit);
     });
-    vi.stubEnv("OANDA_API_TOKEN", "");
     for (const id of ["btc", "eth", "sol"]) forgetHistory(findInstrument(id)!);
     const now = (Math.max(daily[daily.length - 1].time + 86400, hourly[hourly.length - 1].time + 3600) + 60) * 1000;
     const p = await correlationPayload(findInstrument("btc")!, "1h", now);
     const row = (s: string) => p.rows.find((r) => r.short === s)!;
-    expect(p.rows.map((r) => r.short)).toEqual(["ETH", "SOL", "XAU", "XAG"]);
+    expect(p.rows.map((r) => r.short)).toEqual(["ETH", "SOL"]);
     expect(row("ETH")).toMatchObject({ d30: 1, d90: 1, recent: 1, recent_n: 500, error: null });
     expect(row("SOL")).toMatchObject({ d30: -1, d90: -1, recent: -1 });
     expect(row("ETH").rolling).toHaveLength(90);
-    expect(row("XAU").error).toMatch(/OANDA/);
-    expect(row("XAU").d30).toBeNull();
   });
 });

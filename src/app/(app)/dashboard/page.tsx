@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { cache, Suspense } from "react";
 import AllocationCard from "@/components/dashboard/AllocationCard";
 import BalanceCard from "@/components/dashboard/BalanceCard";
+import JournalAnalytics from "@/components/dashboard/JournalAnalytics";
 import PerformanceCard from "@/components/dashboard/PerformanceCard";
 import SignalsTodayCard from "@/components/dashboard/SignalsTodayCard";
 import WatchlistCard from "@/components/dashboard/WatchlistCard";
@@ -17,7 +18,16 @@ import PageHeader from "@/components/shell/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/States";
+import { parseJournalFilters } from "@/lib/journal/filters";
 import { authDb, requireUser } from "@/server/auth/dal";
+import {
+  journalAnalytics,
+  journalAnalyticsWindow,
+  type JournalBreakdown,
+  type JournalRange,
+} from "@/server/journal/analytics";
+import { refreshPendingJournals } from "@/server/journal/rebuild";
+import { journalResults } from "@/server/journal/store";
 import { loadCoinRows } from "@/server/market/rows";
 import { loadPortfolio } from "@/server/portfolio/load";
 import { loadPerformance } from "@/server/portfolio/performance";
@@ -95,7 +105,39 @@ async function Signals() {
   return <SignalsTodayCard data={data} />;
 }
 
-export default async function DashboardPage() {
+async function TradingAnalytics({
+  userId,
+  searchParams,
+}: {
+  userId: number;
+  searchParams: PageProps<"/dashboard">["searchParams"];
+}) {
+  const params = await searchParams;
+  const range: JournalRange = params.journalRange === "90" ? "90" : "30";
+  const group: JournalBreakdown =
+    params.journalBy === "direction" || params.journalBy === "setup" ? params.journalBy : "symbol";
+  const currency = typeof params.journalCurrency === "string" ? params.journalCurrency : "";
+  const window = journalAnalyticsWindow(range);
+  const filter = parseJournalFilters({ from: window.from, to: window.to });
+  const result = await settle("trading analytics", async () => {
+    const pool = await db();
+    await refreshPendingJournals(pool, userId);
+    const trades = await journalResults(pool, userId, filter);
+    return { data: journalAnalytics(trades, currency, group, window) };
+  });
+  if (!result) return <WidgetError title="Trading analytics" />;
+
+  return (
+    <JournalAnalytics
+      data={result.data}
+      filter={filter}
+      selection={{ range, currency, group }}
+      window={window}
+    />
+  );
+}
+
+export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const user = await requireUser();
   return (
     <>
@@ -140,6 +182,9 @@ export default async function DashboardPage() {
           </div>
         </div>
       </div>
+      <Suspense fallback={<WidgetSkeleton title="Trading analytics" lines={5} />}>
+        <TradingAnalytics userId={user.id} searchParams={searchParams} />
+      </Suspense>
     </>
   );
 }

@@ -23,8 +23,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/gochart
   forgetContext(inst);
   try {
     const candles = await getHistory(inst, tf, DEFAULT_HISTORY_BARS, null);
-    const source = inst.source === "oanda" ? "OANDA" : "Crypto";
-    return NextResponse.json({ count: candles.length, message: `Reloaded ${candles.length} ${tf} candles for ${inst.symbol} from ${source}.` });
+    return NextResponse.json({ count: candles.length, message: `Reloaded ${candles.length} ${tf} candles for ${inst.symbol} from Crypto.` });
   } catch (err) {
     const status = err instanceof SourceUnavailable ? err.status : 500;
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status });

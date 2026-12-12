@@ -42,8 +42,8 @@ export const SEARCH_TABS: SearchTab[] = [
     { key: 'futures', label: 'Futures' },
     { key: 'options', label: 'Options' },
 ];
-const DEFAULT_KINDS = ['crypto', 'metals'];
-const TAB_OF_CLASS: Record<string, string> = { EQUITY: 'stocks', ETF: 'etf', INDEX: 'index', CRYPTO: 'crypto', METAL: 'metals', FUTURES: 'futures', OPTIONS: 'options' };
+const DEFAULT_KINDS = ['crypto'];
+const TAB_OF_CLASS: Record<string, string> = { EQUITY: 'stocks', ETF: 'etf', INDEX: 'index', CRYPTO: 'crypto', FUTURES: 'futures', OPTIONS: 'options' };
 
 export const RECENT_KEY = 'gcx.symbolSearch.recent';
 /** Where edge's chart workspace keeps this browser's watchlists (read the same way here). */

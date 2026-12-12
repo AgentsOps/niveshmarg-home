@@ -251,7 +251,7 @@ describe("DeltaWsClient, LiveFeedManager & wsServer path parsing", () => {
 
   it("extracts canonical id cleanly from /ws/live/<id>/ paths", () => {
     expect(extractLiveSymbol("/ws/live/CRYPTO%3ABTCUSD/")).toBe("CRYPTO%3ABTCUSD");
-    expect(extractLiveSymbol("/ws/live/OANDA:XAUUSD?v=1")).toBe("OANDA:XAUUSD");
+    expect(extractLiveSymbol("/ws/live/CRYPTO:ETHUSD?v=1")).toBe("CRYPTO:ETHUSD");
     expect(extractLiveSymbol("/api/market/stream")).toBeNull();
   });
 });

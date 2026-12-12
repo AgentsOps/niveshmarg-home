@@ -199,14 +199,10 @@ export class MarketInfoPanel implements Panel {
             cells.push(...cell('Range', `${day.range_atr.toFixed(2)}× ATR`, `Today's range ${fmt.price(day.high - day.low, d)} against the 14-day ATR ${fmt.price(day.atr14, d)}`));
         }
         if (this.spread !== null && Number.isFinite(this.spread)) {
-            cells.push(...cell('Spread', fmt.price(this.spread, d), 'Best ask minus best bid, live from OANDA'));
+            cells.push(...cell('Spread', fmt.price(this.spread, d), 'Best ask minus best bid'));
         }
         if (c?.venue) {
             cells.push(...cell('Source', `${c.venue}${c.quote ? ` · ${c.quote}` : ''}`));
-        }
-        if (c?.session) {
-            cells.push(...cell('Market', h('span', { class: `gcx-tag ${c.session.open ? 'is-up' : ''}` }, c.session.open ? 'Open' : 'Closed'),
-                c.session.reason || 'OANDA: Sunday 18:00 to Friday 17:00 New York time'));
         }
         fill(this.market, cells.length ? cells : h('div', { class: 'gcx-item-sub', style: { gridColumn: '1 / -1' } }, c === null ? 'Loading…' : 'No market data.'));
 

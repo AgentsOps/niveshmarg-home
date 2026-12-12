@@ -6,7 +6,7 @@ import type { Pool } from "pg";
 import { COINS, coinByPair } from "@/lib/crypto/coins";
 import type { Db } from "@/server/auth/store";
 
-const MARKET_ID_RE = /^(CRYPTO|BINANCE|OANDA):[A-Z0-9._-]{2,32}$/;
+const MARKET_ID_RE = /^(CRYPTO|BINANCE):[A-Z0-9._-]{2,32}$/;
 
 export function normalizeWatchSymbol(raw: string): string | null {
   if (typeof raw !== "string") return null;

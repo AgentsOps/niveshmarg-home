@@ -9,7 +9,7 @@
  */
 import type { Pool } from "pg";
 import { COINS, toDeltaSymbol } from "@/lib/crypto/coins";
-import { INSTRUMENTS, instrumentById } from "@/lib/gochart/instruments";
+import { instrumentById } from "@/lib/gochart/instruments";
 import { computePositions } from "@/lib/portfolio/positions";
 import type {
   CatalogueCoverageStats,
@@ -48,7 +48,7 @@ interface DbMarketRow {
   name: string;
   category: string | null;
   region: string;
-  asset_class: "CRYPTO" | "METAL";
+  asset_class: "CRYPTO";
   tick_size: number | null;
   icon_url: string | null;
   market_cap: number | null;
@@ -115,9 +115,9 @@ function rowToIdentity(r: DbMarketRow, fallbackProvider: MarketProviderId = "del
     region: r.region,
     provider,
     sourceSymbol: r.source_symbol ?? r.market_id.split(":")[1] ?? r.market_id,
-    venue: r.venue ?? (provider === "oanda" ? "OANDA" : "CRYPTO"),
-    venueName: r.venue_name ?? (provider === "oanda" ? "OANDA" : "Crypto"),
-    assetClass: r.asset_class,
+    venue: r.venue ?? "CRYPTO",
+    venueName: r.venue_name ?? "Crypto",
+    assetClass: "CRYPTO",
     tickSize: r.tick_size,
     iconUrl: r.icon_url,
     inCatalogue: r.in_catalogue,
@@ -127,7 +127,7 @@ function rowToIdentity(r: DbMarketRow, fallbackProvider: MarketProviderId = "del
   };
 }
 
-/** Seed baseline Delta USD crypto coins and OANDA metals, retiring legacy Binance/yfinance mappings. */
+/** Seed baseline Delta USD crypto coins, retiring legacy Binance/yfinance/OANDA mappings. */
 export async function ensureBaselineCatalogue(pool: Pool): Promise<void> {
   if (g.__nmBaselineSeeded) return g.__nmBaselineSeeded;
   const run = (async () => {
@@ -201,40 +201,12 @@ export async function ensureBaselineCatalogue(pool: Pool): Promise<void> {
       aliasKinds.push("canonical", "source", "legacy", "legacy", "legacy", "legacy", "legacy", "legacy", "legacy");
     });
 
-    for (const inst of INSTRUMENTS.filter((i) => i.source === "oanda")) {
-      assetIds.push(inst.short);
-      assetNames.push(inst.name);
-      assetCats.push("Metals");
-      assetIcons.push(null);
-
-      marketIds.push(inst.id);
-      mAssetIds.push(inst.short);
-      bases.push(inst.short);
-      quotes.push(inst.quote);
-      names.push(inst.name);
-      cats.push("Metals");
-      regions.push("GLOBAL");
-      classes.push("METAL");
-      ticks.push(inst.tickSize);
-      icons.push(null);
-      ranks.push(1);
-
-      providers.push("oanda");
-      sourceSymbols.push(inst.sourceSymbol);
-      venues.push(inst.venue);
-      venueNames.push(inst.venueName);
-
-      aliases.push(inst.id, inst.symbol, inst.short, inst.sourceSymbol);
-      aliasTargets.push(inst.id, inst.id, inst.id, inst.id);
-      aliasKinds.push("canonical", "pair", "short", "source");
-    }
-
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("UPDATE market_provider_mappings SET enabled = false WHERE provider IN ('binance', 'yfinance')");
+      await client.query("UPDATE market_provider_mappings SET enabled = false WHERE provider IN ('binance', 'yfinance', 'oanda')");
       await client.query("UPDATE market_provider_mappings SET venue = 'CRYPTO', venue_name = 'Crypto' WHERE provider = 'delta' AND venue <> 'CRYPTO'");
-      await client.query("UPDATE market_instruments SET in_catalogue = false WHERE market_id LIKE 'BINANCE:%' OR market_id LIKE 'CRYPTO:%-USD'");
+      await client.query("UPDATE market_instruments SET in_catalogue = false WHERE market_id LIKE 'BINANCE:%' OR market_id LIKE 'CRYPTO:%-USD' OR market_id LIKE 'OANDA:%'");
       await client.query(
         `INSERT INTO market_assets (asset_id, name, category, icon_url)
          SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[])
@@ -616,7 +588,7 @@ export async function recordMarketObservation(
 
 /**
  * Resolve any canonical ID or alias (e.g. "CRYPTO:BTCUSD", "BTCUSD", "btc", legacy "CRYPTO:BTC-USD",
- * "BINANCE:BTCUSDT", "OANDA:XAUUSD") to its Delta Exchange (or OANDA metal) MarketIdentity.
+ * "BINANCE:BTCUSDT") to its Delta Exchange MarketIdentity.
  */
 export async function resolveMarket(rawId: string): Promise<ResolvedMarket | null> {
   const clean = decodeURIComponent(rawId || "").trim().toUpperCase();
@@ -629,7 +601,7 @@ export async function resolveMarket(rawId: string): Promise<ResolvedMarket | nul
       let targetId: string | null = null;
 
       const exact = await pool.query<{ market_id: string }>(
-        "SELECT market_id FROM market_instruments WHERE market_id = $1 AND market_id NOT LIKE 'BINANCE:%' LIMIT 1",
+        "SELECT market_id FROM market_instruments WHERE market_id = $1 AND market_id NOT LIKE 'BINANCE:%' AND market_id NOT LIKE 'OANDA:%' LIMIT 1",
         [clean],
       );
       if (exact.rows[0]) {
@@ -644,7 +616,7 @@ export async function resolveMarket(rawId: string): Promise<ResolvedMarket | nul
         } else {
           const shortRes = await pool.query<{ market_id: string }>(
             `SELECT market_id FROM market_instruments
-             WHERE base_symbol = $1 AND in_catalogue = true AND market_id NOT LIKE 'BINANCE:%'
+             WHERE base_symbol = $1 AND in_catalogue = true AND market_id NOT LIKE 'BINANCE:%' AND market_id NOT LIKE 'OANDA:%'
              ORDER BY rank ASC NULLS LAST, market_cap DESC NULLS LAST
              LIMIT 1`,
             [clean],
@@ -705,15 +677,15 @@ export async function resolveMarket(rawId: string): Promise<ResolvedMarket | nul
       base: staticInst.short,
       quote: staticInst.quote,
       name: staticInst.name,
-      category: staticInst.assetClass === "METAL" ? "Metals" : COINS.find((c) => c.symbol === staticInst.short)?.category ?? null,
-      region: "GLOBAL",
+      category: COINS.find((c) => c.symbol === staticInst.short)?.category ?? null,
+      region: "US",
       provider: staticInst.source,
       sourceSymbol: staticInst.sourceSymbol,
       venue: staticInst.venue,
       venueName: staticInst.venueName,
       assetClass: staticInst.assetClass,
       tickSize: staticInst.tickSize,
-      iconUrl: staticInst.assetClass === "CRYPTO" ? `/coins/${staticInst.short.toLowerCase()}.svg` : null,
+      iconUrl: `/coins/${staticInst.short.toLowerCase()}.svg`,
       inCatalogue: true,
       snapshotAvailable: true,
       historyAvailable: true,

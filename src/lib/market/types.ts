@@ -1,9 +1,9 @@
 /**
- * Shared types for the multi-provider crypto & metals market boundary.
+ * Shared types for the Delta Exchange crypto market boundary.
  * Used by both server adapters (src/server/market/) and browser views (Markets, Watchlist, TickerTape, GoCharting).
  */
 
-export type MarketProviderId = "delta" | "oanda";
+export type MarketProviderId = "delta";
 export type CryptoProviderId = "delta";
 
 export type DataAvailability = "live" | "snapshot" | "stale" | "unavailable";
@@ -11,9 +11,9 @@ export type DataAvailability = "live" | "snapshot" | "stale" | "unavailable";
 export type StreamCoverage = "unknown" | "verified" | "snapshot_only" | "unavailable";
 
 export interface MarketIdentity {
-  /** App-owned stable market ID, e.g. "CRYPTO:BTCUSD", "OANDA:XAUUSD". */
+  /** App-owned stable market ID, e.g. "CRYPTO:BTCUSD". */
   marketId: string;
-  /** Asset symbol, e.g. "BTC", "ETH", "XAU". */
+  /** Asset symbol, e.g. "BTC", "ETH". */
   assetId: string;
   base: string;
   quote: string;
@@ -21,11 +21,11 @@ export interface MarketIdentity {
   category: string | null;
   region: string;
   provider: MarketProviderId;
-  /** Provider-native symbol, e.g. "BTCUSD", "XAU_USD". */
+  /** Provider-native symbol, e.g. "BTCUSD". */
   sourceSymbol: string;
   venue: string;
   venueName: string;
-  assetClass: "CRYPTO" | "METAL";
+  assetClass: "CRYPTO";
   tickSize: number | null;
   iconUrl: string | null;
   /** True when the market exists in the latest published catalogue for the active provider. */

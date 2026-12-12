@@ -207,10 +207,10 @@ export default function AreaChart({
     setHover(Math.max(0, Math.min(data.length - 1, at + step)));
   };
 
-  const change = first && last && first.v !== 0 ? ((last.v - first.v) / Math.abs(first.v)) * 100 : 0;
+  const change = first && last && first.v !== 0 ? ((last.v - first.v) / Math.abs(first.v)) * 100 : null;
   const summary =
     first && last
-      ? `${label}: ${formatValue(first.v, valueFormat)} on ${formatTime(first.t, timeFormat, true)} to ${formatValue(last.v, valueFormat)} on ${formatTime(last.t, timeFormat, true)}, ${formatPct(change)}.`
+      ? `${label}: ${formatValue(first.v, valueFormat)} on ${formatTime(first.t, timeFormat, true)} to ${formatValue(last.v, valueFormat)} on ${formatTime(last.t, timeFormat, true)}${change === null ? "" : `, ${formatPct(change)}`}.`
       : `${label}: no data.`;
 
   const h = hover !== null ? data[hover] : null;

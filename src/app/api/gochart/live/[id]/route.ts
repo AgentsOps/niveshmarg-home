@@ -6,7 +6,6 @@ import type { NextRequest } from "next/server";
 import { requireApiUser, sessionProbe } from "@/server/auth/dal";
 import { liveFeed, type LiveFeedEvent } from "@/server/live/feedManager";
 import { recordMarketObservation } from "@/server/market/catalogue";
-import { metalsHub, type HubEvent } from "@/server/market/metalsHub";
 import { resolveChartInstrument } from "@/server/market/resolve";
 import { sseFrame } from "@/server/market/sse";
 
@@ -36,29 +35,19 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/
       };
       send("retry: 3000\n\n");
 
-      let unsubscribe: () => void;
-      if (inst.source === "oanda") {
-        unsubscribe = metalsHub.subscribe(inst.id, (event: HubEvent) => {
-          if (event.type === "tick") send(sseFrame("tick", event.snapshot ? { ...event.data, snapshot: true } : event.data));
-          else if (event.type === "bar_closed") send(sseFrame("bar_closed", event.data));
-          else if (event.type === "status") send(sseFrame("status", event.data));
-          else send(sseFrame("reconnected", {}));
-        });
-      } else {
-        unsubscribe = liveFeed.subscribe(inst.id, (event: LiveFeedEvent) => {
-          if (event.type === "tick") {
-            if (!recordedStream && event.data.availability === "live") {
-              recordedStream = true;
-              void recordMarketObservation(inst.id, { streamCoverage: "verified" });
-            }
-            send(sseFrame("tick", event.snapshot ? { ...event.data, snapshot: true } : event.data));
-          } else if (event.type === "bar_closed") {
-            send(sseFrame("bar_closed", event.data));
-          } else {
-            send(sseFrame("reconnected", {}));
+      const unsubscribe = liveFeed.subscribe(inst.id, (event: LiveFeedEvent) => {
+        if (event.type === "tick") {
+          if (!recordedStream && event.data.availability === "live") {
+            recordedStream = true;
+            void recordMarketObservation(inst.id, { streamCoverage: "verified" });
           }
-        });
-      }
+          send(sseFrame("tick", event.snapshot ? { ...event.data, snapshot: true } : event.data));
+        } else if (event.type === "bar_closed") {
+          send(sseFrame("bar_closed", event.data));
+        } else {
+          send(sseFrame("reconnected", {}));
+        }
+      });
 
       const keepAlive = setInterval(() => send(": keep-alive\n\n"), 15000);
       const recheck = setInterval(() => {
@@ -86,6 +75,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/gochart/
       cleanup();
     },
   });
+
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",

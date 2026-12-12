@@ -29,8 +29,8 @@ function formatAge(ts: number | null, availability: DataAvailability, now: numbe
   return `${availability === "stale" ? "Stale" : "Snap"} · ${age} ago`;
 }
 
-function sourceLabel(provider: string): string {
-  return provider === "oanda" ? "OANDA" : "Crypto";
+function sourceLabel(): string {
+  return "Crypto";
 }
 
 export default function MarketsTable({ initial }: { initial: MarketCataloguePage }) {
@@ -215,7 +215,7 @@ export default function MarketsTable({ initial }: { initial: MarketCataloguePage
               </Link>
               <small>
                 {r.base}/{r.quote}
-                <span className={s.wideOnly}> · {sourceLabel(r.provider)}{r.category ? ` · ${r.category}` : ""}</span>
+                <span className={s.wideOnly}> · {sourceLabel()}{r.category ? ` · ${r.category}` : ""}</span>
               </small>
             </span>
           </span>
@@ -238,7 +238,7 @@ export default function MarketsTable({ initial }: { initial: MarketCataloguePage
           <span className={s.mono}>
             {price === null ? "—" : `${formatPrice(price)} ${r.quote}`}
             <span className={`${s.sub} ${availability === "live" ? s.availLive : availability === "stale" ? s.availStale : ""}`}>
-              {ageText} · {sourceLabel(r.provider)}
+              {ageText} · {sourceLabel()}
             </span>
             {changePct === null ? null : (
               <span className={`${s.sub} ${s.narrowOnly}`}>
@@ -315,7 +315,7 @@ export default function MarketsTable({ initial }: { initial: MarketCataloguePage
     <>
       <div className={s.coverageBar}>
         <span>
-          Source: <strong>{sourceLabel(cov.provider)}</strong> ({cov.quote}) · Discovered{" "}
+          Source: <strong>{sourceLabel()}</strong> ({cov.quote}) · Discovered{" "}
           <strong>{cov.discoveredCount.toLocaleString()}</strong>
           {cov.reportedTotal ? ` of ${cov.reportedTotal.toLocaleString()}` : ""} pairs · Snapshots:{" "}
           <strong>{cov.snapshotCount.toLocaleString()}</strong> · Stream verified:{" "}

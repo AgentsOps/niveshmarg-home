@@ -1,6 +1,5 @@
 /**
- * GET /api/gochart/symbols/?q=&type=&limit=: searchable symbols from Delta Exchange crypto
- * catalogue and OANDA metals.
+ * GET /api/gochart/symbols/?q=&type=&limit=: searchable symbols from Delta Exchange crypto catalogue.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { INSTRUMENTS, SEARCH_KIND, type Instrument } from "@/lib/gochart/instruments";
@@ -86,6 +85,6 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const kinds = Array.from(new Set(["crypto", ...INSTRUMENTS.map((i) => SEARCH_KIND[i.assetClass])]));
+  const kinds = ["crypto"];
   return NextResponse.json({ results: results.slice(0, limit), kinds });
 }

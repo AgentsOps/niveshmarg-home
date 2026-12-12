@@ -29,7 +29,6 @@ export function getCryptoMarketProvider(): CryptoProviderId {
 export function resolvedToInstrument(resolved: ResolvedMarket): Instrument | null {
   const { identity, activeProvider, sourceSymbol, venue, venueName } = resolved;
   if (!activeProvider || !sourceSymbol) return null;
-  const isMetal = identity.assetClass === "METAL";
   return {
     id: identity.marketId,
     short: identity.base,
@@ -38,13 +37,13 @@ export function resolvedToInstrument(resolved: ResolvedMarket): Instrument | nul
     venue,
     venueName,
     assetClass: identity.assetClass,
-    kind: isMetal ? "Spot" : "Crypto",
+    kind: "Crypto",
     tickSize: identity.tickSize ?? 0.01,
     quote: identity.quote,
     source: activeProvider,
     sourceSymbol,
-    weekdaysOnly: isMetal,
-    feePct: isMetal ? 0.05 : 0.07,
+    weekdaysOnly: false,
+    feePct: 0.07,
     qtyStep: 0.0001,
     minQty: 0.0001,
     minNotional: 5,

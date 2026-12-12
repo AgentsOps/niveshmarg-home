@@ -4,8 +4,7 @@
  * - 30-day and 90-day correlation of daily returns, and the 30-day correlation over the last 90
  *   days (the drawer's small line);
  * - the correlation of the last 500 returns at the chart's interval.
- * Kept 5 minutes per instrument and interval. An instrument whose candles can't be had (gold and
- * silver without an OANDA token) gets its reason instead.
+ * Kept 5 minutes per instrument and interval. An instrument whose candles can't be had gets its reason instead.
  */
 import { INSTRUMENTS, type Instrument } from "@/lib/gochart/instruments";
 import { timeframeSeconds, type Bar } from "@/lib/quant/core";

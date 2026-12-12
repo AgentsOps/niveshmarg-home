@@ -1,7 +1,7 @@
 /**
  * Centralized Node.js live market-data feed manager (port of niveshmarg-edge LiveFeedManager).
  *
- * - Keeps Delta Exchange `all_trades` + `v2/ticker` WebSockets and OANDA streaming price lines warm.
+ * - Keeps Delta Exchange `all_trades` + `v2/ticker` WebSockets warm.
  * - Aggregates incoming ticks into continuous 1-minute forming bars via `ServerBarBuilder`.
  * - Broadcasts `tick`, `bar_closed`, and `reconnected` events to same-origin `/ws/live/<id>/`,
  *   SSE streams (`/api/market/stream`), and signal/alert subscribers.
@@ -9,9 +9,7 @@
  */
 import { COINS, toDeltaSymbol } from "@/lib/crypto/coins";
 import type { FeedBar } from "@/lib/gochart/barBuilder";
-import { INSTRUMENTS } from "@/lib/gochart/instruments";
 import { fetchDeltaQuotes } from "../market/delta";
-import { oandaConfig, streamOandaPrices } from "../market/oanda";
 import { LivePriceSnapshot, ServerBarBuilder } from "./barBuilder";
 import { DeltaWsClient, type WebSocketLike } from "./deltaWs";
 
@@ -30,7 +28,6 @@ export interface LiveFeedMetrics {
   provider: "delta";
   wsConnected: boolean;
   subscribedCryptoCount: number;
-  subscribedMetalsCount: number;
   listenerCount: number;
   lastMessageAt: number | null;
   reconnects: number;
@@ -38,17 +35,10 @@ export interface LiveFeedMetrics {
   barsClosed: number;
 }
 
-function normalizeSymbolKey(rawId: string): { canonicalId: string; sourceSymbol: string; isOanda: boolean } {
+function normalizeSymbolKey(rawId: string): { canonicalId: string; sourceSymbol: string } {
   const clean = decodeURIComponent(String(rawId || "")).trim().toUpperCase();
-  if (clean.startsWith("OANDA:") || clean === "XAU_USD" || clean === "XAG_USD" || clean === "XAUUSD" || clean === "XAGUSD") {
-    const inst = INSTRUMENTS.find((i) => i.source === "oanda" && (i.id === clean || i.symbol === clean || i.sourceSymbol === clean || i.short === clean));
-    if (inst) return { canonicalId: inst.id, sourceSymbol: inst.sourceSymbol, isOanda: true };
-    const bare = clean.includes(":") ? clean.split(":")[1] : clean;
-    const src = bare.includes("_") ? bare : bare.length === 6 ? `${bare.slice(0, 3)}_${bare.slice(3)}` : bare;
-    return { canonicalId: `OANDA:${src.replace("_", "")}`, sourceSymbol: src, isOanda: true };
-  }
   const sourceSymbol = toDeltaSymbol(clean);
-  return { canonicalId: `CRYPTO:${sourceSymbol}`, sourceSymbol, isOanda: false };
+  return { canonicalId: `CRYPTO:${sourceSymbol}`, sourceSymbol };
 }
 
 export class LiveFeedManager {
@@ -61,8 +51,6 @@ export class LiveFeedManager {
   private sourceToCanonical = new Map<string, string>();
   private snapshotPending = new Set<string>();
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
-  private oandaAbort: AbortController | null = null;
-  private oandaSymbolsKey = "";
   private ticksReceived = 0;
   private barsClosed = 0;
 
@@ -92,7 +80,6 @@ export class LiveFeedManager {
         onTicker: (t) => {
           const canonicalId = this.sourceToCanonical.get(t.sourceSymbol) ?? `CRYPTO:${t.sourceSymbol}`;
           this.builder.updateMeta(canonicalId, t.meta);
-          // For quiet pairs with no active trade yet (or stale > 3s), update live snapshot from ticker
           const cur = this.builder.getLatestSnapshot(canonicalId);
           if (t.price !== null && (!cur || Date.now() - cur.receiptTs > 3000)) {
             const res = this.builder.onTick({
@@ -158,12 +145,12 @@ export class LiveFeedManager {
 
   /** Mark an instrument as actively viewed (refreshed on connect and every WS ping). */
   registerView(rawId: string, ttlMs = VIEW_TTL_MS): string {
-    const { canonicalId, sourceSymbol, isOanda } = normalizeSymbolKey(rawId);
-    if (!isOanda) this.sourceToCanonical.set(sourceSymbol, canonicalId);
+    const { canonicalId, sourceSymbol } = normalizeSymbolKey(rawId);
+    this.sourceToCanonical.set(sourceSymbol, canonicalId);
     this.activeViews.set(canonicalId, Date.now() + ttlMs);
     this.ensureSweepTimer();
     this.syncUpstreams();
-    if (!isOanda && !this.builder.getLatestSnapshot(canonicalId)) {
+    if (!this.builder.getLatestSnapshot(canonicalId)) {
       void this.warmInitialSnapshot(canonicalId, sourceSymbol);
     }
     return canonicalId;
@@ -204,8 +191,8 @@ export class LiveFeedManager {
 
   /** Subscribe to events for a specific instrument (canonicalId or sourceSymbol). */
   subscribe(rawId: string, listener: EventListener): () => void {
-    const { canonicalId, sourceSymbol, isOanda } = normalizeSymbolKey(rawId);
-    if (!isOanda) this.sourceToCanonical.set(sourceSymbol, canonicalId);
+    const { canonicalId, sourceSymbol } = normalizeSymbolKey(rawId);
+    this.sourceToCanonical.set(sourceSymbol, canonicalId);
 
     let set = this.listeners.get(canonicalId);
     if (!set) {
@@ -215,7 +202,7 @@ export class LiveFeedManager {
     set.add(listener);
     this.ensureSweepTimer();
     this.syncUpstreams();
-    if (!isOanda && !this.builder.getLatestSnapshot(canonicalId)) {
+    if (!this.builder.getLatestSnapshot(canonicalId)) {
       void this.warmInitialSnapshot(canonicalId, sourceSymbol);
     }
 
@@ -239,13 +226,11 @@ export class LiveFeedManager {
   }
 
   private desiredCryptoMap(): Map<string, string> {
-    const out = new Map<string, string>(); // sourceSymbol -> canonicalId
+    const out = new Map<string, string>();
     const collect = (raw: string) => {
-      const { canonicalId, sourceSymbol, isOanda } = normalizeSymbolKey(raw);
-      if (!isOanda) {
-        out.set(sourceSymbol, canonicalId);
-        this.sourceToCanonical.set(sourceSymbol, canonicalId);
-      }
+      const { canonicalId, sourceSymbol } = normalizeSymbolKey(raw);
+      out.set(sourceSymbol, canonicalId);
+      this.sourceToCanonical.set(sourceSymbol, canonicalId);
     };
     for (const id of this.permanentSymbols) collect(id);
     for (const id of this.activeViews.keys()) collect(id);
@@ -253,74 +238,9 @@ export class LiveFeedManager {
     return out;
   }
 
-  private desiredOandaInstruments(): string[] {
-    const out = new Set<string>();
-    const collect = (raw: string) => {
-      const { sourceSymbol, isOanda } = normalizeSymbolKey(raw);
-      if (isOanda) out.add(sourceSymbol);
-    };
-    for (const id of this.activeViews.keys()) collect(id);
-    for (const id of this.listeners.keys()) collect(id);
-    return Array.from(out).sort();
-  }
-
   private syncUpstreams(): void {
     const cryptoSyms = Array.from(this.desiredCryptoMap().keys()).sort();
     this.deltaWs.setSubscriptions(cryptoSyms, cryptoSyms);
-
-    const oandaSyms = this.desiredOandaInstruments();
-    const nextKey = oandaSyms.join(",");
-    if (nextKey !== this.oandaSymbolsKey) {
-      this.oandaSymbolsKey = nextKey;
-      this.oandaAbort?.abort();
-      this.oandaAbort = null;
-      if (oandaSyms.length > 0 && oandaConfig()) {
-        this.startOandaLoop(oandaSyms);
-      }
-    }
-  }
-
-  private startOandaLoop(instruments: string[]): void {
-    const ctrl = new AbortController();
-    this.oandaAbort = ctrl;
-    const key = instruments.join(",");
-
-    (async () => {
-      let attempt = 0;
-      while (!ctrl.signal.aborted && this.oandaSymbolsKey === key) {
-        try {
-          await streamOandaPrices(
-            instruments,
-            (q) => {
-              const canonicalId = `OANDA:${q.instrument.replace("_", "")}`;
-              const res = this.builder.onTick({
-                canonicalId,
-                sourceSymbol: q.instrument,
-                price: q.price,
-                volume: 1,
-                timestampMs: q.timeMs,
-                continuousMarket: false,
-                spread: q.spread,
-              });
-              if (!res) return;
-              this.ticksReceived += 1;
-              for (const closed of res.closedBars) {
-                this.barsClosed += 1;
-                this.emit(canonicalId, { type: "bar_closed", canonicalId, data: closed });
-              }
-              this.emit(canonicalId, { type: "tick", canonicalId, data: res.tick });
-            },
-            ctrl.signal,
-          );
-          attempt = 0;
-        } catch {
-          if (ctrl.signal.aborted || this.oandaSymbolsKey !== key) return;
-          const wait = Math.min(1000 * 2 ** attempt, 30_000);
-          attempt = Math.min(attempt + 1, 5);
-          await new Promise((r) => setTimeout(r, wait));
-        }
-      }
-    })().catch(() => undefined);
   }
 
   private emit(canonicalId: string, event: LiveFeedEvent): void {
@@ -357,7 +277,6 @@ export class LiveFeedManager {
       provider: "delta",
       wsConnected: this.deltaWs.connected,
       subscribedCryptoCount: this.desiredCryptoMap().size,
-      subscribedMetalsCount: this.desiredOandaInstruments().length,
       listenerCount,
       lastMessageAt: this.deltaWs.lastMessageAt,
       reconnects: this.deltaWs.reconnects,
@@ -371,8 +290,6 @@ export class LiveFeedManager {
       clearInterval(this.sweepTimer);
       this.sweepTimer = null;
     }
-    this.oandaAbort?.abort();
-    this.oandaAbort = null;
     this.deltaWs.stop();
   }
 }

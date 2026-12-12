@@ -9,7 +9,7 @@ import { saveFills } from "@/server/brokers/syncStore";
 import { migrate, MIGRATIONS } from "@/server/db/migrate";
 import { deleteManualTrade, parseManual, saveManualTrade } from "@/server/journal/manual";
 import { refreshPendingJournals } from "@/server/journal/rebuild";
-import { findJournalTrade, journalResults, listJournal, tradeExecutions } from "@/server/journal/store";
+import { findJournalTrade, journalResults, journalSymbols, listJournal, tradeExecutions } from "@/server/journal/store";
 
 const url = process.env.TEST_DATABASE_URL;
 const schema = "journal_test";
@@ -175,5 +175,33 @@ describe.skipIf(!url)("journal persistence (Postgres)", () => {
     ).toMatchObject([{ id, netPnl: "-32.5" }]);
     expect(await deleteManualTrade(db, owner, id)).toBe(true);
     expect(await findJournalTrade(db, owner, id)).toBeNull();
+  });
+
+  it("lists distinct private journal symbols and filters a selected symbol exactly", async () => {
+    const values = {
+      direction: "long",
+      openedAt: "2026-12-10T09:00",
+      closedAt: "2026-12-10T10:00",
+      quantity: "1",
+      entryAvg: "100",
+      exitAvg: "110",
+      fees: "",
+      currency: "USD",
+    };
+    for (const symbol of ["ETHUSD", "ETHUSD", "ETHUSDT"]) {
+      await saveManualTrade(db, owner, parseManual({ ...values, symbol }).values!, null);
+    }
+    await saveManualTrade(db, other, parseManual({ ...values, symbol: "SOLUSD" }).values!, null);
+
+    expect((await journalSymbols(db, owner)).filter((symbol) => symbol.startsWith("ETH"))).toEqual([
+      "ETHUSD",
+      "ETHUSDT",
+    ]);
+    expect(await journalSymbols(db, owner)).not.toContain("SOLUSD");
+    expect(await listJournal(db, owner, parseJournalFilters({ exactSymbol: "ethusd" }))).toMatchObject([
+      { symbol: "ETHUSD" },
+      { symbol: "ETHUSD" },
+    ]);
+    expect(await listJournal(db, owner, parseJournalFilters({ symbol: "ethusd" }))).toHaveLength(3);
   });
 });

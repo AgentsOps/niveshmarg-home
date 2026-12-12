@@ -1,6 +1,6 @@
 import type { Db } from "@/server/auth/store";
 import type { JournalFilters } from "@/lib/journal/filters";
-import { COMBINED_CURRENCY, type JournalTrade } from "@/lib/journal/trades";
+import { COMBINED_CURRENCY, type Direction, type JournalTrade } from "@/lib/journal/trades";
 
 const STATUS = `CASE WHEN t.orphaned OR (t.source = 'broker' AND t.connection_id IS NULL) THEN 'orphaned'
                      WHEN t.closed_at IS NULL THEN 'open' ELSE 'closed' END`;
@@ -22,7 +22,8 @@ function where(userId: number, filter: JournalFilters, stats = false) {
     if (value) terms.push(predicate(`$${params.push(value)}`));
   };
   add(filter.exchange, (p) => `COALESCE(t.broker, t.source) = ${p}`);
-  add(filter.symbol, (p) => `strpos(upper(t.symbol), ${p}) > 0`);
+  if (filter.exactSymbol) add(filter.exactSymbol, (p) => `upper(t.symbol) = ${p}`);
+  else add(filter.symbol, (p) => `strpos(upper(t.symbol), ${p}) > 0`);
   add(filter.direction, (p) => `t.direction = ${p}`);
   add(filter.status, (p) => `(${STATUS}) = ${p}`);
   add(filter.setup, (p) => `strpos(lower(t.setup), lower(${p})) > 0`);
@@ -61,16 +62,31 @@ export async function listJournal(
   return rows;
 }
 
+export async function journalSymbols(db: Db, userId: number): Promise<string[]> {
+  const { rows } = await db.query<{ symbol: string }>(
+    "SELECT DISTINCT upper(symbol) AS symbol FROM journal_trades WHERE user_id = $1 AND symbol <> '' ORDER BY symbol",
+    [userId],
+  );
+  return rows.map(({ symbol }) => symbol);
+}
+
 export interface ClosedResult {
   closedAt: Date;
   netPnl: string;
   currency: string;
 }
 
-export async function journalResults(db: Db, userId: number, filter: JournalFilters): Promise<ClosedResult[]> {
+export interface JournalAnalyticsTrade extends ClosedResult {
+  symbol: string;
+  direction: Direction;
+  setup: string | null;
+}
+
+export async function journalResults(db: Db, userId: number, filter: JournalFilters): Promise<JournalAnalyticsTrade[]> {
   const { clause, params } = where(userId, filter, true);
-  const { rows } = await db.query<ClosedResult>(
-    `SELECT t.closed_at AS "closedAt", t.net_pnl AS "netPnl", t.pnl_currency AS currency
+  const { rows } = await db.query<JournalAnalyticsTrade>(
+    `SELECT t.closed_at AS "closedAt", t.net_pnl AS "netPnl", t.pnl_currency AS currency,
+            upper(t.symbol) AS symbol, t.direction, t.setup
        FROM journal_trades t WHERE ${clause} ORDER BY t.closed_at, t.id`,
     params,
   );

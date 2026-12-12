@@ -1,13 +1,12 @@
 /**
- * The history API's data: an instrument's candles at a timeframe from Delta Exchange (crypto)
- * or OANDA (metals), cached by (provider, sourceSymbol, id, timeframe, cursor, limit), with the
+ * The history API's data: an instrument's candles at a timeframe from Delta Exchange (crypto),
+ * cached by (provider, sourceSymbol, id, timeframe, cursor, limit), with the
  * live forming bar merged on latest (`before === null`) requests.
  */
 import type { FeedBar } from "@/lib/gochart/barBuilder";
 import type { Instrument } from "@/lib/gochart/instruments";
 import { cleanCandles, timeframeSeconds, type Candle } from "./candles";
 import { fetchDeltaCandles } from "./delta";
-import { fetchOandaCandles } from "./oanda";
 import { liveFeed } from "../live/feedManager";
 
 export const MAX_HISTORY_BARS = 5000;
@@ -27,9 +26,7 @@ const globalStore = globalThis as unknown as { __gochartHistory?: Store };
 const cache: Store = globalStore.__gochartHistory || (globalStore.__gochartHistory = new Map());
 
 function sourceFetch(inst: Instrument, tf: string, limit: number, before: number | null): Promise<Candle[]> {
-  return inst.source === "delta"
-    ? fetchDeltaCandles(inst.sourceSymbol, tf, limit, before)
-    : fetchOandaCandles(inst.sourceSymbol, tf, limit, before);
+  return fetchDeltaCandles(inst.sourceSymbol, tf, limit, before);
 }
 
 /** Merge the server's active forming 1m bar into the newest history candles (like edge's chart_views.merge_live_bar). */

@@ -18,7 +18,7 @@ import { authDb, requireUser } from "@/server/auth/dal";
 import { refreshPendingJournals } from "@/server/journal/rebuild";
 import { summarizeJournal } from "@/server/journal/stats";
 import { pageSizeLinks } from "@/lib/pagination";
-import { journalResults, listJournal } from "@/server/journal/store";
+import { journalResults, journalSymbols, listJournal } from "@/server/journal/store";
 
 export const metadata: Metadata = { title: "Journal", robots: { index: false, follow: false } };
 
@@ -77,12 +77,20 @@ export default async function JournalPage({ searchParams }: PageProps<"/dashboar
   const user = await requireUser();
   const db = await authDb();
   if (!db) throw new Error("No database configured.");
-  const parsed = parseJournalFilters(await searchParams);
+  const parsed = parseJournalFilters({
+    ...(await searchParams),
+    currency: undefined,
+    status: undefined,
+    setup: undefined,
+    tag: undefined,
+  });
   await refreshPendingJournals(db, user.id);
-  const stats = summarizeJournal(await journalResults(db, user.id, parsed), parsed.currency);
+  const [results, symbols] = await Promise.all([journalResults(db, user.id, parsed), journalSymbols(db, user.id)]);
+  const stats = summarizeJournal(results, parsed.currency);
   const month = parsed.month || parsed.day.slice(0, 7) || journalDay(new Date()).slice(0, 7);
-  const filter = { ...parsed, currency: stats.currency, month };
-  const trades = await listJournal(db, user.id, filter);
+  const filter = { ...parsed, month };
+  const tradeFilter = { ...filter, currency: filter.day ? stats.currency : "" };
+  const trades = await listJournal(db, user.id, tradeFilter);
   const hasNext = trades.length > filter.size;
   return (
     <>
@@ -92,7 +100,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/dashboar
         actions={<AddTradeDialog />}
       />
       <Card title="Filters">
-        <JournalFilterForm key={journalQuery(filter, { page: 1 })} filter={filter} currencies={stats.options} />
+        <JournalFilterForm key={journalQuery(filter, { page: 1 })} filter={filter} symbols={symbols} />
       </Card>
       <JournalOverview stats={stats} month={month} filter={filter} />
       <Card
@@ -108,7 +116,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/dashboar
               </ButtonLink>
             )}
             <ButtonLink
-              href={`/api/dashboard/journal?${journalQuery(filter, { page: 1 })}`}
+              href={`/api/dashboard/journal?${journalQuery(tradeFilter, { page: 1 })}`}
               download
               prefetch={false}
               variant="secondary"

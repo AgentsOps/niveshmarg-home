@@ -27,8 +27,8 @@ export type WatchRow = CoinRow;
 
 const STARTERS = ["CRYPTO:BTCUSD", "CRYPTO:ETHUSD", "CRYPTO:SOLUSD"];
 
-function sourceLabel(provider?: string): string {
-  return provider === "oanda" ? "OANDA" : "Crypto";
+function sourceLabel(): string {
+  return "Crypto";
 }
 
 export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
@@ -108,7 +108,7 @@ export default function WatchlistCard({ rows }: { rows: WatchRow[] }) {
                 {name}
               </Link>
               <small>
-                {sym}/{quote} · {sourceLabel(r.provider)}
+                {sym}/{quote} · {sourceLabel()}
                 {r.category ?? coin?.category ? ` · ${r.category ?? coin?.category}` : ""}
               </small>
             </span>

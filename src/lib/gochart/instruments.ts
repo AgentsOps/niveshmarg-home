@@ -3,14 +3,13 @@
  *
  * Crypto pairs come from Delta Exchange (USD-quoted): history from Delta v2 candles API
  * and live ticks from Delta's public WebSocket via this app's server `/ws/live/` hub.
- * Gold and silver are OANDA spot (USD-quoted).
  */
 
-export type Source = "delta" | "oanda";
-export type AssetClass = "CRYPTO" | "METAL";
+export type Source = "delta";
+export type AssetClass = "CRYPTO";
 
 export interface Instrument {
-  /** Canonical id: VENUE:SYMBOL (e.g. CRYPTO:BTCUSD, OANDA:XAUUSD). */
+  /** Canonical id: VENUE:SYMBOL (e.g. CRYPTO:BTCUSD). */
   id: string;
   /** Short name used in friendly URLs (/go/chart/BTC). */
   short: string;
@@ -23,9 +22,9 @@ export interface Instrument {
   tickSize: number;
   quote: string;
   source: Source;
-  /** The symbol as the source spells it (Delta BTCUSD, OANDA XAU_USD). */
+  /** The symbol as Delta Exchange spells it (BTCUSD). */
   sourceSymbol: string;
-  /** Trades every day (crypto) or Sunday evening to Friday evening only (metals). */
+  /** Crypto trades 24x7 (`false`). */
   weekdaysOnly: boolean;
   /** Assumed cost per side, % of price. */
   feePct: number;
@@ -96,46 +95,6 @@ export const INSTRUMENTS: Instrument[] = [
     minNotional: 5,
     unit: "SOL",
   },
-  {
-    id: "OANDA:XAUUSD",
-    short: "XAU",
-    symbol: "XAUUSD",
-    name: "Gold Spot / US Dollar",
-    venue: "OANDA",
-    venueName: "OANDA",
-    assetClass: "METAL",
-    kind: "Spot",
-    tickSize: 0.01,
-    quote: "USD",
-    source: "oanda",
-    sourceSymbol: "XAU_USD",
-    weekdaysOnly: true,
-    feePct: 0.07,
-    qtyStep: 1,
-    minQty: 1,
-    minNotional: 0,
-    unit: "oz",
-  },
-  {
-    id: "OANDA:XAGUSD",
-    short: "XAG",
-    symbol: "XAGUSD",
-    name: "Silver Spot / US Dollar",
-    venue: "OANDA",
-    venueName: "OANDA",
-    assetClass: "METAL",
-    kind: "Spot",
-    tickSize: 0.001,
-    quote: "USD",
-    source: "oanda",
-    sourceSymbol: "XAG_USD",
-    weekdaysOnly: true,
-    feePct: 0.07,
-    qtyStep: 1,
-    minQty: 1,
-    minNotional: 0,
-    unit: "oz",
-  },
 ];
 
 export const DEFAULT_INSTRUMENT = INSTRUMENTS[0];
@@ -188,4 +147,4 @@ export function toGoChartingInterval(tf: string): string {
 }
 
 /** The search tab an asset class falls under. */
-export const SEARCH_KIND: Record<AssetClass, string> = { CRYPTO: "crypto", METAL: "metals" };
+export const SEARCH_KIND: Record<AssetClass, string> = { CRYPTO: "crypto" };

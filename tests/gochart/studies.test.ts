@@ -186,9 +186,11 @@ describe("the study service", () => {
   });
 
   it("reports the source's reason when there are no candles at all", async () => {
-    const xau = findInstrument("xau")!;
-    vi.stubEnv("OANDA_API_TOKEN", "");
-    await expect(levelsPayload(xau)).rejects.toThrow("OANDA");
+    const btc = findInstrument("btc")!;
+    forgetHistory(btc);
+    forgetStudies(btc);
+    vi.spyOn(deltaMod, "fetchDeltaCandles").mockRejectedValue(new Error("Crypto market feed is unreachable"));
+    await expect(levelsPayload(btc)).rejects.toThrow("unreachable");
   });
 });
 

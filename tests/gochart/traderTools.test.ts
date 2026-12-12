@@ -9,13 +9,13 @@ import { findInstrument } from "@/lib/gochart/instruments";
 import { floorToStep, positionSize } from "@/lib/gochart/sizing";
 import type { Bar } from "@/lib/quant/core";
 import { agreement, ema, trendRead } from "@/lib/quant/trend";
-import { dayStats, metalsOpen } from "@/server/market/context";
+import { dayStats } from "@/server/market/context";
 import { crosses, describe as describeAlert, newPatterns, newSignals, type PatternAlert, type SignalAlert } from "@/gochart/features/alerts";
 import { countdown } from "@/gochart/features/marketInfo";
 
 const candles = (key: string): Bar[] => JSON.parse(readFileSync(join(__dirname, "fixtures", `candles_${key}.json`), "utf8"));
 const btc = findInstrument("btc")!;
-const xau = findInstrument("xau")!;
+const sol = findInstrument("sol")!;
 
 describe("position size", () => {
   it("rounds down to the order step without float drift", () => {
@@ -40,12 +40,11 @@ describe("position size", () => {
   });
 
   it("reads a stop above the entry as a short and checks the target's side", () => {
-    const out = positionSize({ account: 5000, riskMode: "amount", risk: 50, entry: 2000, stop: 2010, target: 1980, leverage: 1 }, xau);
+    const out = positionSize({ account: 5000, riskMode: "amount", risk: 50, entry: 200, stop: 205, target: 190, leverage: 1 }, sol);
     if ("error" in out) throw new Error(out.error);
     expect(out.side).toBe("short");
-    expect(Number.isInteger(out.qty)).toBe(true); // OANDA trades whole ounces
-    expect(out.breakEven).toBeLessThan(2000);
-    expect(positionSize({ account: 5000, riskMode: "amount", risk: 50, entry: 2000, stop: 2010, target: 2050, leverage: 1 }, xau)).toHaveProperty("error");
+    expect(out.breakEven).toBeLessThan(200);
+    expect(positionSize({ account: 5000, riskMode: "amount", risk: 50, entry: 200, stop: 205, target: 210, leverage: 1 }, sol)).toHaveProperty("error");
   });
 
   it("warns about a margin above the account and orders below the minimum", () => {
@@ -93,16 +92,6 @@ describe("trend strip", () => {
 
 describe("market context", () => {
   afterEach(() => vi.unstubAllGlobals());
-
-  it("knows OANDA's metals hours in New York time", () => {
-    const at = (iso: string) => metalsOpen(Date.parse(iso)).open;
-    expect(at("2026-12-09T15:00:00Z")).toBe(true); // Wednesday 10:00 New York
-    expect(at("2026-12-09T22:30:00Z")).toBe(false); // Wednesday 17:30: the daily break
-    expect(at("2026-12-11T22:30:00Z")).toBe(false); // Friday 17:30: weekend
-    expect(at("2026-12-12T12:00:00Z")).toBe(false); // Saturday
-    expect(at("2026-12-13T22:00:00Z")).toBe(false); // Sunday 17:00
-    expect(at("2026-12-13T23:30:00Z")).toBe(true); // Sunday 18:30: the week has opened
-  });
 
   it("measures today's range against the ATR of completed days", () => {
     const daily = candles("BTCUSDT_1d");

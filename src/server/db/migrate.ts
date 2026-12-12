@@ -464,6 +464,14 @@ export const MIGRATIONS: Migration[] = [
       UPDATE market_instruments SET in_catalogue = false WHERE market_id LIKE 'CRYPTO:%-USD' OR market_id LIKE 'BINANCE:%';
     `,
   },
+  {
+    id: "013_remove_oanda_metals",
+    sql: `
+      DELETE FROM market_aliases WHERE market_id LIKE 'OANDA:%';
+      UPDATE market_provider_mappings SET enabled = false WHERE provider = 'oanda';
+      UPDATE market_instruments SET in_catalogue = false WHERE market_id LIKE 'OANDA:%' OR asset_class = 'METAL';
+    `,
+  },
 ];
 
 const LOCK_ID = 7_301_955_011; // any constant: serialises migrations across app instances

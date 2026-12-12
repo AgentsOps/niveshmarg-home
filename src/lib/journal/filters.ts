@@ -32,6 +32,7 @@ export function parseJournalFilters(params: Params) {
   return {
     exchange: exchange === "manual" || BROKER_IDS.some((broker) => broker === exchange) ? exchange : "",
     symbol: read("symbol").toUpperCase(),
+    exactSymbol: read("exactSymbol").toUpperCase(),
     direction: direction === "long" || direction === "short" ? direction : "",
     status: status === "open" || status === "closed" || status === "orphaned" ? status : "",
     setup: read("setup"),
