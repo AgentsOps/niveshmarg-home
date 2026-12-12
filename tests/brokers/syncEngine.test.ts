@@ -4,6 +4,7 @@
  * each kind of failure does to the connection.
  */
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { BrokerId } from "@/lib/brokers/brokers";
@@ -26,6 +27,7 @@ import {
   syncSummaries,
 } from "@/server/brokers/syncStore";
 import { migrate } from "@/server/db/migrate";
+import { createFakeExchange } from "./fake-exchange.mjs";
 
 const url = process.env.TEST_DATABASE_URL;
 const HASH = "scrypt$10$8$1$c2FsdHNhbHRzYWx0c2FsdA$" + "A".repeat(86);
@@ -97,6 +99,39 @@ describe.skipIf(!url)("the broker sync engine (Postgres)", () => {
   beforeEach(async () => {
     keySeq++;
     conn = (await createConnection(pool, { userId, broker: "delta", label: `Main ${keySeq}`, creds: { apiKey: `AKravi-${keySeq}-0000`, apiSecret: "s3cret-0000-0000" } }, KEY)).id;
+  });
+
+  it("verifies and syncs all three brokers over HTTP, including a key refused after verification", async () => {
+    const server = createFakeExchange();
+    try {
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("Fake exchange did not bind to TCP");
+      const base = `http://127.0.0.1:${address.port}`;
+      const ctx = {
+        env: { BROKER_DELTA_URL: base, BROKER_SHARK_URL: base, BROKER_COINDCX_URL: base },
+        sleep: async () => {},
+      };
+      const syncDeps = { ...deps(ADAPTERS, { ctx }), settings: { ...SETTINGS, backfillDays: 7 } };
+      const creds = { apiKey: "FAKEKEY0001", apiSecret: "fake-secret-0001" };
+
+      for (const broker of ["delta", "shark", "coindcx"] as const) {
+        await ADAPTERS[broker].verify(creds, ctx);
+        const connection = await createConnection(pool, { userId, broker, label: broker, creds }, KEY);
+        expect(await syncConnection(pool, connection.id, syncDeps)).toMatchObject({ ok: true, fills: 3, orders: 1 });
+        await makeDue(connection.id);
+        expect(await syncConnection(pool, connection.id, syncDeps)).toMatchObject({ ok: true, fills: 0, orders: 0 });
+      }
+
+      const expired = { ...creds, apiKey: "FLIPKEY002" };
+      await ADAPTERS.delta.verify(expired, ctx);
+      const connection = await createConnection(pool, { userId, broker: "delta", label: "Revoked Delta key", creds: expired }, KEY);
+      expect(await syncConnection(pool, connection.id, syncDeps)).toMatchObject({ ok: false, status: "needs_attention" });
+      expect(await brokerAlerts(pool, userId)).toContainEqual(expect.objectContaining({ id: connection.id, label: "Revoked Delta key" }));
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it("saves fills and orders page by page, drops repeats, and keeps the resume point", async () => {

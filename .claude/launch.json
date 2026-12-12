@@ -23,18 +23,10 @@
       "port": 3125
     },
     {
-      "name": "next-verify",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "/tmp/claude-1000/s/613223561505/scratchpad/verify.sh"
-      ],
-      "port": 3126
-    },
-    {
       "name": "fake-exchange",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "/tmp/claude-1000/s/613223561505/scratchpad/fake-exchange.mjs"
+        "tests/brokers/fake-exchange.mjs"
       ],
       "port": 4100
     }

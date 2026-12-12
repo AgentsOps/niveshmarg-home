@@ -248,6 +248,18 @@ journal comes next).
 The tables are `broker_connections` (migration `005_brokers`), and `broker_fills`, `broker_orders` and
 `broker_sync_runs` (migration `006_broker_sync`).
 
+### Verify broker sync locally
+
+Run `node tests/brokers/fake-exchange.mjs`. Start the app against a throwaway database with a generated
+`BROKER_KEY_SECRET` and `BROKER_DELTA_URL`, `BROKER_SHARK_URL` and `BROKER_COINDCX_URL` all set to
+`http://127.0.0.1:4100`. Pass a different port to the script if needed and update the three URLs to match.
+Set `BROKER_BACKFILL_DAYS=7` for a shorter Shark test.
+
+In **Account → Brokers**, add each exchange using `FAKEKEY0001` and the test secret `fake-secret-0001`. Each should
+sync three fills and one order, visible in **Admin → Brokers**. After the 30-second cooldown, **Sync now** should
+add zero rows. Add another Delta connection using `FLIPKEY002` with the same test secret. It should pass
+verification and then show **Needs attention** on the Brokers page and in the notification bell.
+
 ## Dashboard
 
 `/dashboard` is where sign-in lands. Each widget loads on its own, with a skeleton meanwhile and "Try again" if its

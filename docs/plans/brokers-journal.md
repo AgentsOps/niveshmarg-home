@@ -1,6 +1,7 @@
 # Broker connections, order sync and a trading journal
 
-Status: plan, 2026-12-12. Nothing built yet. Decided with the user on 2026-12-12:
+Status: broker connections and background sync are implemented. Journal core, annotations and live exchange checks
+are pending. Decided with the user on 2026-12-12:
 
 - each user connects their **own** broker accounts with their own API keys;
 - synced trades feed the **journal only**, never the hand-entered Portfolio;
@@ -157,8 +158,9 @@ Each adapter turns its exchange's records into one normalised fill:
 ## 5. The background sync
 
 - **Where it runs:** started from `src/instrumentation.ts` beside the signal recorder, on the Node runtime only.
-- **When it runs:** a pass every `BROKER_SYNC_INTERVAL`, default 5 minutes.
-  - Each pass takes the connections that are due, oldest `last_sync_at` first, at most 2 at a time.
+- **When it runs:** the scheduler checks for due connections every 30 seconds. A successful sync schedules that
+  connection's next run after `BROKER_SYNC_INTERVAL`, which defaults to 5 minutes.
+  - The scheduler takes due connections oldest `last_sync_at` first, at most 2 at a time.
   - It claims each connection by moving its `next_sync_at` 15 minutes ahead in one UPDATE, so two app instances
     never sync the same connection at once, and a sync cut short by a restart is retried later. (Built this way
     rather than with an advisory lock, which would hold one of the pool's few connections for the whole sync.)
@@ -166,7 +168,7 @@ Each adapter turns its exchange's records into one normalised fill:
   - It fetches fills, then orders, from where the last sync stopped. The resume point (cursor, last id or time) is
     stored in `broker_connections.sync_state`, and the first sync starts 90 days back (`BROKER_BACKFILL_DAYS`).
   - New rows are upserted on `(connection_id, external_id)`, so a repeated window adds nothing.
-  - Then that connection's journal trades are rebuilt (section 6.2).
+  - Phase 3 adds the journal rebuild for that connection (section 6.2).
 - **Failures:**
   - **Auth errors** (bad key, expired, IP not whitelisted): the connection becomes `needs_attention` with the
     reason, stops syncing until the key is replaced, and the bell shows it.
@@ -182,7 +184,7 @@ Each adapter turns its exchange's records into one normalised fill:
 
 ### 6.1 Data
 
-Migration `005_brokers` adds these tables:
+Migration `005_brokers` adds the connections table, and `006_broker_sync` adds the fills, orders and runs:
 
 - **`broker_connections`**: id, user_id, broker, label, key_hint, secret_enc (bytea), status (active,
   needs_attention, paused, disabled_by_admin), sync_state (jsonb), last_sync_at, last_success_at, last_error,
@@ -193,7 +195,7 @@ Migration `005_brokers` adds these tables:
   limit_price, stop_price, created_at_ex, updated_at_ex, raw; unique on (connection_id, external_id).
 - **`broker_sync_runs`**: as in section 5.
 
-Migration `006_journal` adds:
+The journal migration will add:
 
 - **`journal_trades`**: id, user_id, source (broker or manual), connection_id, trade_key (stable, section 6.2),
   symbol, base, quote, settle, market, direction (long or short), status (open or closed), opened_at, closed_at,
@@ -317,7 +319,7 @@ annotated.
    - Sync now, backoff and needs-attention handling, the bell;
    - the fake exchange server for tests.
 3. **Journal core:**
-   - migration `006_journal`, the trade builder, the journal list and trade pages;
+   - the journal migration, the trade builder, the journal list and trade pages;
    - the stats, equity curve and calendar;
    - manual trades and CSV export.
 4. **Annotations:** notes, setup, tags, rating, mistakes, planned stop and target with R, screenshots and the uploads
